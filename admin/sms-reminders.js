@@ -34,6 +34,34 @@
     return /^[A-Za-z]/.test(w) ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w;
   };
   const whenText = days => days === 0 ? 'today' : days === 1 ? 'in 1 Day' : `in ${days} Days`;
+
+  const S = { tab: 'send', show: 'today', kind: '', q: '', rows: [], done: new Set(), today: [], selected: new Set(), busy: false,
+              hist: [], hFrom: '', hTo: '', hKind: '', hStatus: '',
+              hView: 'campaigns', camps: [], hCamp: null };
+  const campNo = n => n == null ? '—' : `CMP-${String(n).padStart(4, '0')}`;
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const dmy = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
+  // Due day as a local calendar date (dates stored with a time can fall on the
+  // next day in Saudi time), and whole days from today to it.
+  const pad = n => String(n).padStart(2, '0');
+  const localDay = v => {
+    if (!v) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return String(v);
+    const d = new Date(v);
+    return isNaN(d) ? null : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  };
+  const todayDay = () => localDay(new Date().toISOString());
+  const daysUntil = day => day ? Math.round((new Date(day + 'T00:00:00') - new Date(todayDay() + 'T00:00:00')) / 86400000) : null;
+  const plusDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return localDay(d.toISOString()); };
+  const keyOf = (id, kind, due) => `${id}|${kind}|${String(due).slice(0, 10)}`;
+  const kindChip = k => `<span style="display:inline-block;background:${KINDS[k].bg};color:${KINDS[k].fg};border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap;">${KINDS[k].icon} ${KINDS[k].label}</span>`;
+  const statusChip = s => ({
+    sent: '<span style="color:#15803D;font-weight:700;">✅ Sent</span>',
+    failed: '<span style="color:#B91C1C;font-weight:700;">❌ Failed</span>',
+    skipped: '<span style="color:#64748B;font-weight:700;">⏭ Skipped</span>'
+  }[s] || esc(s));
   const textFor = r => {
     const days = r.days != null ? r.days : DAYS_BEFORE;
     const t = TEXTS[r.kind] || TEXTS.filter;
