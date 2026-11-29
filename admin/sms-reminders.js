@@ -15,42 +15,30 @@
     service:  { label: 'Annual service', icon: '🛠', field: 'service_expiry',  bg: '#EDE9FE', fg: '#5B21B6' },
     warranty: { label: 'Warranty ends',  icon: '🛡', field: 'warranty_expiry', bg: '#FEF3C7', fg: '#92400E' }
   };
-  // SMS text per type. {name} {unit} {date} are filled in. (Final wording to come from the client.)
+  // SMS text per type — the client's wording (24/11/2026). {name} = customer's
+  // first name; {when} = "in 7 Days" (or the real number of days left).
+  // Plain characters only, so each SMS stays one message.
+  const FOOTER = '\nGo to Booking.sadawater.com or call 054 798 9055 to book a visit.';
   const TEXTS = {
-    filter:   "SA'DA H₂O: Dear {name}, the filter of your {unit} is due for change on {date}. Call 920022569 to book a visit.",
-    service:  "SA'DA H₂O: Dear {name}, the annual service of your {unit} is due on {date}. Call 920022569 to book a visit.",
-    warranty: "SA'DA H₂O: Dear {name}, the warranty of your {unit} ends on {date}. Call 920022569 for service plans."
+    filter:   { due: 'Dear {name}, the filter change of your RO is due for change {when}.',
+                late: 'Dear {name}, the filter change of your RO is overdue.' },
+    service:  { due: 'Dear {name}, the annual service of your RO is due {when}.',
+                late: 'Dear {name}, the annual service of your RO is overdue.' },
+    warranty: { due: 'Dear {name}, the warranty of your RO ends {when}.',
+                late: 'Dear {name}, the warranty of your RO has ended.' }
   };
-
-  const S = { tab: 'send', show: 'today', kind: '', q: '', rows: [], done: new Set(), today: [], selected: new Set(), busy: false,
-              hist: [], hFrom: '', hTo: '', hKind: '', hStatus: '',
-              hView: 'campaigns', camps: [], hCamp: null };
-  const campNo = n => n == null ? '—' : `CMP-${String(n).padStart(4, '0')}`;
-  const $ = id => document.getElementById(id);
-  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const dmy = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
-  // Due day as a local calendar date (dates stored with a time can fall on the
-  // next day in Saudi time), and whole days from today to it.
-  const pad = n => String(n).padStart(2, '0');
-  const localDay = v => {
-    if (!v) return null;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return String(v);
-    const d = new Date(v);
-    return isNaN(d) ? null : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  // "AFNAN AHMED HUSSAIN" -> "Afnan"; Arabic names are kept as they are.
+  const firstName = full => {
+    const w = String(full || '').trim().split(/\s+/)[0] || '';
+    if (!w) return 'Customer';
+    return /^[A-Za-z]/.test(w) ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w;
   };
-  const todayDay = () => localDay(new Date().toISOString());
-  const daysUntil = day => day ? Math.round((new Date(day + 'T00:00:00') - new Date(todayDay() + 'T00:00:00')) / 86400000) : null;
-  const plusDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return localDay(d.toISOString()); };
-  const keyOf = (id, kind, due) => `${id}|${kind}|${String(due).slice(0, 10)}`;
-  const kindChip = k => `<span style="display:inline-block;background:${KINDS[k].bg};color:${KINDS[k].fg};border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap;">${KINDS[k].icon} ${KINDS[k].label}</span>`;
-  const statusChip = s => ({
-    sent: '<span style="color:#15803D;font-weight:700;">✅ Sent</span>',
-    failed: '<span style="color:#B91C1C;font-weight:700;">❌ Failed</span>',
-    skipped: '<span style="color:#64748B;font-weight:700;">⏭ Skipped</span>'
-  }[s] || esc(s));
-  const textFor = r => TEXTS[r.kind]
-    .replace('{name}', r.name || 'Customer').replace('{unit}', r.product || 'RO unit').replace('{date}', dmy(r.due));
+  const whenText = days => days === 0 ? 'today' : days === 1 ? 'in 1 Day' : `in ${days} Days`;
+  const textFor = r => {
+    const days = r.days != null ? r.days : DAYS_BEFORE;
+    const t = TEXTS[r.kind] || TEXTS.filter;
+    return (days < 0 ? t.late : t.due).replace('{name}', firstName(r.name)).replace('{when}', whenText(days)) + FOOTER;
+  };
   const localMidnightISO = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
 
   async function pages(build) {
@@ -149,7 +137,7 @@
           <button class="btn btn-sm btn-ghost" onclick="remSkip('${esc(r.key)}')">Skip</button>
         </div></td>
       </tr>`).join('');
-    const preview = textFor(sel[0] || rows[0] || { kind: S.kind || 'filter', name: 'Customer', product: 'RO unit', due: '' });
+    const preview = textFor(sel[0] || rows[0] || { kind: S.kind || 'filter', name: 'Customer', days: DAYS_BEFORE });
     return `
       <div class="filter-bar" style="padding:16px 20px 0;">
         <select class="form-input" style="max-width:240px;" onchange="remShow(this.value)" aria-label="Show">
