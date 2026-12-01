@@ -37,7 +37,8 @@
 
   const S = { tab: 'send', show: 'today', kind: '', q: '', rows: [], done: new Set(), today: [], selected: new Set(), busy: false,
               hist: [], hFrom: '', hTo: '', hKind: '', hStatus: '',
-              hView: 'campaigns', camps: [], hCamp: null };
+              hView: 'campaigns', camps: [], hCamp: null, tpls: {},
+              manPhone: '', manName: '', manKind: 'filter', manTiming: 'due', manBody: '', manUseCustom: false };
   const campNo = n => n == null ? '—' : `CMP-${String(n).padStart(4, '0')}`;
   const $ = id => document.getElementById(id);
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c =>
@@ -64,10 +65,19 @@
   }[s] || esc(s));
   const textFor = r => {
     const days = r.days != null ? r.days : DAYS_BEFORE;
-    const t = TEXTS[r.kind] || TEXTS.filter;
-    return (days < 0 ? t.late : t.due).replace('{name}', firstName(r.name)).replace('{when}', whenText(days)) + FOOTER;
+    const timing = days < 0 ? 'late' : 'due';
+    const fallback = (TEXTS[r.kind] || TEXTS.filter)[timing];
+    const body = S.tpls[r.kind + '_' + timing] || fallback;
+    return body.replace('{name}', firstName(r.name)).replace('{when}', whenText(days)) + FOOTER;
   };
   const localMidnightISO = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
+  const manualText = () => {
+    if (S.manUseCustom) return (S.manBody || '').trim() + FOOTER;
+    const kind = S.manKind || 'filter', timing = S.manTiming || 'due';
+    const fallback = (TEXTS[kind] || TEXTS.filter)[timing];
+    const body = S.tpls[kind + '_' + timing] || fallback;
+    return body.replace('{name}', firstName(S.manName || 'Customer')).replace('{when}', whenText(DAYS_BEFORE)) + FOOTER;
+  };
 
   async function pages(build) {
     const out = [];
@@ -215,6 +225,13 @@
     S.hist = data || [];
   }
 
+  async function fetchTemplates() {
+    const { data, error } = await dbAdmin.from('sms_templates').select('kind, timing, body');
+    if (error) throw error;
+    S.tpls = {};
+    (data || []).forEach(t => { S.tpls[t.kind + '_' + t.timing] = t.body; });
+  }
+
   const when = s => new Date(s).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
   // History, view 1: one line per press of Send (a campaign).
@@ -289,6 +306,76 @@
       </div>`;
   }
 
+  function templatesTab() {
+    const tplBody = (kind, timing) => {
+      const saved = S.tpls[kind + '_' + timing];
+      return saved != null ? saved : (TEXTS[kind] || TEXTS.filter)[timing];
+    };
+    const row = (kind, timing, label) => `
+      <div style="margin-bottom:20px;">
+        <div style="font-weight:700;margin-bottom:4px;">${KINDS[kind].icon} ${KINDS[kind].label} — ${label}</div>
+        <textarea id="tpl-${kind}-${timing}" class="form-input" rows="3" style="width:100%;font-family:monospace;font-size:13px;">${esc(tplBody(kind, timing))}</textarea>
+        <div style="margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-primary" onclick="remSaveTpl('${kind}','${timing}')">Save</button>
+          <span style="font-size:12px;color:var(--muted);">{name} = customer name${timing === 'due' ? ', {when} = days until due' : ''}</span>
+        </div>
+      </div>`;
+    return `
+      <div style="padding:16px 20px 20px;">
+        <div style="font-size:13px;color:var(--muted);margin-bottom:16px;">
+          Edit the SMS text for each reminder type. The following footer is added automatically to every message:<br>
+          <span style="font-family:monospace;font-size:12px;">${esc(FOOTER.trim())}</span>
+        </div>
+        ${Object.keys(KINDS).map(k => row(k, 'due', 'Due') + row(k, 'late', 'Overdue')).join('')}
+      </div>`;
+  }
+
+  function manualTab() {
+    const preview = manualText();
+    return `
+      <div style="padding:16px 20px 20px;max-width:580px;">
+        <div style="margin-bottom:14px;font-size:13px;color:var(--muted);">Send a one-off SMS to any phone number using a saved template or a custom message.</div>
+        <div style="display:grid;gap:14px;">
+          <div>
+            <label style="font-size:13px;font-weight:600;display:block;margin-bottom:4px;">Phone number *</label>
+            <input id="man-phone" class="form-input" style="max-width:280px;" placeholder="+966 5x xxx xxxx" value="${esc(S.manPhone)}" oninput="remManSet('manPhone',this.value)">
+          </div>
+          <div>
+            <label style="font-size:13px;font-weight:600;display:block;margin-bottom:4px;">Customer name <span style="font-weight:400;color:var(--muted);">(fills {name} in the message)</span></label>
+            <input id="man-name" class="form-input" style="max-width:280px;" placeholder="e.g. Ahmed" value="${esc(S.manName)}" oninput="remManSet('manName',this.value)">
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <div>
+              <label style="font-size:13px;font-weight:600;display:block;margin-bottom:4px;">Reminder type</label>
+              <select class="form-input" style="max-width:200px;" onchange="remManSet('manKind',this.value)">
+                ${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${S.manKind === k ? 'selected' : ''}>${v.icon} ${v.label}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label style="font-size:13px;font-weight:600;display:block;margin-bottom:4px;">Timing</label>
+              <select class="form-input" style="max-width:160px;" onchange="remManSet('manTiming',this.value)">
+                <option value="due" ${S.manTiming === 'due' ? 'selected' : ''}>Due (upcoming)</option>
+                <option value="late" ${S.manTiming === 'late' ? 'selected' : ''}>Overdue (late)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label style="font-size:13px;font-weight:600;margin-bottom:4px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" ${S.manUseCustom ? 'checked' : ''} onchange="remManSet('manUseCustom',this.checked)"> Custom message
+            </label>
+            ${S.manUseCustom ? `<textarea id="man-body" class="form-input" rows="3" style="width:100%;font-family:monospace;font-size:13px;margin-top:4px;" oninput="remManSet('manBody',this.value)">${esc(S.manBody)}</textarea>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px;">Footer is added automatically.</div>` : ''}
+          </div>
+          <div style="background:var(--bg,#F8FAFC);border-radius:8px;padding:10px 14px;font-size:13px;">
+            <b>Message preview:</b><br><span style="white-space:pre-wrap;">${esc(preview)}</span>
+          </div>
+          <div>
+            <button class="btn btn-primary" ${S.manPhone.trim() && !S.busy ? '' : 'disabled'} onclick="remSendManual()">📨 Send SMS</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
   function render() {
     const panel = $('panel-reminders');
     if (!panel) return;
@@ -298,9 +385,11 @@
       <div style="display:flex;gap:6px;padding:16px 20px 0;">
         <button class="btn btn-sm ${S.tab === 'send' ? 'btn-primary' : 'btn-ghost'}" onclick="remTab('send')">To send</button>
         <button class="btn btn-sm ${S.tab === 'history' ? 'btn-primary' : 'btn-ghost'}" onclick="remTab('history')">History</button>
+        <button class="btn btn-sm ${S.tab === 'templates' ? 'btn-primary' : 'btn-ghost'}" onclick="remTab('templates')">Templates</button>
+        <button class="btn btn-sm ${S.tab === 'manual' ? 'btn-primary' : 'btn-ghost'}" onclick="remTab('manual')">Manual send</button>
       </div>
-      ${tiles()}
-      ${S.tab === 'send' ? sendTab() : historyTab()}
+      ${S.tab !== 'templates' && S.tab !== 'manual' ? tiles() : ''}
+      ${S.tab === 'send' ? sendTab() : S.tab === 'templates' ? templatesTab() : S.tab === 'manual' ? manualTab() : historyTab()}
     </div>`;
   }
 
@@ -310,6 +399,8 @@
     try {
       await fetchToSend();
       if (S.tab === 'history') await fetchHistory();
+      if (S.tab === 'templates') await fetchTemplates().catch(() => {});
+      else try { await fetchTemplates(); } catch (e) { /* use defaults if table missing */ }
       render();
     } catch (e) {
       if (panel) panel.innerHTML = `<div class="card"><div class="empty-state">⚠️ Could not load reminders: ${esc(e.message)}<br>
@@ -334,6 +425,7 @@
     if (!list.length) return;
     if (!(await isSMSEnabled('service_due'))) return showToast('The "Service Due Reminder" SMS is turned off in SMS Settings', 'error');
     if (!confirm(`Send ${list.length} reminder SMS now?`)) return;
+    try { await fetchTemplates(); } catch (e) { return showToast('Could not load SMS templates: ' + e.message + '. Try again.', 'error'); }
     S.busy = true;
     let sent = 0, failed = 0, done = 0;
     const btn = () => $('rem-send-btn');
@@ -391,7 +483,7 @@
     loadSmsReminders: load,
     remHView: async v => { S.hView = v; S.hCamp = null; try { await fetchHistory(); } catch (e) { showToast(e.message, 'error'); } render(); },
     remOpenCamp: async i => { S.hView = 'each'; S.hCamp = i >= 0 ? S.camps[i] : null; try { await fetchHistory(); } catch (e) { showToast(e.message, 'error'); } render(); },
-    remTab: async t => { S.tab = t; if (t === 'history') { try { await fetchHistory(); } catch (e) { showToast(e.message, 'error'); } } render(); },
+    remTab: async t => { S.tab = t; if (t === 'history') { try { await fetchHistory(); } catch (e) { showToast(e.message, 'error'); } } if (t === 'templates' || t === 'manual') { try { await fetchTemplates(); } catch (e) { showToast('Could not load templates: ' + e.message, 'error'); } } render(); },
     remShow: v => { S.tab = 'send'; S.show = v; render(); },
     remKind: v => { S.kind = v; render(); },
     remSearch: v => { S.q = v; const pos = document.activeElement && document.activeElement.selectionStart; render();
@@ -418,6 +510,39 @@
     remShowMsg: i => { const h = S.hist[i]; if (h) showInfoModal(`${KINDS[h.kind] ? KINDS[h.kind].label : h.kind} · ${esc(h.customer_name || '')}`,
       `<div style="white-space:pre-wrap;">${esc(h.message || '(no message — skipped)')}</div>`); },
     remExport: exportCsv,
+    remManSet: (k, v) => {
+      S[k] = v;
+      const ae = document.activeElement, aid = ae && ae.id, apos = ae && ae.selectionStart;
+      render();
+      if (aid) { const el = document.getElementById(aid); if (el) { el.focus(); try { el.setSelectionRange(apos, apos); } catch (e) {} } }
+    },
+    remSendManual: async () => {
+      const phone = S.manPhone.trim();
+      if (!phone) return showToast('Enter a phone number', 'error');
+      if (S.manUseCustom && !S.manBody.trim()) return showToast('Enter a custom message', 'error');
+      if (!(await isSMSEnabled('service_due'))) return showToast('The "Service Due Reminder" SMS is turned off in SMS Settings', 'error');
+      if (!confirm(`Send SMS to ${phone}?`)) return;
+      S.busy = true; render();
+      try {
+        const message = manualText();
+        const res = await sendAdminSMS(phone, message).catch(() => ({ ok: false }));
+        const ok = res && res.ok !== false;
+        try { logActivity('reminder.manual', `Manual SMS to ${phone}${S.manName ? ' (' + S.manName + ')' : ''}`, 'warranty', null); } catch (e) { /* log only */ }
+        showToast(ok ? 'SMS sent' : 'Failed: ' + ((res && res.error) || 'SMS error'), ok ? 'success' : 'error');
+      } catch (e) { showToast(e.message, 'error'); }
+      finally { S.busy = false; render(); }
+    },
+    remSaveTpl: async (kind, timing) => {
+      const el = document.getElementById(`tpl-${kind}-${timing}`);
+      if (!el) return;
+      const body = el.value.trim();
+      if (!body) return showToast('Template cannot be empty', 'error');
+      const { error } = await dbAdmin.from('sms_templates')
+        .upsert({ kind, timing, body, updated_at: new Date().toISOString() }, { onConflict: 'kind,timing' });
+      if (error) return showToast('Could not save: ' + error.message, 'error');
+      S.tpls[kind + '_' + timing] = body;
+      showToast('Template saved', 'success');
+    },
     // Sidebar badge on dashboard start (quietly ignored if not signed in or table missing).
     refreshReminderBadge: async () => { try { await fetchToSend(); } catch (e) { /* badge only */ } }
   });
