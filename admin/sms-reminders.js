@@ -63,12 +63,19 @@
     failed: '<span style="color:#B91C1C;font-weight:700;">❌ Failed</span>',
     skipped: '<span style="color:#64748B;font-weight:700;">⏭ Skipped</span>'
   }[s] || esc(s));
+  // Fills {name} and {when} everywhere in a template. Forgiving: {Name}, {NAME}
+  // and { when } work too, so a small typing slip still gives a correct SMS.
+  const fillTags = (body, name, when) => String(body || '')
+    .replace(/\{\s*name\s*\}/gi, name).replace(/\{\s*when\s*\}/gi, when);
+  // Same slips, written back as the exact tags when a template is saved.
+  const cleanTags = body => String(body || '')
+    .replace(/\{\s*name\s*\}/gi, '{name}').replace(/\{\s*when\s*\}/gi, '{when}');
   const textFor = r => {
     const days = r.days != null ? r.days : DAYS_BEFORE;
     const timing = days < 0 ? 'late' : 'due';
     const fallback = (TEXTS[r.kind] || TEXTS.filter)[timing];
     const body = S.tpls[r.kind + '_' + timing] || fallback;
-    return body.replace('{name}', firstName(r.name)).replace('{when}', whenText(days)) + FOOTER;
+    return fillTags(body, firstName(r.name), whenText(days)) + FOOTER;
   };
   const localMidnightISO = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
   const manualText = () => {
@@ -76,7 +83,7 @@
     const kind = S.manKind || 'filter', timing = S.manTiming || 'due';
     const fallback = (TEXTS[kind] || TEXTS.filter)[timing];
     const body = S.tpls[kind + '_' + timing] || fallback;
-    return body.replace('{name}', firstName(S.manName || 'Customer')).replace('{when}', whenText(DAYS_BEFORE)) + FOOTER;
+    return fillTags(body, firstName(S.manName || 'Customer'), whenText(DAYS_BEFORE)) + FOOTER;
   };
 
   async function pages(build) {
@@ -306,6 +313,9 @@
       </div>`;
   }
 
+  // Preview with a sample customer (Afnan, 7 days), exactly as the SMS will read.
+  const tplPreview = body => `<b>Preview:</b> ${esc(fillTags(body, 'Afnan', whenText(DAYS_BEFORE)) + FOOTER)}`;
+
   function templatesTab() {
     const tplBody = (kind, timing) => {
       const saved = S.tpls[kind + '_' + timing];
@@ -314,10 +324,15 @@
     const row = (kind, timing, label) => `
       <div style="margin-bottom:20px;">
         <div style="font-weight:700;margin-bottom:4px;">${KINDS[kind].icon} ${KINDS[kind].label} — ${label}</div>
-        <textarea id="tpl-${kind}-${timing}" class="form-input" rows="3" style="width:100%;font-family:monospace;font-size:13px;">${esc(tplBody(kind, timing))}</textarea>
-        <div style="margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-ghost" onclick="remInsertTag('${kind}','${timing}','{name}')">+ Customer name</button>
+          ${timing === 'due' ? `<button type="button" class="btn btn-sm btn-ghost" onclick="remInsertTag('${kind}','${timing}','{when}')">+ Days left</button>` : ''}
+        </div>
+        <textarea id="tpl-${kind}-${timing}" class="form-input" rows="3" style="width:100%;font-family:monospace;font-size:13px;" oninput="remTplPreview('${kind}','${timing}')">${esc(tplBody(kind, timing))}</textarea>
+        <div id="tpl-prev-${kind}-${timing}" style="margin-top:6px;background:var(--bg,#F8FAFC);border-radius:8px;padding:8px 12px;font-size:13px;white-space:pre-wrap;">${tplPreview(tplBody(kind, timing))}</div>
+        <div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <button class="btn btn-sm btn-primary" onclick="remSaveTpl('${kind}','${timing}')">Save</button>
-          <span style="font-size:12px;color:var(--muted);">{name} = customer name${timing === 'due' ? ', {when} = days until due' : ''}</span>
+          <span style="font-size:12px;color:var(--muted);">Use the buttons above to add the customer name${timing === 'due' ? ' and days left' : ''}.</span>
         </div>
       </div>`;
     return `
@@ -532,11 +547,28 @@
       } catch (e) { showToast(e.message, 'error'); }
       finally { S.busy = false; render(); }
     },
+    // "+ Customer name" / "+ Days left": put the exact tag where the cursor is.
+    remInsertTag: (kind, timing, tag) => {
+      const el = document.getElementById(`tpl-${kind}-${timing}`);
+      if (!el) return;
+      const at = el.selectionStart != null ? el.selectionStart : el.value.length;
+      const end = el.selectionEnd != null ? el.selectionEnd : at;
+      el.value = el.value.slice(0, at) + tag + el.value.slice(end);
+      el.focus();
+      try { el.setSelectionRange(at + tag.length, at + tag.length); } catch (e) { /* older browsers */ }
+      window.remTplPreview(kind, timing);
+    },
+    remTplPreview: (kind, timing) => {
+      const el = document.getElementById(`tpl-${kind}-${timing}`);
+      const box = document.getElementById(`tpl-prev-${kind}-${timing}`);
+      if (el && box) box.innerHTML = tplPreview(el.value);
+    },
     remSaveTpl: async (kind, timing) => {
       const el = document.getElementById(`tpl-${kind}-${timing}`);
       if (!el) return;
-      const body = el.value.trim();
+      const body = cleanTags(el.value.trim());
       if (!body) return showToast('Template cannot be empty', 'error');
+      el.value = body;
       const { error } = await dbAdmin.from('sms_templates')
         .upsert({ kind, timing, body, updated_at: new Date().toISOString() }, { onConflict: 'kind,timing' });
       if (error) return showToast('Could not save: ' + error.message, 'error');
