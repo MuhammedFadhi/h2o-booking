@@ -184,6 +184,8 @@
 <style>
   @page { size: A4 portrait; margin: 0; }
   * { margin:0; padding:0; box-sizing:border-box; }
+  /* Print the colours (table header, Total Due bar) even when the browser's "Background graphics" is off. */
+  html, body, .sheet, .sheet * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   body { font-family:'DM Sans',sans-serif; color:#0A1628; background:#eef1f5; }
   .sheet { width:210mm; min-height:297mm; margin:0 auto; background:#fff; padding:14mm 14mm 12mm; position:relative; display:flex; flex-direction:column; }
   .ar { font-family:'Cairo',sans-serif; direction:rtl; }
