@@ -86,6 +86,7 @@
       : '';
 
     const sellerNameEn = s.nameEn || s.seller_name_en || "SA'DA H2O Water Purifiers";
+    const DISPLAY_NAME_EN = 'SADA AL ARAB COMPANY';
     const sellerNameAr = s.nameAr || s.seller_name_ar || '';
     const vatNumber    = s.vatNumber || s.vat_number || '';
     const crNumber     = s.crNumber || s.cr_number || '';
@@ -184,7 +185,7 @@
   @page { size: A4 portrait; margin: 0; }
   * { margin:0; padding:0; box-sizing:border-box; }
   body { font-family:'DM Sans',sans-serif; color:#0A1628; background:#eef1f5; }
-  .sheet { width:210mm; min-height:297mm; margin:0 auto; background:#fff; padding:14mm 14mm 12mm; position:relative; }
+  .sheet { width:210mm; min-height:297mm; margin:0 auto; background:#fff; padding:14mm 14mm 12mm; position:relative; display:flex; flex-direction:column; }
   .ar { font-family:'Cairo',sans-serif; direction:rtl; }
   .top { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:3px solid #0D3B6E; padding-bottom:12px; }
   .logo { display:block; height:64px; width:auto; margin-bottom:4px; }
@@ -223,7 +224,7 @@
   .totals .grand { background:#0D3B6E; color:#fff; border-radius:0 0 8px 8px; font-size:16px; font-weight:700; border:none; }
   .totals .grand .a { font-family:'Cairo',sans-serif; font-weight:700; }
   .totals .head { background:#F0F6FF; border-radius:8px 8px 0 0; font-weight:700; color:#0D3B6E; }
-  .foot { margin-top:28px; padding-top:12px; border-top:1px solid #E2E8F0; font-size:10.5px; color:#607D8B; text-align:center; line-height:1.7; }
+  .foot { margin-top:auto; padding-bottom:0; padding-top:12px; border-top:1px solid #E2E8F0; font-size:10.5px; color:#607D8B; text-align:center; line-height:1.7; }
   .print-bar { position:fixed; top:0; left:0; right:0; background:#0D3B6E; color:#fff; padding:11px; text-align:center; z-index:99; font-family:'DM Sans',sans-serif; font-size:14px; }
   .print-bar button { background:#C9A84C; color:#0A1628; border:none; padding:9px 22px; border-radius:8px; font-weight:700; cursor:pointer; font-size:14px; margin:0 6px; }
   .print-bar button.ghost { background:rgba(255,255,255,.15); color:#fff; }
@@ -266,7 +267,6 @@
       <div>
         <img class="logo" src="${esc(LOGO_URL)}" alt="SA'DA H₂O Purifiers">
       </div>
-      <div class="brand-ar">${esc(sellerNameAr || 'سعدا لتنقية المياه')}</div>
     </div>
 
     <div class="doc-title">
@@ -279,7 +279,7 @@
     <div class="panels">
       <div class="panel">
         <h4>Seller / <span class="h4ar">البائع</span></h4>
-        <div class="line"><span class="k">Name</span><b>${esc(sellerNameEn)}</b></div>
+        <div class="line"><span class="k">Name</span><b>${esc(DISPLAY_NAME_EN)}</b></div>
         ${sellerNameAr ? `<div class="line"><span class="k">الاسم</span><b class="ar">${esc(sellerNameAr)}</b></div>` : ''}
         <div class="line"><span class="k">VAT No. / الرقم الضريبي</span><b class="vatno">${esc(vatNumber || '— not set —')}</b></div>
         ${crNumber ? `<div class="line"><span class="k">CR No. / السجل التجاري</span><b>${esc(crNumber)}</b></div>` : ''}
@@ -331,7 +331,7 @@
     <div class="foot">
       This is a simplified tax invoice issued under the VAT regulations of the Kingdom of Saudi Arabia (ZATCA).<br>
       <span class="ar">فاتورة ضريبية مبسطة صادرة وفقاً لأنظمة ضريبة القيمة المضافة في المملكة العربية السعودية</span><br>
-      SA'DA H₂O Water Purifiers · 920022569 · Thank you for choosing The Art of Purity.
+      SA'DA H₂O Water Purifiers · 920022569
     </div>
   </div>
 
