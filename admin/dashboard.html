@@ -6881,12 +6881,11 @@ function renderInvoices() {
     <td>${escB(prettyMethod(inv.payment_method))}</td>
     <td>${inv.total != null ? 'SAR ' + Number(inv.total).toLocaleString('en-US') : '—'}${inv.vat_amount != null ? `<div style="font-size:10px;color:var(--muted);">incl. VAT ${Number(inv.vat_amount).toLocaleString('en-US')}</div>` : ''}</td>
     <td style="font-size:12px;">${inv.issued_at ? formatTimestampShort(inv.issued_at) : '—'}</td>
-    <td style="font-size:11px;">${zatcaBadge(inv)}</td>
+    <td style="font-size:11px;white-space:nowrap;">${zatcaBadge(inv)}${!zatcaCanReport(inv) ? '' : ` <button class="btn btn-sm btn-ghost" style="margin-left:6px;" onclick="reportToZatca('${inv.id}')" title="Report this invoice to ZATCA">${inv.einvoice_status === 'failed' ? 'Retry' : 'Send to ZATCA'}</button>`}</td>
     <td style="text-align:right;white-space:nowrap;">
-      <button class="btn btn-sm btn-ghost" onclick="printInvoice('${inv.id}')" title="Generate ZATCA tax invoice (PDF/print)">🧾</button>
-      ${!zatcaCanReport(inv) ? '' : `<button class="btn btn-sm btn-ghost" onclick="reportToZatca('${inv.id}')" title="${inv.einvoice_status === 'failed' ? 'Retry ZATCA submission' : 'Report to ZATCA (Phase 2 e-invoice)'}">⚡</button>`}
-      ${inv.file_url ? `<a class="btn btn-sm btn-ghost" href="${inv.file_url}" target="_blank" title="View uploaded file">👁</a>` : ''}
-      <button class="btn btn-sm btn-ghost" onclick="smsInvoice('${inv.id}')" title="SMS invoice to customer">✉️</button>
+      <button class="btn btn-sm btn-primary" onclick="printInvoice('${inv.id}')" title="View / print invoice">View</button>
+      ${inv.file_url ? `<a class="btn btn-sm btn-ghost" href="${inv.file_url}" target="_blank" title="Open the uploaded file">File</a>` : ''}
+      <button class="btn btn-sm btn-ghost" onclick="smsInvoice('${inv.id}')" title="SMS invoice to customer">SMS</button>
     </td>
   </tr>`).join('');
   host.innerHTML = `<div style="overflow-x:auto;"><table class="data-table" style="width:100%;">
@@ -7847,7 +7846,7 @@ async function loadZatcaPage() {
       <strong>This environment is fully onboarded.</strong>
       ${autoOn
         ? 'Every invoice is reported to ZATCA automatically as soon as it is saved; anything ZATCA rejects waits under <a href="#" onclick="showPanel(\'zatca-pending\');return false;">Pending submissions</a> for retry.'
-        : 'Invoices are reported only when someone clicks <strong>⚡ Report to ZATCA</strong>. Simplified invoices must be reported within 24 hours.'}
+        : 'Invoices are reported only when someone clicks <strong>Send to ZATCA</strong>. Simplified invoices must be reported within 24 hours.'}
       To re-onboard (e.g. after the certificate expires), the signing service's certificate files must be moved aside first.</div>`;
   }
 }
