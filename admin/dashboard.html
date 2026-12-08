@@ -473,41 +473,40 @@
     .topbar-brand-stack .b1 { font-family: 'Public Sans', sans-serif; font-weight: 800; font-size: 14px; color: var(--deep); }
     .topbar-brand-stack .b2 { font-size: 10.5px; font-weight: 600; letter-spacing: 0.4px; color: var(--muted); text-transform: uppercase; }
     .topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-    .search-anchor { position: relative; display: flex; align-items: center; flex-shrink: 0; }
-
-    /* ===== Global search — command palette =====
-       A single click target (the topbar search icon, all viewport sizes)
-       opens a centered, fixed-position panel over a dimmed backdrop. Fixed
-       positioning is anchored to the viewport, not the topbar, so it is
-       never clipped or pushed off by the sidebar/topbar's own layout —
-       the same look on desktop, tablet and mobile, just narrower. Markup
-       and ids (#global-search, #global-results) are unchanged, so
+    /* ===== Global search — compact floating panel =====
+       The topbar search icon (all viewport sizes) toggles a small panel
+       anchored directly below it — no full-screen overlay/backdrop/blur,
+       so the rest of the dashboard stays visible and usable while
+       searching. .search-anchor is the positioned ancestor the panel's
+       "right:0" aligns against (icon-width only), so it hangs right under
+       the icon instead of drifting to some other edge. Markup and ids
+       (#global-search, #global-results) are unchanged, so
        globalSearch()/runGlobalSearch()/closeGlobalSearch() need no edits. */
-    #global-search-backdrop {
-      display: none; position: fixed; inset: 0; background: rgba(15,23,42,.45);
-      backdrop-filter: blur(2px); z-index: 999;
-    }
-    #global-search-backdrop.show { display: block; }
+    .search-anchor { position: relative; display: flex; align-items: center; flex-shrink: 0; }
     #global-search-wrap {
-      display: none; flex-direction: column; position: fixed; top: 14vh; left: 50%;
-      transform: translateX(-50%); width: min(560px, calc(100vw - 32px));
-      max-height: 70vh; background: #fff; border-radius: 16px; overflow: hidden;
-      z-index: 1000; box-shadow: 0 24px 60px rgba(15,23,42,.28), 0 2px 10px rgba(15,23,42,.1);
+      display: none; flex-direction: column; position: absolute; top: calc(100% + 10px); right: 0;
+      width: 400px; max-width: calc(100vw - 24px); max-height: 440px;
+      background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+      z-index: 300; box-shadow: 0 16px 40px rgba(15,23,42,.18), 0 2px 8px rgba(15,23,42,.08);
     }
     #global-search-wrap.mobile-search-open { display: flex; }
-    .gsearch-input-row { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .gsearch-input-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
     .gsearch-ic { color: var(--muted); flex-shrink: 0; }
-    #global-search { flex: 1; min-width: 0; border: none; outline: none; font-family: 'Public Sans', sans-serif; font-size: 15px; background: transparent; color: var(--deep); }
+    #global-search { flex: 1; min-width: 0; border: none; outline: none; font-family: 'Public Sans', sans-serif; font-size: 14px; background: transparent; color: var(--deep); }
     #global-search::placeholder { color: var(--muted); }
-    .gsearch-close { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; border: none; background: var(--bg); color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .gsearch-close { flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; border: none; background: var(--bg); color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
     .gsearch-close:hover { color: var(--deep); }
-    .gsearch-close svg { width: 12px; height: 12px; }
-    #global-results { display: none; flex: 1; min-height: 0; overflow-y: auto; padding: 8px; }
+    .gsearch-close svg { width: 11px; height: 11px; }
+    #global-results { display: none; flex: 1; min-height: 0; overflow-y: auto; padding: 6px; }
     #global-results::-webkit-scrollbar { width: 8px; }
-    @media (max-width: 640px) {
-      #global-search-wrap { top: 8vh; width: calc(100vw - 24px); max-height: 80vh; border-radius: 14px; }
-      .gsearch-input-row { padding: 14px 16px; }
-      #global-search { font-size: 14px; }
+    @media (max-width: 480px) {
+      /* The icon sits close to the topbar's right edge at this width, so
+         anchoring the panel to it (as above) can push its left edge off
+         screen. Anchor to .topbar instead (left/right insets) so it always
+         stays fully on screen, still just a compact dropdown, not a
+         full-bleed overlay. */
+      .search-anchor { position: static; }
+      #global-search-wrap { top: calc(100% + 8px); right: 12px; left: 12px; width: auto; max-width: none; max-height: 70vh; }
     }
     .topbar-icon-btn {
       width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg);
@@ -2363,19 +2362,18 @@
         <button id="mobile-search-btn" onclick="toggleMobileSearch()" title="Search" aria-label="Search" aria-expanded="false" aria-controls="global-search-wrap" class="topbar-icon-btn">
           <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0m18 11l-6-6"/></svg>
         </button>
-      </div>
-      <div id="global-search-backdrop" onclick="toggleMobileSearch()"></div>
-      <div id="global-search-wrap" role="dialog" aria-modal="true" aria-label="Search">
-        <div class="gsearch-input-row">
-          <svg class="gsearch-ic" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0m18 11l-6-6"/></svg>
-          <input type="text" id="global-search" placeholder="Search bookings, warranties, customers, follow-ups…"
-                 autocomplete="off" name="global_q" data-lpignore="true" data-1p-ignore data-form-type="other"
-                 oninput="globalSearch(this.value)" onfocus="if(this.value)globalSearch(this.value)">
-          <button type="button" class="gsearch-close" onclick="toggleMobileSearch()" aria-label="Close search">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
-          </button>
+        <div id="global-search-wrap" role="dialog" aria-label="Search">
+          <div class="gsearch-input-row">
+            <svg class="gsearch-ic" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0m18 11l-6-6"/></svg>
+            <input type="text" id="global-search" placeholder="Search bookings, warranties, customers, follow-ups…"
+                   autocomplete="off" name="global_q" data-lpignore="true" data-1p-ignore data-form-type="other"
+                   oninput="globalSearch(this.value)" onfocus="if(this.value)globalSearch(this.value)">
+            <button type="button" class="gsearch-close" onclick="toggleMobileSearch()" aria-label="Close search">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div id="global-results"></div>
         </div>
-        <div id="global-results"></div>
       </div>
       <div id="topbar-actions"></div>
       <button id="density-toggle" class="topbar-icon-btn" onclick="toggleDensity()" title="Compact / comfortable rows" aria-label="Compact / comfortable rows" aria-pressed="false">
@@ -5279,22 +5277,26 @@ document.addEventListener('click', (e) => {
   if (!e.target.closest('.topbar-profile')) document.getElementById('topbar-profile-menu')?.classList.remove('show');
 });
 
-// The topbar search icon opens this as a centered command-palette panel
-// (any viewport size); it just reveals the exact same input/#global-results,
-// nothing duplicated. The backdrop's own onclick re-calls this same toggle
-// to close, so no separate "outside click" listener is needed.
+// The topbar search icon opens this as a compact floating panel, anchored
+// directly below it (any viewport size); it just reveals the exact same
+// input/#global-results, nothing duplicated — no full-screen overlay, so
+// the rest of the dashboard stays visible/usable while searching.
 function toggleMobileSearch() {
   const wrap = document.getElementById('global-search-wrap');
   const btn = document.getElementById('mobile-search-btn');
-  const backdrop = document.getElementById('global-search-backdrop');
   const open = wrap.classList.toggle('mobile-search-open');
-  backdrop.classList.toggle('show', open);
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   if (open) document.getElementById('global-search').focus();
 }
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && document.getElementById('global-search-wrap')?.classList.contains('mobile-search-open')) {
     toggleMobileSearch();
+  }
+});
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#global-search-wrap') && !e.target.closest('#mobile-search-btn')) {
+    const wrap = document.getElementById('global-search-wrap');
+    if (wrap?.classList.contains('mobile-search-open')) toggleMobileSearch();
   }
 });
 
@@ -14925,10 +14927,9 @@ async function runGlobalSearch(q) {
 function closeGlobalSearch() {
   document.getElementById('global-results').style.display = 'none';
   document.getElementById('global-search').value = '';
-  // Selecting a result now needs to dismiss the whole command-palette panel
-  // (not just its results list) so the page underneath is revealed.
+  // Selecting a result also dismisses the whole floating panel, not just
+  // its results list, so it doesn't linger open over the navigated panel.
   document.getElementById('global-search-wrap')?.classList.remove('mobile-search-open');
-  document.getElementById('global-search-backdrop')?.classList.remove('show');
   document.getElementById('mobile-search-btn')?.setAttribute('aria-expanded', 'false');
 }
 // close on outside click
