@@ -12960,7 +12960,7 @@ async function loadLeadsDashboard() {
         ldExactCount('lead_followups', q => q.eq('status', 'pending').lt('followup_date', today)),
         ldExactCount('lead_followups', q => q.eq('status', 'pending').eq('followup_date', today))
       ]),
-      dbAdmin.from('lead_followups').select('id,followup_date,note,lead_id').eq('status', 'pending').lte('followup_date', today).order('followup_date', { ascending: true }).limit(6).then(r => { if (r.error) throw r.error; return r.data || []; }),
+      dbAdmin.from('lead_followups').select('id,followup_date,note,lead_id,created_by').eq('status', 'pending').lte('followup_date', today).order('followup_date', { ascending: true }).limit(6).then(r => { if (r.error) throw r.error; return r.data || []; }),
       ldExactCount('bookings', q => q.eq('slot_date', today).in('status', ['upcoming', 'in_progress'])),
       ldExactCount('bookings', q => q.gte('slot_date', today).lte('slot_date', ldAddDays(today, 6)).in('status', ['upcoming', 'in_progress'])),
       ldExactCount('bookings', q => q.gte('created_at', ldAddDays(today, -29) + 'T00:00:00Z')),
@@ -13189,13 +13189,13 @@ function ldRenderSchedule(rows, leadNameMap, today, overdueN, dueN) {
     return;
   }
   el.innerHTML += `<div class="rf-sched" role="table" aria-label="Today's schedule">
-    <div class="rf-sch-row rf-sch-head" role="row"><div>Due</div><div>Customer</div><div>Next step</div><div>Assigned to</div><div>Status</div></div>
+    <div class="rf-sch-row rf-sch-head" role="row"><div>Due</div><div>Customer</div><div>Next step</div><div>Created by</div><div>Status</div></div>
     ${shown.map(({ f, late }) => { const lead = leadNameMap.get(f.lead_id); const nm = lead?.name || 'Unknown'; return `
     <a role="row" class="rf-sch-row${late ? ' overdue' : ''}" onclick="switchLeadsTab('list')">
       <div class="c-time"><b class="num">${escB(sdDateOrTime(f.followup_date + 'T00:00:00'))}</b><small>Lead</small></div>
       <div class="rf-person"><span class="rf-av">${escB(ldInitials(nm))}</span><div><div class="rf-p-name" title="${escB(nm)}">${escB(nm)}</div>${lead?.phone ? `<div class="rf-p-phone" title="${escB(lead.phone)}">${escB(lead.phone)}</div>` : ''}</div></div>
       <div><b>Follow up</b><small title="${escB(f.note || LD_NEXT_STEP_FALLBACK)}">${escB(f.note || LD_NEXT_STEP_FALLBACK)}</small></div>
-      <div class="c-staff"><span class="rf-muted" title="Unassigned">Unassigned</span></div>
+      <div class="c-staff">${f.created_by ? `<span title="${escB(f.created_by)}">${escB(ldCapitalizeWords(f.created_by.split('@')[0]))}</span>` : '<span class="rf-muted" title="Not set">Not set</span>'}</div>
       <div><span class="rf-sp ${late ? 'lost' : 'pending'}">${late ? 'Overdue' : 'Due today'}</span></div>
     </a>`; }).join('')}</div>`;
 }
