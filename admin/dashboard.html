@@ -12852,7 +12852,9 @@ function ldSparkArea(el, values) {
 }
 
 let ldLastOverview = null; // kept only so window-resize can redraw charts without re-fetching
-let ldAcqMode = 'week', ldAcqKind = 'bar';
+let ldAcqMode = 'year', ldAcqKind = 'bar';
+let ldSrcRange = 'all';
+let ldBookRange = '90';
 
 // ---- date helpers (Asia/Riyadh throughout this dashboard, matching the
 // time zone the app's own customer-facing slot logic already uses via
@@ -12905,11 +12907,11 @@ function ldRenderDefinitions() {
     'open conversations': 'WhatsApp conversations not yet converted or marked not interested (see the CRM Overview panel).',
     'unassigned leads': 'Leads with status Unassigned — the default status for a WhatsApp-sourced lead nobody has engaged with yet.',
     'pipeline status': 'Every real lead status in this system (Unassigned, Open, Unanswered, Follow-up, Not interested, Converted), current count and share of all leads.',
-    'conversion rate': 'Converted leads ÷ all leads (current status), exact count — not a time-boxed cohort rate.',
-    'lead acquisition': 'Leads grouped by created_at, in the business\u2019s own time zone (Asia/Riyadh).',
+    'conversion rate': 'Lifetime: converted leads ÷ all leads ever created (current status), exact count — not a time-boxed cohort rate.',
+    'lead acquisition': 'Leads grouped by created_at, in the business\u2019s own time zone (Asia/Riyadh). Weekly, Monthly or Yearly \u2014 select the period above the chart.',
     'follow-ups due': 'Pending lead follow-ups (lead_followups.status = \u2018pending\u2019) due today or overdue, up to 6 shown here — see the Follow-ups panel for the rest.',
-    'lead sources': 'This month\u2019s leads grouped by the stored leads.source value.',
-    'bookings': 'Bookings of this business. Today and Next 7 days count bookings with status upcoming or in_progress by slot date. Created (30 days) counts bookings by created_at; Completed (30 days) is status = completed within that same window.',
+    'lead sources': 'Leads grouped by the stored leads.source value, over the selected range (This month, Last 90 days or All time \u2014 All time genuinely covers every lead ever created).',
+    'bookings': 'Bookings of this business. Today and Next 7 days always count bookings with status upcoming or in_progress by slot date, independent of the range selector. Created and Completed use the selected historical range (Last 30/90 days, Last 6 months or All time); Created counts bookings by created_at, Completed is status = completed within that same window.',
     'lead-to-booking rate': 'Leads created in the last 30 days that have a converted_booking_id \u00f7 leads created in the last 30 days.',
     'monthly target': 'This app has no monthly-targets table yet, so this always shows \u201cNot set\u201d \u2014 not a placeholder number.'
   };
@@ -12925,10 +12927,27 @@ const LD_PIPELINE_STATUSES = [
   ['not_interested', 'Not interested', 'close', 'lost']
 ];
 
+// Bookings' historical range selector — [key, label, days] (days: null = all time).
+const LD_BOOKINGS_RANGES = [
+  ['30', 'Last 30 days', 30],
+  ['90', 'Last 90 days', 90],
+  ['180', 'Last 6 months', 180],
+  ['all', 'All time', null]
+];
+
 async function ldExactCount(table, build) {
   const { count, error } = await build(dbAdmin.from(table).select('id', { count: 'exact', head: true }));
   if (error) throw error;
   return count || 0;
+}
+
+function ldSourceAgg(rows) {
+  const bySource = new Map();
+  rows.forEach(l => { const key = l.source || 'none'; bySource.set(key, (bySource.get(key) || 0) + 1); });
+  const sourceRows = [...bySource.entries()].sort((a, b) => b[1] - a[1]).map(([key, count]) => ({ key, label: key === 'none' ? 'Not recorded' : key, count }));
+  const sourceTotal = rows.length;
+  const sourceMax = Math.max(1, ...sourceRows.map(r => r.count));
+  return { sourceRows, sourceTotal, sourceMax };
 }
 
 let ldDashboardData = null; // last successful fetch, reused when toggling the acquisition chart's mode/type (no re-fetch)
@@ -12951,11 +12970,15 @@ async function loadLeadsDashboard() {
     document.getElementById('ldash-sub2').textContent = `${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${ldTzLabel(LD_TZ)}`;
 
     const today = ldToday();
-    const cutoffIso = new Date(Date.now() - 730 * 86400000).toISOString(); // 2 years, covers every comparison below
 
-    const [statusCounts, leadsRows, fupCounts, fupListRaw, bookToday, bookNext7, bookCreated30, bookCompleted30] = await Promise.all([
+    const [statusCounts, leadsRows, fupCounts, fupListRaw, bookToday, bookNext7, bookCreatedByRange, bookCompletedByRange] = await Promise.all([
       Promise.all(LD_PIPELINE_STATUSES.map(([key]) => ldExactCount('leads', q => q.eq('status', key)))),
-      dbAdmin.from('leads').select('created_at,status,source,converted_booking_id').gte('created_at', cutoffIso).then(r => { if (r.error) throw r.error; return r.data || []; }),
+      // No date filter here any more — "Lead sources" now offers an "All time"
+      // view (see sourcesByRange below) that must genuinely cover every lead
+      // ever created, not just a rolling window. Current volume (dozens of
+      // rows) makes an unfiltered select perfectly fine; revisit with a
+      // server-side aggregate if lead volume grows much larger.
+      dbAdmin.from('leads').select('created_at,status,source,converted_booking_id').then(r => { if (r.error) throw r.error; return r.data || []; }),
       Promise.all([
         ldExactCount('lead_followups', q => q.eq('status', 'pending').lt('followup_date', today)),
         ldExactCount('lead_followups', q => q.eq('status', 'pending').eq('followup_date', today))
@@ -12963,8 +12986,12 @@ async function loadLeadsDashboard() {
       dbAdmin.from('lead_followups').select('id,followup_date,note,lead_id,created_by').eq('status', 'pending').lte('followup_date', today).order('followup_date', { ascending: true }).limit(6).then(r => { if (r.error) throw r.error; return r.data || []; }),
       ldExactCount('bookings', q => q.eq('slot_date', today).in('status', ['upcoming', 'in_progress'])),
       ldExactCount('bookings', q => q.gte('slot_date', today).lte('slot_date', ldAddDays(today, 6)).in('status', ['upcoming', 'in_progress'])),
-      ldExactCount('bookings', q => q.gte('created_at', ldAddDays(today, -29) + 'T00:00:00Z')),
-      ldExactCount('bookings', q => q.eq('status', 'completed').gte('created_at', ldAddDays(today, -29) + 'T00:00:00Z'))
+      // Bookings' historical "Created"/"Completed" figures are prefetched for
+      // every range up front (cheap exact-count queries, no rows fetched) so
+      // switching the range below is instant, same pattern as the Lead
+      // acquisition chart's week/month/year prefetch.
+      Promise.all(LD_BOOKINGS_RANGES.map(([, , days]) => ldExactCount('bookings', q => days ? q.gte('created_at', ldAddDays(today, -(days - 1)) + 'T00:00:00Z') : q))),
+      Promise.all(LD_BOOKINGS_RANGES.map(([, , days]) => ldExactCount('bookings', q => { const qq = q.eq('status', 'completed'); return days ? qq.gte('created_at', ldAddDays(today, -(days - 1)) + 'T00:00:00Z') : qq; })))
     ]);
 
     const pipelineCounts = {}; LD_PIPELINE_STATUSES.forEach(([key], i) => { pipelineCounts[key] = statusCounts[i]; });
@@ -12996,12 +13023,14 @@ async function loadLeadsDashboard() {
       year: { rows: monthRowsAcq(12), previous: ldSpan(created, ldMonthStart(today, -23), ldAddDays(ldMonthStart(today, -11), -1)), comparedWith: 'previous 12 months' }
     };
 
-    const monthLeads = leadsRows.filter(l => ldDay(l.created_at) >= monthStart);
-    const bySource = new Map();
-    monthLeads.forEach(l => { const key = l.source || 'none'; bySource.set(key, (bySource.get(key) || 0) + 1); });
-    const sourceRows = [...bySource.entries()].sort((a, b) => b[1] - a[1]).map(([key, count]) => ({ key, label: key === 'none' ? 'Not recorded' : key, count }));
-    const sourceTotal = monthLeads.length;
-    const sourceMax = Math.max(1, ...sourceRows.map(r => r.count));
+    const sourcesByRange = {
+      month: { label: 'This month', ...ldSourceAgg(leadsRows.filter(l => ldDay(l.created_at) >= monthStart)) },
+      '90': { label: 'Last 90 days', ...ldSourceAgg(leadsRows.filter(l => ldDay(l.created_at) >= ldAddDays(today, -89))) },
+      all: { label: 'All time', ...ldSourceAgg(leadsRows) }
+    };
+
+    const bookingsHist = {};
+    LD_BOOKINGS_RANGES.forEach(([key, label], i) => { bookingsHist[key] = { label, created: bookCreatedByRange[i], completed: bookCompletedByRange[i] }; });
 
     const firstLead = leadsRows.length ? leadsRows.reduce((min, l) => l.created_at < min ? l.created_at : min, leadsRows[0].created_at) : null;
 
@@ -13009,7 +13038,7 @@ async function loadLeadsDashboard() {
     const last30Booked = last30.filter(l => l.converted_booking_id).length;
     const bookingRate = last30.length ? last30Booked / last30.length : null;
 
-    ldDashboardData = { pipelineCounts, total, converted, periods, acquisition, sourceRows, sourceTotal, sourceMax, firstLead, created };
+    ldDashboardData = { pipelineCounts, total, converted, periods, acquisition, sourcesByRange, bookingsHist, bookToday, bookNext7, firstLead, created };
 
     // ---- Follow-up strip ----
     const fsEl = document.getElementById('ldash-fstrip');
@@ -13027,12 +13056,14 @@ async function loadLeadsDashboard() {
     const { data: fupLeads } = leadIds.length ? await dbAdmin.from('leads').select('id,name,phone').in('id', leadIds) : { data: [] };
     const leadNameMap = new Map((fupLeads || []).map(l => [l.id, l]));
 
-    body.innerHTML = ldBentoHtml({ total, converted, firstLead, periods, bookToday, bookNext7, bookCreated30, bookCompleted30, bookingRate, last30 });
+    body.innerHTML = ldBentoHtml({ total, converted, firstLead, periods, bookingRate, last30 });
     ldRenderAcquisition();
     ldRenderHeroSpark();
     document.querySelectorAll('#leads-dash .rf-kpi').forEach((el, i) => { const key = ['today', 'week', 'month', 'year'][i]; ldSparkBarsInto(el, periods[key].series); });
     ldRenderSchedule(fupListRaw, leadNameMap, today, fupCounts[0], fupCounts[1]);
     ldRenderGauge();
+    ldRenderSources();
+    ldRenderBookings();
     ldObserveChartContainers(); // body.innerHTML above just replaced these containers
   } catch (err) {
     console.error('loadLeadsDashboard', err);
@@ -13047,7 +13078,7 @@ function ldSparkBarsInto(kpiEl, values) {
   if (host) host.outerHTML = ldSparkBars(values);
 }
 
-function ldBentoHtml({ total, converted, firstLead, periods, bookToday, bookNext7, bookCreated30, bookCompleted30, bookingRate, last30 }) {
+function ldBentoHtml({ total, converted, firstLead, periods, bookingRate, last30 }) {
   const convRate = total ? converted / total : null;
   const sinceLabel = firstLead ? `Since ${LD_MON3[new Date(firstLead).getMonth()]} ${firstLead.slice(0, 4)}` : 'No leads yet';
   const PERIODS = [['today', 'Today', 'clock'], ['week', 'This week', 'calendar'], ['month', 'This month', 'calendar'], ['year', 'This year', 'chart']];
@@ -13059,24 +13090,11 @@ function ldBentoHtml({ total, converted, firstLead, periods, bookToday, bookNext
       <div class="rf-track"><i class="${trackCls}" style="width:${share}%"></i></div></div></a>`;
   }).join('');
 
-  const sourcesHtml = !ldDashboardData.sourceTotal ? `<div class="rf-empty-box"><div class="rf-empty-ic">${ldIcon('leads')}</div><b>No leads received this month.</b><span>Sources appear when new leads arrive this month.</span></div>` :
-    `<div class="rf-srs">${ldDashboardData.sourceRows.map((row, i) => `<a class="rf-sr" onclick="switchLeadsTab('list')">
-      <span class="rf-sr-ic">${ldIcon('leads')}</span><span class="rf-sr-n">${escB(row.label)}</span>
-      <div class="rf-hbar"><i class="${i === 0 ? 'top' : ''}" style="width:${(row.count / ldDashboardData.sourceMax) * 100}%"></i></div>
-      <b class="num">${ldNf.format(row.count)}</b><em class="num">${ldPct(row.count / ldDashboardData.sourceTotal)}</em></a>`).join('')}</div>`;
-
-  const bookingsMini = [
-    ['today', "Today's bookings", bookToday, 'upcoming · in progress'],
-    ['next7', 'Next 7 days', bookNext7, 'upcoming · in progress'],
-    ['created30', 'Created', bookCreated30, 'last 30 days'],
-    ['completed30', 'Completed', bookCompleted30, 'created in the last 30 days']
-  ].map(([key, label, value, hint]) => `<a class="rf-mini" onclick="showPanel('bookings')"><small>${escB(label)}</small><b class="num">${ldNf.format(value)}</b><em>${escB(hint)}</em></a>`).join('');
-
   return `<div class="rf-bento">
     <article class="rf-card rf-hero rf-s4" aria-label="Total leads">
       <div class="rf-hero-top"><span class="rf-hero-ic">${ldIcon('inbox')}</span>Total leads<span class="rf-hero-since">${escB(sinceLabel)}</span></div>
       <div><a class="rf-hero-v num" onclick="switchLeadsTab('list')">${ldNf.format(total)}</a>
-        <div class="rf-hero-meta"><a onclick="switchLeadsTab('list');setLeadStatusTab('converted')"><b class="num">${ldNf.format(converted)}</b> converted</a><span class="sep"></span><span><b class="num">${ldPct(convRate)}</b> conversion</span></div></div>
+        <div class="rf-hero-meta"><a onclick="switchLeadsTab('list');setLeadStatusTab('converted')"><b class="num">${ldNf.format(converted)}</b> converted</a><span class="sep"></span><span><b class="num">${ldPct(convRate)}</b> lifetime conversion</span></div></div>
       <div class="rf-hero-spark" id="ldash-hero-spark"></div>
     </article>
     ${PERIODS.map(([key, label, icon]) => { const p = periods[key]; return `
@@ -13113,13 +13131,22 @@ function ldBentoHtml({ total, converted, firstLead, periods, bookToday, bookNext
     <article class="rf-card rf-s8 rf-h-table rf-sched-card" id="ldash-schedule" aria-labelledby="rf-sched"></article>
 
     <article class="rf-card rf-s4 rf-h-table" aria-labelledby="rf-src">
-      <div class="rf-card-h"><div><div class="rf-card-t" id="rf-src">Lead sources</div><div class="rf-card-s">This month · <b class="num">${ldNf.format(ldDashboardData.sourceTotal)}</b> leads</div></div></div>
-      ${sourcesHtml}
+      <div class="rf-card-h"><div><div class="rf-card-t" id="rf-src">Lead sources</div><div class="rf-card-s" id="ldash-src-sub"></div></div></div>
+      <div class="rf-seg" role="group" aria-label="Lead sources range" id="ldash-src-range" style="margin-bottom:8px;">
+        <button type="button" data-v="month" onclick="ldSetSrcRange('month')">This month</button><button type="button" data-v="90" onclick="ldSetSrcRange('90')">Last 90 days</button><button type="button" data-v="all" onclick="ldSetSrcRange('all')">All time</button>
+      </div>
+      <div id="ldash-src-body"></div>
     </article>
 
     <article class="rf-card rf-s12" aria-labelledby="rf-book">
-      <div class="rf-card-h"><div><div class="rf-card-t" id="rf-book">Bookings</div><div class="rf-card-s">appointments by date · created in the last 30 days</div></div><a class="rf-viewall" onclick="showPanel('bookings')">Bookings${ldIcon('arrow')}</a></div>
-      <div class="rf-mini-grid">${bookingsMini}</div>
+      <div class="rf-card-h"><div><div class="rf-card-t" id="rf-book">Bookings</div><div class="rf-card-s" id="ldash-book-sub">appointments by date</div></div>
+        <div class="rf-card-x">
+          <div class="rf-seg" role="group" aria-label="Bookings historical range" id="ldash-book-range">
+            <button type="button" data-v="30" onclick="ldSetBookRange('30')">Last 30 days</button><button type="button" data-v="90" onclick="ldSetBookRange('90')">Last 90 days</button><button type="button" data-v="180" onclick="ldSetBookRange('180')">Last 6 months</button><button type="button" data-v="all" onclick="ldSetBookRange('all')">All time</button>
+          </div>
+          <a class="rf-viewall" onclick="showPanel('bookings')">Bookings${ldIcon('arrow')}</a>
+        </div></div>
+      <div class="rf-mini-grid" id="ldash-book-grid"></div>
       <p class="rf-foot">Lead-to-booking rate <b class="num">${ldPct(bookingRate)}</b> · ${last30.filter(l => l.converted_booking_id).length} of ${last30.length} leads, last 30 days</p>
     </article>
   </div>
@@ -13166,6 +13193,40 @@ function ldRenderAcquisition() {
   el.innerHTML = LD_CHART_DEFS;
   if (ldAcqKind === 'bar') ldBarChart(el, { values: data.leads, labels: data.labels, labelEvery: every, tip, aria: 'Leads received per period', empty: 'No leads in this period' });
   else ldAreaChart(el, { labels: data.labels, labelEvery: every, tip, aria: 'Leads and conversions over time', series: [{ label: 'Leads', values: data.leads, color: '#1D3566', area: true }, { label: 'Converted', values: data.converted, color: '#0F1A36' }] });
+}
+
+function ldSetSrcRange(range) { ldSrcRange = range; ldRenderSources(); }
+function ldRenderSources() {
+  if (!ldDashboardData) return;
+  document.querySelectorAll('#ldash-src-range button').forEach(b => b.classList.toggle('active', b.dataset.v === ldSrcRange));
+  const block = ldDashboardData.sourcesByRange[ldSrcRange];
+  const sub = document.getElementById('ldash-src-sub');
+  if (sub) sub.innerHTML = `${escB(block.label)} · <b class="num">${ldNf.format(block.sourceTotal)}</b> leads`;
+  const body = document.getElementById('ldash-src-body');
+  if (!body) return;
+  body.innerHTML = !block.sourceTotal ? `<div class="rf-empty-box"><div class="rf-empty-ic">${ldIcon('leads')}</div><b>No leads in this period.</b><span>Sources appear when leads exist in the selected range.</span></div>` :
+    `<div class="rf-srs">${block.sourceRows.map((row, i) => `<a class="rf-sr" onclick="switchLeadsTab('list')">
+      <span class="rf-sr-ic">${ldIcon('leads')}</span><span class="rf-sr-n">${escB(row.label)}</span>
+      <div class="rf-hbar"><i class="${i === 0 ? 'top' : ''}" style="width:${(row.count / block.sourceMax) * 100}%"></i></div>
+      <b class="num">${ldNf.format(row.count)}</b><em class="num">${ldPct(row.count / block.sourceTotal)}</em></a>`).join('')}</div>`;
+}
+
+function ldSetBookRange(range) { ldBookRange = range; ldRenderBookings(); }
+function ldRenderBookings() {
+  if (!ldDashboardData) return;
+  document.querySelectorAll('#ldash-book-range button').forEach(b => b.classList.toggle('active', b.dataset.v === ldBookRange));
+  const hist = ldDashboardData.bookingsHist[ldBookRange];
+  const sub = document.getElementById('ldash-book-sub');
+  if (sub) sub.innerHTML = `appointments by date · ${escB(hist.label.toLowerCase())}`;
+  const grid = document.getElementById('ldash-book-grid');
+  if (!grid) return;
+  const items = [
+    ['today', "Today's bookings", ldDashboardData.bookToday, 'upcoming · in progress'],
+    ['next7', 'Next 7 days', ldDashboardData.bookNext7, 'upcoming · in progress'],
+    ['created', 'Created', hist.created, hist.label.toLowerCase()],
+    ['completed', 'Completed', hist.completed, `completed · ${hist.label.toLowerCase()}`]
+  ];
+  grid.innerHTML = items.map(([key, label, value, hint]) => `<a class="rf-mini" onclick="showPanel('bookings')"><small>${escB(label)}</small><b class="num">${ldNf.format(value)}</b><em>${escB(hint)}</em></a>`).join('');
 }
 
 const LD_NEXT_STEP_FALLBACK = 'No notes';
