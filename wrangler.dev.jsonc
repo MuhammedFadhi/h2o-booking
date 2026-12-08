@@ -1,10 +1,21 @@
 {
-  // Deploy target for the dev/staging Worker ONLY: `npx wrangler deploy --config wrangler.dev.jsonc`.
-  // dev-booking.sadawater.com is bound (confirmed via Cloudflare dashboard, 2026-12-08) to THIS
-  // Worker name, "h2o-booking-dev" — NOT "h2o-booking" (wrangler.jsonc), which is production
-  // (booking.sadawater.com). Never deploy this file's config under the "h2o-booking" name, and
-  // never deploy wrangler.jsonc's config under this name — the two must stay fully separate so a
-  // plain `wrangler deploy` (no --config) can never touch the wrong Worker again.
+  // Deploy target for the dev/staging Worker ONLY: `npm run deploy:dev` (or
+  // `npx wrangler deploy --config wrangler.dev.jsonc`). dev-booking.sadawater.com
+  // is bound (confirmed via Cloudflare dashboard, 2026-12-08) to THIS Worker
+  // name, "h2o-booking-dev" — NOT "h2o-booking", which is production
+  // (booking.sadawater.com).
+  //
+  // This branch (Design_Changes) deliberately has NO wrangler.jsonc at the repo
+  // root — production's config lives only on the `main` branch, which this
+  // branch never touches. A bare `wrangler deploy` run from this branch's
+  // working directory now fails outright instead of silently matching a
+  // production Worker (this is exactly how real production traffic got
+  // misdirected to dev-booking's database for a window on 2026-12-08 — a
+  // dev-pinned "vars" block had been committed into what was then the only
+  // wrangler.jsonc here, and that file happened to share production's Worker
+  // name). All Design_Changes development, deployment and testing happens
+  // exclusively against this file / this Worker. Never add a root-level
+  // wrangler.jsonc back to this branch.
   "name": "h2o-booking-dev",
   "main": "worker/index.js",
   "compatibility_date": "2026-09-08",
