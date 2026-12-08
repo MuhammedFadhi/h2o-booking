@@ -60,6 +60,7 @@
     document.getElementById('pm-header-name').textContent = access.name || session.user.email.split('@')[0];
     document.getElementById('pm-header-role').textContent = 'Staff';
     document.getElementById('pm-header-avatar').textContent = session.user.email[0].toUpperCase();
+    applyProfileMenuRoleGate(false);
     applyPermissionUI();
 
     const has = (key) => window.ACCESS.sections.includes(key);
