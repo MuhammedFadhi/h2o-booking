@@ -149,10 +149,11 @@
     .done dt { color: var(--muted); font-size: 12px; margin-top: 8px; }
     .done .btns { display: flex; gap: 10px; flex-direction: column; max-width: 340px; margin: 0 auto; }
 
-    .stats-row { display: flex; gap: 10px; margin: 14px 16px 0; }
-    .stat-tile { flex: 1; background: #fff; border-radius: 10px; padding: 12px 14px; box-shadow: 0 3px 12px rgba(47,43,61,.08); text-align: center; }
-    .stat-num { display: block; font-family: 'Public Sans', sans-serif; font-size: 25px; font-weight: 700; color: var(--ink); line-height: 1.15; }
-    .stat-label { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .3px; text-transform: uppercase; }
+    .stats-row { display: flex; gap: 10px; margin: 14px 16px 0; flex-wrap: wrap; }
+    .stat-tile { flex: 1 1 130px; background: #fff; border-radius: 10px; padding: 10px 14px; box-shadow: 0 3px 12px rgba(47,43,61,.08); text-align: center; }
+    .stat-num { display: block; font-family: 'Public Sans', sans-serif; font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.15; }
+    .stat-label { font-size: 10.5px; color: var(--muted); font-weight: 600; letter-spacing: .3px; text-transform: uppercase; }
+    @media (max-width: 480px) { .stat-tile { flex: 1 1 45%; padding: 9px 10px; } .stat-num { font-size: 19px; } }
 
     .lead-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
     .lead-filter { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -215,6 +216,8 @@
   <div class="stats-row" id="stats-row" hidden aria-label="Your booking totals">
     <div class="stat-tile"><span class="stat-num" id="stat-today">–</span><span class="stat-label">Booked Today</span></div>
     <div class="stat-tile"><span class="stat-num" id="stat-month">–</span><span class="stat-label">Booked This Month</span></div>
+    <div class="stat-tile"><span class="stat-num" id="stat-active-leads">–</span><span class="stat-label">Active Leads</span></div>
+    <div class="stat-tile"><span class="stat-num" id="stat-wallet-due">–</span><span class="stat-label">Wallet Due</span></div>
   </div>
 
 <main class="wrap">
@@ -938,6 +941,7 @@
     leads = (await api('my-leads')).leads || [];
     const openCount = leads.filter((l) => LEAD_ACTIVE_STATUSES.includes(l.status)).length;
     $('side-count-leads').textContent = openCount;
+    $('stat-active-leads').textContent = openCount;
     return leads;
   }
 
@@ -1448,6 +1452,7 @@
     const txt = due ? 'SAR ' + Number(due).toLocaleString('en-US', { maximumFractionDigits: 2 }) : '';
     $('side-wallet-due').textContent = txt;
     $('top-wallet-due').textContent = txt || 'Wallet';
+    $('stat-wallet-due').textContent = due ? Number(due).toLocaleString('en-US', { maximumFractionDigits: 0 }) : '0';
   }
   $('top-wallet-btn').addEventListener('click', () => showView('wallet'));
 

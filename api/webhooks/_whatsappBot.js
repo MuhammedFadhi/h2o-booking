@@ -10,6 +10,7 @@
 // these files intentionally don't share state or helpers).
 
 const { callLLM } = require('./_llmGateway');
+const { isDry, logDry } = require('../_dryRun.js');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -100,13 +101,19 @@ function isWithinBusinessHours(config) {
 }
 
 async function sendOutboundText(conversationId, phone, text) {
-  const sendRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${WHATSAPP_PHONE_NUMBER_ID}/messages`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${WHATSAPP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messaging_product: 'whatsapp', to: phone.replace('+', ''), type: 'text', text: { body: text } })
-  });
-  const sendJson = await sendRes.json().catch(() => ({}));
-  if (!sendRes.ok) throw new Error(sendJson?.error?.message || `WhatsApp send failed (${sendRes.status})`);
+  let sendJson;
+  if (isDry('WHATSAPP')) {
+    logDry('WHATSAPP', { to: phone, type: 'text', body: text });
+    sendJson = { messages: [{ id: 'wamid.DRYRUN.' + Date.now() }] };
+  } else {
+    const sendRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${WHATSAPP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to: phone.replace('+', ''), type: 'text', text: { body: text } })
+    });
+    sendJson = await sendRes.json().catch(() => ({}));
+    if (!sendRes.ok) throw new Error(sendJson?.error?.message || `WhatsApp send failed (${sendRes.status})`);
+  }
 
   const waMessageId = sendJson?.messages?.[0]?.id || null;
   const sentAt = new Date().toISOString();
@@ -127,6 +134,7 @@ async function sendOutboundText(conversationId, phone, text) {
 // customer their message was seen and then silently ignored.
 async function markRead(waMessageId) {
   if (!waMessageId) return;
+  if (isDry('WHATSAPP')) { logDry('WHATSAPP', { action: 'mark-read', waMessageId }); return; }
   try {
     await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${WHATSAPP_PHONE_NUMBER_ID}/messages`, {
       method: 'POST',

@@ -31,6 +31,7 @@ const { smsText } = require('./_sms-text.js');   // H₂O only when it costs no 
 // ============================================================================
 
 const crypto = require('crypto');
+const { isDry, logDry } = require('./_dryRun.js');
 
 const RELAY_HOST = 'smsrelay.sadawater.com';
 const RELAY_PATH = '/';
@@ -160,7 +161,13 @@ module.exports = async function handler(req, res) {
   const body = `SA'DA H₂O: Your verification code is ${otp}. Do not share it with anyone.`;
 
   try {
-    await forwardToDroplet(phone, body);
+    if (isDry('SMS')) {
+      // Never log the OTP or the full number, same rule as the real path.
+      logDry('SMS', { to: phone, otp: '[redacted]' });
+      res.setHeader('x-dry-run', '1');
+    } else {
+      await forwardToDroplet(phone, body);
+    }
     // Supabase treats an empty 200 as success.
     return res.status(200).json({});
   } catch (err) {

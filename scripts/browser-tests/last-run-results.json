@@ -1,0 +1,224 @@
+[
+  {
+    "role": "master",
+    "check": "login + dashboard redirect",
+    "pass": true,
+    "detail": "http://127.0.0.1:8787/admin/dashboard"
+  },
+  {
+    "role": "master",
+    "check": "no horizontal overflow @ desktop-1440",
+    "pass": true,
+    "detail": "scrollWidth=1425 innerWidth=1440"
+  },
+  {
+    "role": "master",
+    "check": "no horizontal overflow @ laptop-1024",
+    "pass": true,
+    "detail": "scrollWidth=1009 innerWidth=1024"
+  },
+  {
+    "role": "master",
+    "check": "no horizontal overflow @ tablet-768",
+    "pass": true,
+    "detail": "scrollWidth=753 innerWidth=768"
+  },
+  {
+    "role": "master",
+    "check": "no horizontal overflow @ mobile-390",
+    "pass": true,
+    "detail": "scrollWidth=375 innerWidth=390"
+  },
+  {
+    "role": "master",
+    "check": "Analytics panel opens",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "role": "master",
+    "check": "drill-down navigates + back banner present",
+    "pass": true,
+    "detail": "drillCount=61"
+  },
+  {
+    "role": "master",
+    "check": "no unexpected console errors during session",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "role": "admin",
+    "check": "login + dashboard redirect",
+    "pass": true,
+    "detail": "http://127.0.0.1:8787/admin/dashboard"
+  },
+  {
+    "role": "admin",
+    "check": "no horizontal overflow @ desktop-1440",
+    "pass": true,
+    "detail": "scrollWidth=1425 innerWidth=1440"
+  },
+  {
+    "role": "admin",
+    "check": "no horizontal overflow @ laptop-1024",
+    "pass": true,
+    "detail": "scrollWidth=1009 innerWidth=1024"
+  },
+  {
+    "role": "admin",
+    "check": "no horizontal overflow @ tablet-768",
+    "pass": true,
+    "detail": "scrollWidth=753 innerWidth=768"
+  },
+  {
+    "role": "admin",
+    "check": "no horizontal overflow @ mobile-390",
+    "pass": true,
+    "detail": "scrollWidth=375 innerWidth=390"
+  },
+  {
+    "role": "admin",
+    "check": "direct API call to insights (analytics) correctly 403s (no analytics permission)",
+    "pass": true,
+    "detail": "status=403"
+  },
+  {
+    "role": "admin",
+    "check": "no unexpected console errors during session",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "role": "limited-admin",
+    "check": "login + dashboard redirect",
+    "pass": true,
+    "detail": "http://127.0.0.1:8787/admin/dashboard"
+  },
+  {
+    "role": "limited-admin",
+    "check": "no horizontal overflow @ desktop-1440",
+    "pass": true,
+    "detail": "scrollWidth=1425 innerWidth=1440"
+  },
+  {
+    "role": "limited-admin",
+    "check": "no horizontal overflow @ laptop-1024",
+    "pass": true,
+    "detail": "scrollWidth=1009 innerWidth=1024"
+  },
+  {
+    "role": "limited-admin",
+    "check": "no horizontal overflow @ tablet-768",
+    "pass": true,
+    "detail": "scrollWidth=753 innerWidth=768"
+  },
+  {
+    "role": "limited-admin",
+    "check": "no horizontal overflow @ mobile-390",
+    "pass": true,
+    "detail": "scrollWidth=375 innerWidth=390"
+  },
+  {
+    "role": "limited-admin",
+    "check": "direct API call to insights (analytics) correctly 403s (no analytics permission)",
+    "pass": true,
+    "detail": "status=403"
+  },
+  {
+    "role": "limited-admin",
+    "check": "no unexpected console errors during session",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "role": "installer",
+    "check": "login + dashboard redirect",
+    "pass": true,
+    "detail": "http://127.0.0.1:8787/installer/portal"
+  },
+  {
+    "role": "installer",
+    "check": "no horizontal overflow @ desktop-1440",
+    "pass": true,
+    "detail": "scrollWidth=1440 innerWidth=1440"
+  },
+  {
+    "role": "installer",
+    "check": "no horizontal overflow @ laptop-1024",
+    "pass": true,
+    "detail": "scrollWidth=1024 innerWidth=1024"
+  },
+  {
+    "role": "installer",
+    "check": "no horizontal overflow @ tablet-768",
+    "pass": true,
+    "detail": "scrollWidth=768 innerWidth=768"
+  },
+  {
+    "role": "installer",
+    "check": "no horizontal overflow @ mobile-390",
+    "pass": true,
+    "detail": "scrollWidth=390 innerWidth=390"
+  },
+  {
+    "role": "installer",
+    "check": "next-job widget present",
+    "pass": true,
+    "detail": "count=1"
+  },
+  {
+    "role": "installer",
+    "check": "recent-activity strip present",
+    "pass": true,
+    "detail": "count=1"
+  },
+  {
+    "role": "installer",
+    "check": "no unexpected console errors during session",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "role": "sales",
+    "check": "login + dashboard redirect",
+    "pass": true,
+    "detail": "http://127.0.0.1:8787/sales/portal"
+  },
+  {
+    "role": "sales",
+    "check": "no horizontal overflow @ desktop-1440",
+    "pass": true,
+    "detail": "scrollWidth=1440 innerWidth=1440"
+  },
+  {
+    "role": "sales",
+    "check": "no horizontal overflow @ laptop-1024",
+    "pass": true,
+    "detail": "scrollWidth=1024 innerWidth=1024"
+  },
+  {
+    "role": "sales",
+    "check": "no horizontal overflow @ tablet-768",
+    "pass": true,
+    "detail": "scrollWidth=768 innerWidth=768"
+  },
+  {
+    "role": "sales",
+    "check": "no horizontal overflow @ mobile-390",
+    "pass": true,
+    "detail": "scrollWidth=390 innerWidth=390"
+  },
+  {
+    "role": "sales",
+    "check": "stats row present",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "role": "sales",
+    "check": "no unexpected console errors during session",
+    "pass": true,
+    "detail": ""
+  }
+]

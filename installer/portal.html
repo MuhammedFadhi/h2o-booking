@@ -32,12 +32,25 @@
     .logout-btn{background:rgba(255,255,255,0.08);border:none;color:rgba(255,255,255,0.75);padding:8px 14px;border-radius:8px;cursor:pointer;font-family:'Public Sans',sans-serif;font-size:13px;font-weight:600;transition:all 0.15s;}
     .logout-btn:hover{background:rgba(255,255,255,0.18);color:white;}
     .container{max-width:800px;margin:0 auto;padding:28px 20px calc(28px + env(safe-area-inset-bottom));}
-    .stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:28px;}
-    .stat-card{background:white;border-radius:10px;padding:20px;border:1px solid var(--border);text-align:center;box-shadow:0 1px 3px rgba(15,23,42,0.04);transition:box-shadow 0.15s;}
+    .stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px;}
+    .stat-card{background:white;border-radius:10px;padding:14px 10px;border:1px solid var(--border);text-align:center;box-shadow:0 1px 3px rgba(15,23,42,0.04);transition:box-shadow 0.15s;}
     .stat-card:hover{box-shadow:0 4px 12px rgba(15,23,42,0.06);}
-    .stat-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;margin:0 auto 12px;}
-    .stat-value{font-family:'Public Sans',sans-serif;font-weight:700;font-size:26px;color:var(--text);}
-    .stat-label{font-size:12px;color:var(--muted);margin-top:4px;font-weight:500;}
+    .stat-icon{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;margin:0 auto 8px;}
+    .stat-value{font-family:'Public Sans',sans-serif;font-weight:700;font-size:22px;color:var(--text);}
+    .stat-label{font-size:11px;color:var(--muted);margin-top:2px;font-weight:500;}
+    /* Compact next-job banner: today's earliest actionable job, so the
+       installer sees "what's next" before scrolling the full list. */
+    .next-job{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,var(--green-deep),var(--green));color:#fff;border-radius:12px;padding:12px 16px;margin-bottom:14px;box-shadow:0 4px 14px rgba(21,101,192,0.25);}
+    .next-job .nj-time{font-weight:700;font-size:15px;flex-shrink:0;background:rgba(255,255,255,0.16);border-radius:8px;padding:6px 10px;}
+    .next-job .nj-main{flex:1;min-width:0;}
+    .next-job .nj-name{font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .next-job .nj-sub{font-size:11.5px;opacity:0.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .next-job .nj-label{font-size:10px;text-transform:uppercase;letter-spacing:0.4px;opacity:0.75;margin-bottom:1px;}
+    /* Recent activity: a thin strip of the last few completed jobs, so
+       there's a quick "what did I just finish" without opening the Completed tab. */
+    .recent-strip{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:-2px 0 14px;}
+    .recent-strip::-webkit-scrollbar{display:none;}
+    .recent-chip{flex-shrink:0;display:flex;align-items:center;gap:6px;background:#F0FDF4;border:1px solid #BBF7D0;color:#166534;border-radius:20px;padding:5px 12px;font-size:11.5px;font-weight:600;white-space:nowrap;}
     .tabs{display:flex;gap:4px;margin-bottom:20px;background:white;border-radius:12px;padding:4px;border:1px solid var(--border);max-width:100%;width:fit-content;box-shadow:0 1px 3px rgba(15,23,42,0.04);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
     .tabs::-webkit-scrollbar{display:none;}
     .tab{flex-shrink:0;padding:8px 20px;border-radius:9px;border:none;font-family:'Public Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted);background:none;transition:all 0.15s;white-space:nowrap;}
@@ -147,11 +160,15 @@
       #city-filter{margin-left:0 !important; flex:1 1 100%; max-width:none !important;}
     }
     @media(max-width:480px){
-      .stat-row{grid-template-columns:repeat(3,1fr); gap:8px;}
-      .stat-card{padding:12px 8px;}
-      .stat-value{font-size:22px;}
-      .stat-icon{width:36px; height:36px; font-size:16px; margin:0 auto 10px;}
-      .stat-label{font-size:10px;}
+      .stat-row{grid-template-columns:repeat(3,1fr); gap:6px;}
+      .stat-card{padding:10px 6px;}
+      .stat-value{font-size:19px;}
+      .stat-icon{width:30px; height:30px; font-size:14px; margin:0 auto 6px;}
+      .stat-label{font-size:9.5px;}
+      .next-job{padding:10px 12px; gap:9px;}
+      .next-job .nj-time{font-size:13px; padding:5px 8px;}
+      .next-job .nj-name{font-size:12.5px;}
+      .next-job .nj-sub{font-size:11px;}
       .container{padding:16px 12px calc(16px + env(safe-area-inset-bottom));}
       .appt-summary{padding:12px 14px; gap:10px;}
       .appt-time{padding:8px 10px; min-width:56px;}
@@ -203,6 +220,8 @@
 </header>
 
 <div class="container">
+  <div class="next-job" id="next-job-banner" style="display:none;"></div>
+  <div class="recent-strip" id="recent-strip" style="display:none;"></div>
   <div class="stat-row">
     <div class="stat-card"><div class="stat-icon" style="background:#FFF7ED;color:#C2680D;"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6M9 17v1a3 3 0 0 0 6 0v-1"/></svg></div><div class="stat-value" id="stat-available">—</div><div class="stat-label">Available</div></div>
     <div class="stat-card"><div class="stat-icon" style="background:#EFF6FF;color:#1D4ED8;"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M6.5 7h11m-11 10h11M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1"/><path d="M6 4v2a6 6 0 1 0 12 0V4a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1"/></g></svg></div><div class="stat-value" id="stat-upcoming">—</div><div class="stat-label">My Jobs</div></div>
@@ -253,17 +272,24 @@
 <script src="../shared/wallet.js"></script>
 <script src="../shared/test-switch.js"></script>
 <script>
-// dev-booking.sadawater.com talks to a separate dev-only Supabase project so
-// testing never touches real customer data. Any other host (production,
-// localhost, previews) uses the real project — unknown hosts must default
+// localhost/127.0.0.1 talk to the local Supabase-compatible backend (see
+// local-backend/) so local testing never touches the dev or production
+// projects. dev-booking.sadawater.com talks to a separate dev-only Supabase
+// project so testing never touches real customer data. Any other host
+// (production, previews) uses the real project — unknown hosts must default
 // to production, not dev, so a misconfigured host never masks real data.
+const IS_LOCAL_HOST = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 const IS_DEV_HOST = window.location.hostname === 'dev-booking.sadawater.com';
-const SUPABASE_URL = IS_DEV_HOST
-  ? 'https://ouncsmhyyxfmqhhfaceo.supabase.co'
-  : 'https://ykgtrloptgazeqjgxney.supabase.co';
-const SUPABASE_ANON_KEY = IS_DEV_HOST
-  ? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im91bmNzbWh5eXhmbXFoaGZhY2VvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4ODkwNTMsImV4cCI6MjEwNTQ2NTA1M30.fKyyXkrLxi-XjGpZYtE5ic2h6RTW8X_FTxyaX-DV-3w'
-  : 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlrZ3RybG9wdGdhemVxamd4bmV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NjAxODEsImV4cCI6MjA5MjQzNjE4MX0.4yr-4mlvQQSw7R6qNUYmDfLA4ITVC09Iei2k3JB6M4A';
+const SUPABASE_URL = IS_LOCAL_HOST
+  ? 'http://127.0.0.1:8787'
+  : IS_DEV_HOST
+    ? 'https://ouncsmhyyxfmqhhfaceo.supabase.co'
+    : 'https://ykgtrloptgazeqjgxney.supabase.co';
+const SUPABASE_ANON_KEY = IS_LOCAL_HOST
+  ? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6Imgyby1sb2NhbC1wZyIsImlhdCI6MTc5NjU3NTc1MCwiZXhwIjoyMTExOTM1NzUwfQ.OVD_9RU3Ry1S1JBjsu3R0FH5sgLxI0d_BF_G3l3FaYY'
+  : IS_DEV_HOST
+    ? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im91bmNzbWh5eXhmbXFoaGZhY2VvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4ODkwNTMsImV4cCI6MjEwNTQ2NTA1M30.fKyyXkrLxi-XjGpZYtE5ic2h6RTW8X_FTxyaX-DV-3w'
+    : 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlrZ3RybG9wdGdhemVxamd4bmV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NjAxODEsImV4cCI6MjA5MjQzNjE4MX0.4yr-4mlvQQSw7R6qNUYmDfLA4ITVC09Iei2k3JB6M4A';
 const { createClient } = supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 // Expose to the inspection-report module (js/inspection-report.js reads window.db).
@@ -476,6 +502,8 @@ async function loadAll() {
   document.getElementById('stat-available').textContent = availableBookings.length;
   document.getElementById('stat-upcoming').textContent = upcomingCount;
   document.getElementById('stat-done').textContent = myBookings.filter(b => b.status === 'completed').length;
+  renderNextJobBanner();
+  renderRecentActivity();
 
   const badge = document.getElementById('badge-available');
   if (availableBookings.length) { badge.textContent = availableBookings.length; badge.style.display = 'inline-flex'; }
@@ -499,6 +527,47 @@ function showBrowserNotification(title, body) {
   try {
     new Notification(title, { body, icon: '/assets/apple-touch-icon.png', tag: 'sada-installer' });
   } catch (e) { console.warn('Notification failed', e); }
+}
+
+// Compact "what's next" banner: today's earliest not-yet-done job, built
+// from myBookings the installer already has (installer_id = auth.uid()),
+// so this adds no new query/permission. Built via DOM, not innerHTML, since
+// customer_name/city_name are free text.
+function renderNextJobBanner() {
+  const el = document.getElementById('next-job-banner');
+  const today = localDateISO(new Date());
+  const next = myBookings
+    .filter(b => b.slot_date === today && (b.status === 'upcoming' || b.status === 'in_progress'))
+    .sort((a, b) => a.slot_hour - b.slot_hour)[0];
+  if (!next) { el.style.display = 'none'; el.textContent = ''; return; }
+  el.textContent = '';
+  const time = document.createElement('div'); time.className = 'nj-time'; time.textContent = formatHour(next.slot_hour);
+  const main = document.createElement('div'); main.className = 'nj-main';
+  const label = document.createElement('div'); label.className = 'nj-label';
+  label.textContent = next.status === 'in_progress' ? 'In progress' : 'Next job today';
+  const name = document.createElement('div'); name.className = 'nj-name'; name.textContent = next.customer_name || 'Customer';
+  const sub = document.createElement('div'); sub.className = 'nj-sub'; sub.textContent = next.city_name || '';
+  main.appendChild(label); main.appendChild(name); main.appendChild(sub);
+  el.appendChild(time); el.appendChild(main);
+  el.style.display = 'flex';
+}
+
+// Thin strip of the last 3 completed jobs (own data only), so there's a
+// quick glance of recent work without switching to the Completed tab.
+function renderRecentActivity() {
+  const el = document.getElementById('recent-strip');
+  const recent = myBookings
+    .filter(b => b.status === 'completed')
+    .sort((a, b) => b.slot_date.localeCompare(a.slot_date))
+    .slice(0, 3);
+  if (!recent.length) { el.style.display = 'none'; el.textContent = ''; return; }
+  el.textContent = '';
+  recent.forEach(b => {
+    const chip = document.createElement('div'); chip.className = 'recent-chip';
+    chip.textContent = '✓ ' + (b.customer_name || 'Customer') + ' · ' + formatDateLocal(b.slot_date);
+    el.appendChild(chip);
+  });
+  el.style.display = 'flex';
 }
 
 function notifyUpcomingToday() {

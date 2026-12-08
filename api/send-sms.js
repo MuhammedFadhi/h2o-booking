@@ -20,7 +20,8 @@ const FREE_SENDS = 3;             // free sends in window
 const MIN_GAP_MS = 2 * 60 * 1000; // 2 min gap after burst
 
 const ipHits = new Map();
-const { requireAdmin } = require('./admin/_auth.js');
+const { requireAdmin, staffAccessFor } = require('./admin/_auth.js');
+const { isDry, logDry } = require('./_dryRun.js');
 
 // A signed-in admin (Bearer token) is not held to the per-IP cap, so the SMS
 // Reminders page can send a whole day's list. Public pages keep the cap.
@@ -141,6 +142,14 @@ module.exports = async function handler(req, res) {
 
   const ip = ipOf(req);
   const admin = await isAdminCaller(req);
+  // A staff login may send only with Send Booking Link or All Bookings. They
+  // stay under the same per-IP cap as the public pages.
+  if (!admin) {
+    const staff = await staffAccessFor(req);
+    if (staff && !(staff.active && staff.sections.some((s) => s === 'booking_link' || s === 'bookings'))) {
+      return res.status(403).json({ error: "You don't have access to this. Ask your admin." });
+    }
+  }
   const now = Date.now();
   const hits = (ipHits.get(ip) || []).filter(t => now - t < IP_WINDOW_MS);
   if (!admin) {
@@ -162,9 +171,16 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const result = await forwardToDroplet(phone, body);
+    let result;
+    if (isDry('SMS')) {
+      logDry('SMS', { to: phone, body });
+      result = { success: true, dryRun: true, id: 'DRYRUN.' + Date.now() };
+    } else {
+      result = await forwardToDroplet(phone, body);
+    }
     const refused = relayRefused(result);
     if (refused) return res.status(502).json({ error: refused, provider: result });
+    if (result.dryRun) res.setHeader('x-dry-run', '1');
     return res.status(200).json(result);
   } catch (err) {
     console.error('SMS relay error:', err.message);

@@ -48,9 +48,19 @@ const MODELS = {
   openai: 'gpt-4o-mini'
 };
 
+const { isDry, logDry } = require('../_dryRun.js');
+
 // messages: [{ role: 'user' | 'assistant', content: string }] — oldest
 // first. Returns the model's raw text output.
 async function callLLM({ apiKey, systemPrompt, messages }) {
+  if (isDry('LLM')) {
+    logDry('LLM', { lastMessage: messages?.[messages.length - 1]?.content });
+    // Still valid per the bot's own JSON_CONTRACT (see _whatsappBot.js) so
+    // the rest of the pipeline — parsing, the should_reply branch, sending
+    // the reply — runs for real in a dry-run test, just with a fixed reply
+    // instead of a real model call.
+    return JSON.stringify({ should_reply: true, reply: '[dry-run reply]', intent: 'other', lead_ready: false, lead_data: null });
+  }
   const provider = detectProvider(apiKey);
   const call = () => {
     if (provider === 'anthropic') return callAnthropic(apiKey, systemPrompt, messages);

@@ -3,11 +3,16 @@
 // The CRM POSTs here whenever it creates a lead or a message. Body shape:
 //   { event: 'lead.created'|'message.created', table, timestamp, data }
 //
-// Auth: optional HMAC-SHA256 signature, same pattern as GitHub/Stripe —
+// Auth: required HMAC-SHA256 signature, same pattern as GitHub/Stripe —
 //   X-Webhook-Signature: hex( HMAC-SHA256(rawBody, CRM_WEBHOOK_SECRET) )
-// Verification only runs once CRM_WEBHOOK_SECRET is set in this Worker's
-// env; until then the endpoint accepts unsigned requests so it can be wired
-// up before a shared secret exists on both sides.
+// CRM_WEBHOOK_SECRET MUST be set in this Worker's env — without it, every
+// request 500s rather than silently accepting unsigned writes into leads/
+// crm_messages (the previous "fail-open until configured" design let
+// anyone who found this URL inject fake leads/messages with no auth at
+// all). DEPLOY NOTE: production does not have CRM_WEBHOOK_SECRET set yet —
+// it must be generated, set as a Worker secret, AND configured on the CRM
+// side to send the matching X-Webhook-Signature header BEFORE this code is
+// deployed there, or the live CRM sync will start getting 500s.
 //
 // Uses the service-role REST client directly (duplicated from
 // api/sales/_auth.js's `sb` on purpose — see auth-sms-hook.js for why
@@ -185,14 +190,15 @@ module.exports = async function handler(req, res) {
   if (!SUPABASE_URL || !SERVICE_KEY) {
     return res.status(500).json({ error: 'Server not configured' });
   }
+  if (!WEBHOOK_SECRET) {
+    return res.status(500).json({ error: 'Server not configured (CRM_WEBHOOK_SECRET missing)' });
+  }
 
   const raw = await readRawBody(req);
 
-  if (WEBHOOK_SECRET) {
-    const sigHeader = req.headers['x-webhook-signature'];
-    if (!verifySignature(raw, sigHeader, WEBHOOK_SECRET)) {
-      return res.status(401).json({ error: 'Invalid signature' });
-    }
+  const sigHeader = req.headers['x-webhook-signature'];
+  if (!verifySignature(raw, sigHeader, WEBHOOK_SECRET)) {
+    return res.status(401).json({ error: 'Invalid signature' });
   }
 
   let payload;

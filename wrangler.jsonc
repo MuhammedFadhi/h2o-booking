@@ -6,5 +6,24 @@
   "assets": {
     "directory": "./",
     "binding": "ASSETS"
+  },
+  // This Worker's deployed instance serves dev-booking.sadawater.com, the
+  // dev/staging domain — SUPABASE_URL MUST stay pinned to the dev-booking
+  // Supabase project. It was previously found pointed at the production
+  // project (ykgtrloptgazeqjgxney), which would have made every server-side
+  // api/*.js handler on this dev domain read/write real production data.
+  // Fixed in Phase 7. Do NOT change this value without re-verifying which
+  // Supabase project it should point to for whatever domain this Worker is
+  // deployed to serve.
+  // Dry-run flags: this dev domain must NEVER send a real SMS/WhatsApp
+  // message or call the real LLM gateway, regardless of what credentials
+  // are bound. A future production cutover must deliberately remove these
+  // (or set them to "0") after a real go-live decision — do not carry this
+  // block forward unexamined.
+  "vars": {
+    "SUPABASE_URL": "https://ouncsmhyyxfmqhhfaceo.supabase.co",
+    "SMS_DRY_RUN": "1",
+    "WHATSAPP_DRY_RUN": "1",
+    "LLM_DRY_RUN": "1"
   }
 }

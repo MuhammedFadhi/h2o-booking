@@ -140,14 +140,45 @@
     return rows;
   }
 
-  /** Resolve a phone to its customers.id. Returns null if absent. */
+  /** Resolve a phone to its customers.id. Returns null if absent.
+   * Admin/installer pages hold a real Supabase Auth JWT (authenticated role)
+   * and read customers directly as before. The anon customer-token context
+   * (portal.html/claim.html, identified by window.__customerToken) has no
+   * such JWT and no anon RLS access to customers anymore (see
+   * migrations/v135_tighten_customer_rls.sql) — it goes through the
+   * server-verified /api/customer-self endpoint instead. */
   async function customerIdForPhone(phone) {
+    if (window.__customerToken) {
+      try {
+        const r = await fetch('/api/customer-self', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'profile-get', token: window.__customerToken })
+        });
+        const j = await r.json();
+        return (j && j.data) ? j.data.id : null;
+      } catch (e) { return null; }
+    }
     var r = await window.db.from('customers').select('id').eq('phone', phone).maybeSingle();
     return r.data ? r.data.id : null;
   }
 
   /** Every unit for a phone, with model image + full service history. */
   async function unitsForPhone(phone) {
+    if (window.__customerToken) {
+      var units;
+      try {
+        const r = await fetch('/api/customer-self', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'warranty-units-for-phone', token: window.__customerToken })
+        });
+        const j = await r.json();
+        units = j.units || [];
+        units.forEach(function (u) { u.history = (j.history && j.history[u.id]) || []; });
+      } catch (e) { console.error('unitsForPhone:', e); return []; }
+      if (!units.length) return [];
+      await attachModels(units);
+      return units;
+    }
     var cid = await customerIdForPhone(phone);
     if (!cid) return [];
     var w = await window.db.from('warranties')

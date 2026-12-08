@@ -1,5 +1,6 @@
 // /api/notify-report — SMS customer that their inspection report is ready.
 const { smsText } = require('./_sms-text.js');   // H₂O only when it costs no extra SMS
+const { isDry, logDry } = require('./_dryRun.js');
 // Anti-replay: report must exist, status='submitted', <10 min since submitted_at.
 // Skipped if sms_settings.inspection_report is disabled.
 const RELAY_HOST = 'smsrelay.sadawater.com';
@@ -72,6 +73,11 @@ module.exports = async function handler(req, res) {
     if (!phone) return res.status(200).json({ ok: true, skipped: 'no phone' });
 
     const msg = `SA'DA H₂O — Your inspection report is ready.\nView it here: ${PORTAL_URL}\nThank you for choosing SA'DA H₂O!`;
+    if (isDry('SMS')) {
+      logDry('SMS', { to: phone, body: msg });
+      res.setHeader('x-dry-run', '1');
+      return res.status(200).json({ ok: true, sent: 1, dryRun: true });
+    }
     const result = await relaySend(phone, msg);
     return res.status(200).json({ ok: true, sent: result.status < 300 ? 1 : 0, relay: result.status });
   } catch (e) {

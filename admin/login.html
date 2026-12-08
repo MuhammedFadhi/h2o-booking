@@ -140,11 +140,14 @@
 
 <script src="../shared/supabase.js"></script>
 <script>
-  // Admins and sales users share this sign-in. Returns the page to open, or
-  // null when the account is neither (e.g. an installer).
+  // Admins, staff and sales users share this sign-in. Returns the page to open,
+  // or null when the account is none of them (e.g. an installer).
   async function homeFor(session) {
     const { data: isAdmin } = await db.rpc('is_admin');
     if (isAdmin) return 'dashboard.html';
+    const { data: staff } = await db.rpc('my_staff_access');
+    if (staff?.active) return 'dashboard.html';
+    if (staff?.is_staff_account) return { error: 'This staff account is not active. Please contact the office.' };
     try {
       const r = await fetch('/api/sales/ops', {
         method: 'POST',

@@ -1,5 +1,5 @@
 // /api/admin/installers — list / create / update / delete + password reset
-const { requireAdmin } = require('./_auth');
+const { requireAdmin, requirePerm } = require('./_auth');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -8,13 +8,18 @@ module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   try {
-    const { admin } = await requireAdmin(req);
+    const ctx = await requireAdmin(req);
+    const { admin } = ctx;
 
     if (req.method === 'GET') {
       const { data, error } = await admin.from('installers').select('*').order('name');
       if (error) throw error;
       return res.status(200).json({ installers: data });
     }
+
+    // POST/PATCH/DELETE all write the installers table — gated on 'team'.
+    // GET stays open to every admin regardless of permissions.
+    requirePerm(ctx, 'team');
 
     if (req.method === 'POST') {
       const { email, password, name, phone } = req.body || {};

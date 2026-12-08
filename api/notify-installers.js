@@ -1,5 +1,6 @@
 // /api/notify-installers
 const { smsText } = require('./_sms-text.js');   // H₂O only when it costs no extra SMS
+const { isDry, logDry } = require('./_dryRun.js');
 // Broadcasts an SMS to every active installer about a new available booking.
 // Anti-replay: booking must exist, be status='upcoming', and <5 min old.
 // Bypasses per-phone throttle (system-initiated).
@@ -86,13 +87,20 @@ module.exports = async function handler(req, res) {
     const msg = `SA'DA H₂O — New job available!\n${b.customer_name} · ${b.city_name}\n${ddmmyyyy(b.slot_date)} at ${formatHour(b.slot_hour)}\nClaim it in the installer portal: ${PORTAL_URL}`;
 
     let sent = 0;
+    const dry = isDry('SMS');
     for (const inst of installers) {
       const phone = formatSaudi(inst.phone);
       if (!phone) continue;
-      const r = await relaySend(phone, msg);
-      if (r.status >= 200 && r.status < 300) sent++;
-      await new Promise(res => setTimeout(res, 200));
+      if (dry) {
+        logDry('SMS', { to: phone, body: msg });
+        sent++;
+      } else {
+        const r = await relaySend(phone, msg);
+        if (r.status >= 200 && r.status < 300) sent++;
+        await new Promise(res => setTimeout(res, 200));
+      }
     }
+    if (dry) res.setHeader('x-dry-run', '1');
     return res.status(200).json({ ok: true, sent, total: installers.length });
   } catch (e) {
     console.error('notify-installers error:', e.message);

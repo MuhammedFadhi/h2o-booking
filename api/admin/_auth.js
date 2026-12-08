@@ -41,14 +41,65 @@ async function requireAdmin(req) {
   // plus the ability to manage other owners — callers need to know which
   // table(s) matched, not just whether either one did.
   const [adminRows, ownerRows] = await Promise.all([
-    sb('GET', `/rest/v1/admin_emails?email=eq.${encodeURIComponent(user.email)}&select=email`),
+    sb('GET', `/rest/v1/admin_emails?email=eq.${encodeURIComponent(user.email)}&select=email,permissions`),
     sb('GET', `/rest/v1/owner_emails?email=eq.${encodeURIComponent(user.email)}&select=email`)
   ]);
   const isOwner = !!(ownerRows && ownerRows.length);
   if (!(adminRows && adminRows.length) && !isOwner) { const e = new Error('Not an admin'); e.status = 403; throw e; }
 
+  // Master Admins implicitly hold every permission; a plain admin's own
+  // permissions array (from admin_emails.permissions, added in v131) is the
+  // source of truth otherwise — never trust a client-supplied permission list.
+  const ALL_PERMS = ['analytics', 'reports', 'team', 'settings', 'finance', 'integrations'];
+  const permissions = isOwner ? ALL_PERMS.slice() : (adminRows?.[0]?.permissions || []);
+
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
-  return { userId: user.id, email: user.email, token, admin, isOwner };
+  return { userId: user.id, email: user.email, token, admin, isOwner, permissions };
 }
 
-module.exports = { requireAdmin, SUPABASE_URL, SERVICE_KEY };
+// Responds 403 and throws if the caller's permissions (from requireAdmin's
+// result) don't include `key`. Call after requireAdmin() in the same handler:
+//   const ctx = await requireAdmin(req); requirePerm(ctx, 'finance');
+function requirePerm(ctx, key) {
+  if (ctx.isOwner) return;
+  if (Array.isArray(ctx.permissions) && ctx.permissions.includes(key)) return;
+  const e = new Error("You don't have access to this. Ask a Master Admin.");
+  e.status = 403;
+  throw e;
+}
+
+// Who is this token, as far as the staff role goes? Answered by my_staff_access()
+// (migration v137) under the caller's OWN token, so the active / signed-out /
+// sections rules are the same ones the database enforces. Returns null for
+// anybody who is not a staff login (or when v137 is not applied).
+async function staffAccessFor(req) {
+  const m = /^Bearer (.+)$/i.exec(req.headers['authorization'] || req.headers['Authorization'] || '');
+  if (!m) return null;
+  try {
+    const access = await sb('POST', '/rest/v1/rpc/my_staff_access', {}, m[1]);
+    if (!access || !access.is_staff_account) return null;
+    return { token: m[1], active: !!access.active, name: access.name, sections: Array.isArray(access.sections) ? access.sections : [] };
+  } catch (e) { return null; }
+}
+
+// For the few actions a staff member may use: an admin passes exactly as with
+// requireAdmin(); a staff member passes only when active and holding one of
+// `sections`. Every other admin endpoint keeps using requireAdmin(), which
+// refuses staff.
+async function requireAdminOrStaff(req, sections) {
+  try {
+    return await requireAdmin(req);
+  } catch (err) {
+    if (err.status !== 403) throw err;
+    const staff = await staffAccessFor(req);
+    if (!staff) throw err;
+    if (!staff.active || !staff.sections.some((s) => sections.includes(s))) {
+      const e = new Error("You don't have access to this. Ask your admin."); e.status = 403; throw e;
+    }
+    const user = await sb('GET', '/auth/v1/user', null, staff.token);
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+    return { userId: user.id, email: user.email, token: staff.token, admin, isOwner: false, permissions: [], isStaff: true, sections: staff.sections, name: staff.name };
+  }
+}
+
+module.exports = { requireAdmin, requirePerm, requireAdminOrStaff, staffAccessFor, SUPABASE_URL, SERVICE_KEY };

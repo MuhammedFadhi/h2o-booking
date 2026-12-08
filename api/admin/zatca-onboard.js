@@ -2,7 +2,7 @@
 // Takes the Fatoora OTP, adds the ZATCA seller details from the dashboard, and asks
 // the signing service to onboard: key + CSR -> compliance certificate ->
 // compliance checks -> production certificate. The keys stay on the relay.
-const { requireAdmin } = require('./_auth.js');
+const { requireAdmin, requirePerm } = require('./_auth.js');
 const { relayConfigured, relayCall, sellerFromCompany, sellerIssues } = require('./_zatca.js');
 
 module.exports = async function handler(req, res) {
@@ -13,7 +13,7 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   let ctx;
-  try { ctx = await requireAdmin(req); }
+  try { ctx = await requireAdmin(req); requirePerm(ctx, 'integrations'); }
   catch (e) { return res.status(e.status || 401).json({ error: e.message }); }
 
   if (!relayConfigured()) {

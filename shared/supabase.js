@@ -10,18 +10,54 @@
 // ============================================================
 (function () {
   // dev-booking.sadawater.com talks to a separate dev-only Supabase project so
-  // testing never touches real customer data. Any other host (production,
-  // localhost, previews) uses the real project — unknown hosts must default
-  // to production, not dev, so a misconfigured host never masks real data.
+  // testing never touches real customer data. localhost/127.0.0.1 talk to a
+  // Supabase-compatible local backend instead (see local-backend/), proxied
+  // through the same origin by worker/index.js, so local testing never
+  // touches the dev or production projects at all.
+  // Any other host (production, previews) uses the real project — unknown
+  // hosts must default to production, not dev, so a misconfigured host never
+  // masks real data.
+  const IS_LOCAL_HOST = ['localhost', '127.0.0.1'].includes(window.location.hostname);
   const IS_DEV_HOST = window.location.hostname === 'dev-booking.sadawater.com';
-  const SUPABASE_URL = IS_DEV_HOST
-    ? 'https://ouncsmhyyxfmqhhfaceo.supabase.co'
-    : 'https://ykgtrloptgazeqjgxney.supabase.co';
-  const SUPABASE_ANON_KEY = IS_DEV_HOST
-    ? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im91bmNzbWh5eXhmbXFoaGZhY2VvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4ODkwNTMsImV4cCI6MjEwNTQ2NTA1M30.fKyyXkrLxi-XjGpZYtE5ic2h6RTW8X_FTxyaX-DV-3w'
-    : 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlrZ3RybG9wdGdhemVxamd4bmV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NjAxODEsImV4cCI6MjA5MjQzNjE4MX0.4yr-4mlvQQSw7R6qNUYmDfLA4ITVC09Iei2k3JB6M4A';
+  const SUPABASE_URL = IS_LOCAL_HOST
+    ? 'http://127.0.0.1:8787'
+    : IS_DEV_HOST
+      ? 'https://ouncsmhyyxfmqhhfaceo.supabase.co'
+      : 'https://ykgtrloptgazeqjgxney.supabase.co';
+  const SUPABASE_ANON_KEY = IS_LOCAL_HOST
+    ? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6Imgyby1sb2NhbC1wZyIsImlhdCI6MTc5NjU3NTc1MCwiZXhwIjoyMTExOTM1NzUwfQ.OVD_9RU3Ry1S1JBjsu3R0FH5sgLxI0d_BF_G3l3FaYY'
+    : IS_DEV_HOST
+      ? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im91bmNzbWh5eXhmbXFoaGZhY2VvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4ODkwNTMsImV4cCI6MjEwNTQ2NTA1M30.fKyyXkrLxi-XjGpZYtE5ic2h6RTW8X_FTxyaX-DV-3w'
+      : 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlrZ3RybG9wdGdhemVxamd4bmV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NjAxODEsImV4cCI6MjA5MjQzNjE4MX0.4yr-4mlvQQSw7R6qNUYmDfLA4ITVC09Iei2k3JB6M4A';
 
-  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  // Customer-portal pages (book.html/portal.html) have no Supabase Auth
+  // session — api/otp.js issues a signed phone-bound token instead. It must
+  // ride on every request this client makes so the local-dev proxy
+  // (worker/index.js's /rest/v1/bookings handling) can verify the caller's
+  // identity server-side and force bookings reads/updates to that phone,
+  // instead of trusting whatever customer_phone the page's own JS asks for.
+  // Harmless on admin/installer pages: they never call setCustomerToken, so
+  // this header is simply never added for them.
+  try { window.__customerToken = localStorage.getItem('sada_customer_token') || null; }
+  catch (e) { window.__customerToken = null; }
+  window.setCustomerToken = function (token) {
+    window.__customerToken = token || null;
+    try {
+      if (token) localStorage.setItem('sada_customer_token', token);
+      else localStorage.removeItem('sada_customer_token');
+    } catch (e) { /* localStorage unavailable (private mode etc.) - token stays in-memory only */ }
+  };
+
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: {
+      fetch: (url, options = {}) => {
+        if (!window.__customerToken) return fetch(url, options);
+        const headers = new Headers(options.headers || {});
+        headers.set('x-customer-token', window.__customerToken);
+        return fetch(url, { ...options, headers });
+      }
+    }
+  });
   window.db = db;
 
   // Formats a slot hour (0..23) as "8:00 AM - 9:00 AM".

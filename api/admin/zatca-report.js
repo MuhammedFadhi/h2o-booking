@@ -15,7 +15,7 @@
 //   * the seller's National Address must be complete (ZATCA warns otherwise,
 //     and records warnings as violations).
 const crypto = require('crypto');
-const { requireAdmin } = require('./_auth.js');
+const { requireAdmin, requirePerm } = require('./_auth.js');
 const { relayConfigured, relayCall, relayStatus, deviceState, sellerFromCompany, sellerIssues, buyerIssues } = require('./_zatca.js');
 
 // ZATCA's defined first-invoice PIH = Base64( SHA256("0") ).
@@ -29,7 +29,7 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   let ctx;
-  try { ctx = await requireAdmin(req); }
+  try { ctx = await requireAdmin(req); requirePerm(ctx, 'finance'); }
   catch (e) { return res.status(e.status || 401).json({ error: e.message }); }
   const admin = ctx.admin;
 

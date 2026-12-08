@@ -5,6 +5,7 @@ const { smsText } = require('./_sms-text.js');   // H₂O only when it costs no 
 
 const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
+const { isDry, logDry } = require('./_dryRun.js');
 
 // No hardcoded fallback — see api/admin/_auth.js for why.
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
@@ -13,11 +14,24 @@ const RELAY_HOST = 'smsrelay.sadawater.com';
 const RELAY_PATH = '/send';
 const OTP_TTL_MS = 2 * 60 * 1000;
 const MAX_ATTEMPTS = 4;
-const SIGNING_SECRET = process.env.CUSTOMER_TOKEN_SECRET || 'change-me-in-env';
+const SIGNING_SECRET = process.env.CUSTOMER_TOKEN_SECRET;
+// Separate secret from SIGNING_SECRET (key separation: this hashes OTP
+// codes, that signs session tokens — a leak of one shouldn't compromise
+// the other's purpose).
+const OTP_HASH_SECRET = process.env.OTP_HASH_SECRET;
+// No hardcoded fallback for either secret: a shared default value would mean
+// anyone who reads this source (the whole repo is public within the org)
+// could forge session tokens or brute-force OTP hashes in any deployment
+// that forgot to set its own secret. Fail closed instead (checked below).
 
-// hash(code + phone) so per-phone hashes differ
+// HMAC, not a bare hash: a 6-digit code only has 900,000 possibilities, so
+// an unkeyed sha256(phone + code) is trivially brute-forced by anyone who
+// can read customer_otps.code_hash (e.g. a DB dump, a misconfigured
+// read-only replica) - under a second on commodity hardware. Keying it with
+// a secret the DB itself never holds means that same reader still can't
+// recover the code without also having OTP_HASH_SECRET.
 function hashCode(phone, code) {
-  return crypto.createHash('sha256').update(phone + '|' + code).digest('hex');
+  return crypto.createHmac('sha256', OTP_HASH_SECRET).update(phone + '|' + code).digest('hex');
 }
 function isSaudi(p) { return /^9665\d{8}$/.test(String(p)); }
 function formatSaudi(p) {
@@ -65,6 +79,8 @@ module.exports = async function handler(req, res) {
 
   if (!SUPABASE_URL) return res.status(500).json({ error: 'Server not configured (SUPABASE_URL missing)' });
   if (!SRK) return res.status(500).json({ error: 'Server not configured (SUPABASE_SERVICE_ROLE_KEY missing)' });
+  if (!SIGNING_SECRET) return res.status(500).json({ error: 'Server not configured (CUSTOMER_TOKEN_SECRET missing)' });
+  if (!OTP_HASH_SECRET) return res.status(500).json({ error: 'Server not configured (OTP_HASH_SECRET missing)' });
 
   const ip = (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim() || 'unknown';
   const { action, phone: rawPhone, code } = req.body || {};
@@ -78,29 +94,39 @@ module.exports = async function handler(req, res) {
       const codeGen = String(Math.floor(100000 + Math.random() * 900000));
       const hash = hashCode(phone, codeGen);
       const expires = new Date(Date.now() + OTP_TTL_MS).toISOString();
-      await admin.from('customer_otps').upsert({ phone, code_hash: hash, expires_at: expires, attempts: 0, created_at: new Date().toISOString() });
-      await sendSms(phone, `SA'DA H₂O: Your login code is ${codeGen}. Expires in 2 minutes.`);
+      const { error: upsertErr } = await admin.from('customer_otps')
+        .upsert({ phone, code_hash: hash, expires_at: expires, attempts: 0, created_at: new Date().toISOString() });
+      // Without this check, a write failure (e.g. a missing GRANT on this
+      // table) still returns 200 OK here while 'verify' then always fails
+      // with "No code issued" right after - this is exactly that bug.
+      if (upsertErr) { console.error('customer_otps upsert failed:', upsertErr.message); return res.status(500).json({ error: 'Could not send code. Please try again.' }); }
+      if (isDry('SMS')) {
+        // The code itself is logged (not masked) — without it there's no way
+        // to complete a test login locally.
+        logDry('SMS', { to: phone, code: codeGen });
+        res.setHeader('x-dry-run', '1');
+      } else {
+        await sendSms(phone, `SA'DA H₂O: Your login code is ${codeGen}. Expires in 2 minutes.`);
+      }
       return res.status(200).json({ ok: true });
     }
 
     if (action === 'verify') {
       if (!code || !/^\d{6}$/.test(String(code))) return res.status(400).json({ error: 'Code must be 6 digits' });
-      const { data: rec } = await admin.from('customer_otps').select('*').eq('phone', phone).maybeSingle();
-      if (!rec) return res.status(400).json({ error: 'No code issued — send again' });
-      if (new Date(rec.expires_at) < new Date()) {
-        await admin.from('customer_otps').delete().eq('phone', phone);
-        return res.status(400).json({ error: 'Code expired — send again' });
-      }
-      if (rec.attempts >= MAX_ATTEMPTS) {
-        await admin.from('customer_otps').delete().eq('phone', phone);
-        return res.status(429).json({ error: 'Too many attempts — send again' });
-      }
-      if (hashCode(phone, String(code)) !== rec.code_hash) {
-        await admin.from('customer_otps').update({ attempts: rec.attempts + 1 }).eq('phone', phone);
-        return res.status(400).json({ error: 'Wrong code' });
-      }
-      // Success: consume + upsert customer + issue session token
-      await admin.from('customer_otps').delete().eq('phone', phone);
+      // Atomic: migrations/v136_atomic_otp_consume.sql does the whole
+      // read-check-write cycle (lockout check, attempt increment, single-use
+      // consumption) inside one SELECT ... FOR UPDATE-guarded function call,
+      // so concurrent verify requests for the same phone can't race past the
+      // attempt limit or double-consume the same code.
+      const { data: outcome, error: rpcErr } = await admin.rpc('consume_customer_otp', {
+        p_phone: phone, p_code_hash: hashCode(phone, String(code)), p_max_attempts: MAX_ATTEMPTS
+      });
+      if (rpcErr) throw rpcErr;
+      if (outcome === 'not_found') return res.status(400).json({ error: 'No code issued — send again' });
+      if (outcome === 'expired') return res.status(400).json({ error: 'Code expired — send again' });
+      if (outcome === 'too_many') return res.status(429).json({ error: 'Too many attempts — send again' });
+      if (outcome === 'wrong') return res.status(400).json({ error: 'Wrong code' });
+      // Success: upsert customer + issue session token
       const { data: existing } = await admin.from('customers').select('*').eq('phone', phone).maybeSingle();
       let customer;
       if (existing) customer = existing;

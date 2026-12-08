@@ -109,8 +109,8 @@ input:focus{outline:none;border-color:var(--water);box-shadow:0 0 0 3px rgba(21,
       <div class="msg err" id="err-otp"></div>
       <div class="msg ok" id="ok-otp"></div>
       <div style="margin-bottom:5px;">
-        <label for="otp">4-Digit Code</label>
-        <input type="text" id="otp" inputmode="numeric" maxlength="4" placeholder="••••"
+        <label for="otp">6-Digit Code</label>
+        <input type="text" id="otp" inputmode="numeric" maxlength="6" placeholder="••••••"
                style="text-align:center;letter-spacing:.45em;font-weight:700;font-size:20px;">
       </div>
       <div class="timer" id="timer-text">Expires in <span id="countdown">2:00</span></div>
@@ -222,7 +222,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   //   - already active  → repeat scan → phone + OTP → profile
   let activeWarranty = null;
   try {
-    const { data } = await db.from('warranties').select('id, customer_id, qr_code, status').eq('qr_code', pid).maybeSingle();
+    const { data } = await customerSelf('warranty-lookup-by-qr', { qrCode: pid });
     if (data && data.status && data.status !== 'pending') activeWarranty = data;
   } catch (e) { /* ignore — treat as unclaimed */ }
   state.activeWarranty = activeWarranty;
@@ -247,6 +247,40 @@ function renderAlreadyYours(w) {
   show('step-done');
 }
 
+// Real server-side OTP (api/otp.js) — same endpoint and token book.html uses.
+// The code and its hash live server-side (customer_otps table), never in
+// page JS, and a successful verify returns a signed, phone-bound token that
+// must ride on /rest/v1/bookings requests (worker/index.js's
+// guardAnonBookingsRequest) for this page's viewProfile() to be allowed to
+// read that phone's bookings at all — a locally-generated code compared in
+// this page's own JS, like before, would prove nothing to the server and
+// can't produce that token.
+async function sendServerOTP(phone, action, code) {
+  try {
+    const r = await fetch('/api/otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, phone: phone.replace(/^\+/, ''), code })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, retryMessage: d.error || 'Something went wrong. Please try again.' };
+    return { ok: true, token: d.token, customer: d.customer };
+  } catch (e) { console.error('OTP error:', e); return { ok: false, retryMessage: 'Network error. Please try again.' }; }
+}
+
+// Thin wrapper around /api/customer-self — see api/customer-self.js for why
+// warranties/customers reads here can no longer go straight to Supabase as
+// plain anon REST calls.
+async function customerSelf(action, body) {
+  try {
+    const r = await fetch('/api/customer-self', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, token: window.__customerToken, ...(body || {}) })
+    });
+    return await r.json().catch(() => ({}));
+  } catch (e) { console.error('customer-self error:', e); return {}; }
+}
+
 async function sendOTP() {
   const raw = document.getElementById('phone').value.trim();
   if (!raw) return err('err-phone', 'Please enter your mobile number.');
@@ -266,10 +300,9 @@ async function sendOTP() {
 
   // REPEAT SCAN (unit already active): require OTP before showing the profile.
   btn.disabled = true; btn.textContent = 'Sending…';
-  state.otp = Math.floor(1000 + Math.random() * 9000).toString();
   state.otpAt = Date.now();
   state.attempts = 0;
-  const sent = await sendSMS(state.phone, `SA'DA H₂O: Your verification code is ${state.otp}. It expires in 2 minutes.`);
+  const sent = await sendServerOTP(state.phone, 'send');
   btn.disabled = false; btn.textContent = 'Send Code →';
   if (!sent.ok) return err('err-phone', sent.retryMessage || 'Failed to send the code. Please try again.');
 
@@ -292,14 +325,13 @@ function startTimer() {
 }
 
 async function resendOTP() {
-  state.otp = Math.floor(1000 + Math.random() * 9000).toString();
   state.otpAt = Date.now();
   state.attempts = 0;
   clr('err-otp');
   const inp = document.getElementById('otp'); inp.value = ''; inp.disabled = false;
   const btn = document.getElementById('btn-resend');
   btn.disabled = true; btn.textContent = 'Sending…';
-  const sent = await sendSMS(state.phone, `SA'DA H₂O: Your new verification code is ${state.otp}. It expires in 2 minutes.`);
+  const sent = await sendServerOTP(state.phone, 'send');
   btn.textContent = 'Resend Code';
   if (!sent.ok) { btn.disabled = false; return err('err-otp', sent.retryMessage || 'Failed to resend. Try again shortly.'); }
   startTimer();
@@ -308,7 +340,7 @@ async function resendOTP() {
 
 async function verifyOTP() {
   const v = document.getElementById('otp').value.trim();
-  if (!v || v.length !== 4) return err('err-otp', 'Please enter the 4-digit code.');
+  if (!v || v.length !== 6) return err('err-otp', 'Please enter the 6-digit code.');
   if (Date.now() - state.otpAt > OTP_EXPIRY_MS) {
     document.getElementById('otp').disabled = true;
     document.getElementById('btn-resend').disabled = false;
@@ -320,14 +352,21 @@ async function verifyOTP() {
     document.getElementById('btn-resend').disabled = false;
     return err('err-otp', 'Too many incorrect attempts. Please request a new code.');
   }
-  if (v !== state.otp) {
-    const left = MAX_OTP_ATTEMPTS - state.attempts;
-    return err('err-otp', `Incorrect code. ${left} attempt${left === 1 ? '' : 's'} remaining.`);
-  }
-  clearInterval(timerInterval);
-  clr('err-otp');
   const btn = document.getElementById('btn-verify');
   btn.disabled = true; btn.textContent = 'Verifying…';
+  // The actual check is server-side (api/otp.js compares a salted hash
+  // against customer_otps, not a value sitting in this page's JS).
+  const verified = await sendServerOTP(state.phone, 'verify', v);
+  if (!verified.ok) {
+    btn.disabled = false; btn.textContent = 'Verify & View';
+    const left = MAX_OTP_ATTEMPTS - state.attempts;
+    return err('err-otp', left > 0
+      ? `${verified.retryMessage || 'Incorrect code.'} ${left} attempt${left === 1 ? '' : 's'} remaining.`
+      : (verified.retryMessage || 'Too many incorrect attempts. Please request a new code.'));
+  }
+  window.setCustomerToken && window.setCustomerToken(verified.token);
+  clearInterval(timerInterval);
+  clr('err-otp');
   localStorage.setItem('sada_customer', JSON.stringify({ phone: state.phone }));
   await viewProfile();           // OTP is only used on repeat scans → show their account
   btn.disabled = false; btn.textContent = 'Verify & View';
@@ -337,13 +376,13 @@ async function verifyOTP() {
 // existing customer record, stamps the oldest pending warranty with this
 // serial, pulls the name from the booking.
 async function claim() {
-  const { data, error } = await db.rpc('activate_pending_warranty', { p_phone: state.phone, p_serial: state.pid });
-  if (error) {
-    console.error(error);
+  const res = await customerSelf('activate-warranty', { phone: state.phone, serial: state.pid });
+  if (res.error && !('ok' in res)) {
+    console.error(res.error);
     show('step-phone');
     return err('err-phone', 'Could not activate the warranty. Please try again or contact support.');
   }
-  const res = data || {};
+  if (res.token) window.setCustomerToken && window.setCustomerToken(res.token);
   if (!res.ok) {
     if (res.reason === 'no_booking' || res.reason === 'no_phone') {
       show('step-phone');
@@ -360,7 +399,7 @@ async function claim() {
   // Fetch the freshly-activated warranty to show its dates.
   let w = null;
   if (res.warranty_id) {
-    const { data: wrow } = await db.from('warranties').select('*').eq('id', res.warranty_id).maybeSingle();
+    const { data: wrow } = await customerSelf('warranty-get-by-id', { warrantyId: res.warranty_id });
     w = wrow;
   }
   document.getElementById('done-title').textContent = 'Warranty Activated';
@@ -405,11 +444,8 @@ async function viewProfile() {
   const cid = await SADA.Warranty.customerIdForPhone(state.phone);
   if (!cid) { host.innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px;">No account found for this number.</div>'; return; }
 
-  const [{ data: cust }, { data: warrs }, { data: bks }] = await Promise.all([
-    db.from('customers').select('name, phone').eq('id', cid).maybeSingle(),
-    db.from('warranties').select('*').eq('customer_id', cid).order('created_at', { ascending: false }),
-    db.from('bookings').select('booking_reference, product_model, status, slot_date, installed_at').eq('customer_phone', state.phone).order('slot_date', { ascending: false })
-  ]);
+  const bundle = await customerSelf('profile-bundle', { customerId: cid });
+  const cust = bundle.customer, warrs = bundle.warranties, bks = bundle.bookings;
 
   const esc = SADA.Warranty.esc, fmt = SADA.Warranty.fmtDate;
   const nm = cust?.name || 'there';

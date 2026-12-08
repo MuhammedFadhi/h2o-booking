@@ -1,5 +1,5 @@
 // /api/admin/slots — bulk create/remove availability slots (constraint-agnostic)
-const { requireAdmin } = require('./_auth');
+const { requireAdmin, requirePerm } = require('./_auth');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -8,7 +8,9 @@ module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   try {
-    const { admin } = await requireAdmin(req);
+    const ctx = await requireAdmin(req);
+    const { admin } = ctx;
+    requirePerm(ctx, 'settings'); // every action here is a write (create/remove slots)
     const { from, to, hours } = req.body || {};
     if (!from || !to || !Array.isArray(hours) || !hours.length)
       return res.status(400).json({ error: 'from/to/hours required' });

@@ -4,8 +4,9 @@
 // — see handleSendMedia().
 // Auth: caller must present a Bearer token whose email is in admin_emails
 // (same as every other /api/admin/* route — see ./_auth).
-const { requireAdmin, SUPABASE_URL, SERVICE_KEY } = require('./_auth');
+const { requireAdmin, requirePerm, requireAdminOrStaff, SUPABASE_URL, SERVICE_KEY } = require('./_auth');
 const crypto = require('crypto');
+const { isDry, logDry } = require('../_dryRun.js');
 // _webmToOgg.js (a pure WebM->Ogg Opus remux) is NOT used here — it's
 // spec-valid (confirmed byte-exact and CRC-correct against what Meta
 // actually served back) but Ogg Opus has poor native decode support on
@@ -202,48 +203,58 @@ async function sendMediaMessage({ conversationId, buffer, mimeType, filename, ca
   const reuploadId = crypto.randomUUID();
   const storagePath = safeName ? `${reuploadId}_${safeName}` : `${reuploadId}.${ext}`;
 
-  const uploadForm = new FormData();
-  uploadForm.append('messaging_product', 'whatsapp');
-  uploadForm.append('file', new Blob([buffer], { type: mimeType }), filename || 'upload');
-  const [metaUpload, storageUpload] = await Promise.allSettled([
-    fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${WHATSAPP_PHONE_NUMBER_ID}/media`, {
+  let metaMediaId, mediaUrl, sendJson, thumbnailUrl = null;
+  if (isDry('WHATSAPP')) {
+    logDry('WHATSAPP', { to: convo.phone, type: waType, filename, caption });
+    metaMediaId = 'DRYRUN.' + crypto.randomUUID();
+    try { mediaUrl = await uploadToStorage(storagePath, buffer, mimeType); }
+    catch (err) { mediaUrl = null; console.error('whatsapp outbound media re-host failed:', err.message); }
+    sendJson = { messages: [{ id: 'wamid.DRYRUN.' + Date.now() }] };
+    // Thumbnail generation calls paid CloudConvert — skip it in dry-run too,
+    // it's purely cosmetic and not part of the send itself.
+  } else {
+    const uploadForm = new FormData();
+    uploadForm.append('messaging_product', 'whatsapp');
+    uploadForm.append('file', new Blob([buffer], { type: mimeType }), filename || 'upload');
+    const [metaUpload, storageUpload] = await Promise.allSettled([
+      fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${WHATSAPP_PHONE_NUMBER_ID}/media`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${WHATSAPP_ACCESS_TOKEN}` },
+        body: uploadForm
+      }).then(async (r) => ({ ok: r.ok, status: r.status, json: await r.json().catch(() => ({})) })),
+      uploadToStorage(storagePath, buffer, mimeType)
+    ]);
+
+    if (metaUpload.status === 'rejected') throw bad(502, metaUpload.reason?.message || 'WhatsApp media upload failed.');
+    const { ok: uploadOk, status: uploadStatus, json: uploadJson } = metaUpload.value;
+    if (!uploadOk || !uploadJson?.id) throw bad(uploadStatus || 502, uploadJson?.error?.message || 'WhatsApp media upload failed.');
+    metaMediaId = uploadJson.id;
+
+    mediaUrl = null;
+    if (storageUpload.status === 'fulfilled') mediaUrl = storageUpload.value;
+    else console.error('whatsapp outbound media re-host failed:', storageUpload.reason?.message);
+
+    const mediaObject = { id: metaMediaId };
+    if (caption && waType !== 'audio') mediaObject.caption = String(caption); // audio has no caption field in the API
+    if (waType === 'document' && filename) mediaObject.filename = String(filename); // shown to the recipient as the file's name
+
+    const sendBody = { messaging_product: 'whatsapp', to: convo.phone.replace('+', ''), type: waType, [waType]: mediaObject };
+    if (replyToWaMessageId) sendBody.context = { message_id: String(replyToWaMessageId) };
+
+    const sendRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${WHATSAPP_PHONE_NUMBER_ID}/messages`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${WHATSAPP_ACCESS_TOKEN}` },
-      body: uploadForm
-    }).then(async (r) => ({ ok: r.ok, status: r.status, json: await r.json().catch(() => ({})) })),
-    uploadToStorage(storagePath, buffer, mimeType)
-  ]);
+      headers: { Authorization: `Bearer ${WHATSAPP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(sendBody)
+    });
+    sendJson = await sendRes.json().catch(() => ({}));
+    if (!sendRes.ok) throw bad(sendRes.status, sendJson?.error?.message || 'WhatsApp send failed.');
 
-  if (metaUpload.status === 'rejected') throw bad(502, metaUpload.reason?.message || 'WhatsApp media upload failed.');
-  const { ok: uploadOk, status: uploadStatus, json: uploadJson } = metaUpload.value;
-  if (!uploadOk || !uploadJson?.id) throw bad(uploadStatus || 502, uploadJson?.error?.message || 'WhatsApp media upload failed.');
-  const metaMediaId = uploadJson.id;
-
-  let mediaUrl = null;
-  if (storageUpload.status === 'fulfilled') mediaUrl = storageUpload.value;
-  else console.error('whatsapp outbound media re-host failed:', storageUpload.reason?.message);
-
-  const mediaObject = { id: metaMediaId };
-  if (caption && waType !== 'audio') mediaObject.caption = String(caption); // audio has no caption field in the API
-  if (waType === 'document' && filename) mediaObject.filename = String(filename); // shown to the recipient as the file's name
-
-  const sendBody = { messaging_product: 'whatsapp', to: convo.phone.replace('+', ''), type: waType, [waType]: mediaObject };
-  if (replyToWaMessageId) sendBody.context = { message_id: String(replyToWaMessageId) };
-
-  const sendRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${WHATSAPP_PHONE_NUMBER_ID}/messages`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${WHATSAPP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(sendBody)
-  });
-  const sendJson = await sendRes.json().catch(() => ({}));
-  if (!sendRes.ok) throw bad(sendRes.status, sendJson?.error?.message || 'WhatsApp send failed.');
-
-  let thumbnailUrl = null;
-  if (baseMime === 'application/pdf') {
-    try {
-      const thumbBuffer = await pdfFirstPageThumbnail(buffer, filename);
-      if (thumbBuffer) thumbnailUrl = await uploadToStorage(`${metaMediaId}_thumb.jpg`, thumbBuffer, 'image/jpeg');
-    } catch (err) { console.error('whatsapp outbound PDF thumbnail failed:', err.message); }
+    if (baseMime === 'application/pdf') {
+      try {
+        const thumbBuffer = await pdfFirstPageThumbnail(buffer, filename);
+        if (thumbBuffer) thumbnailUrl = await uploadToStorage(`${metaMediaId}_thumb.jpg`, thumbBuffer, 'image/jpeg');
+      } catch (err) { console.error('whatsapp outbound PDF thumbnail failed:', err.message); }
+    }
   }
 
   const waMessageId = sendJson?.messages?.[0]?.id || null;
@@ -274,7 +285,7 @@ async function sendMediaMessage({ conversationId, buffer, mimeType, filename, ca
 // from the JSON actions below. Fields: conversationId, file, caption
 // (optional; WhatsApp's audio type doesn't support one, silently ignored).
 async function handleSendMedia(req, res) {
-  await requireAdmin(req);
+  await requireAdminOrStaff(req, ['whatsapp']);
   const form = req.body; // FormData, parsed by worker/index.js's MULTIPART_ROUTES branch
   const conversationId = form.get('conversationId');
   const file = form.get('file');
@@ -287,6 +298,7 @@ async function handleSendMedia(req, res) {
   const message = await sendMediaMessage({
     conversationId, buffer, mimeType: file.type || 'application/octet-stream', filename: file.name, caption, replyToWaMessageId
   });
+  if (isDry('WHATSAPP')) res.setHeader('x-dry-run', '1');
   return res.status(200).json({ ok: true, message });
 }
 
@@ -297,7 +309,20 @@ module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  if (!WHATSAPP_ACCESS_TOKEN || !WHATSAPP_PHONE_NUMBER_ID) {
+  // This used to gate EVERY action, including pure reads of our own tables
+  // (list-conversations, status-counts, get-automation-config, quick
+  // replies — none of which ever call graph.facebook.com) and sends in
+  // dry-run mode, which already stub out the real Graph API call below and
+  // never need a real token either. Only block when an action is about to
+  // make a real, non-dry-run-aware call to Meta's API without one configured.
+  // sync-templates/create-template have no dry-run branch at all (they
+  // always hit Meta for real), so they're gated regardless of WHATSAPP_DRY_RUN.
+  const ALWAYS_NEEDS_REAL_WHATSAPP_CREDS = new Set(['sync-templates', 'create-template']);
+  const DRY_RUN_AWARE_SEND_ACTIONS = new Set(['send-message', 'send-quick-reply-media', 'send-template-message']);
+  const requestedAction = (req.body || {}).action;
+  const needsRealCreds = ALWAYS_NEEDS_REAL_WHATSAPP_CREDS.has(requestedAction)
+    || (!isDry('WHATSAPP') && DRY_RUN_AWARE_SEND_ACTIONS.has(requestedAction));
+  if (needsRealCreds && (!WHATSAPP_ACCESS_TOKEN || !WHATSAPP_PHONE_NUMBER_ID)) {
     return res.status(500).json({ error: 'Server not configured (WHATSAPP_ACCESS_TOKEN/WHATSAPP_PHONE_NUMBER_ID missing)' });
   }
 
@@ -307,8 +332,19 @@ module.exports = async function handler(req, res) {
       return await handleSendMedia(req, res);
     }
 
-    await requireAdmin(req);
+    // Chat actions a staff member with the WhatsApp section may use. Anything
+    // that configures the integration is not on this list, so staff get 403.
+    const STAFF_CHAT_ACTIONS = ['list-conversations', 'status-counts', 'get-messages', 'send-message', 'mark-read',
+      'toggle-ai-pause', 'list-quick-replies', 'send-quick-reply-media', 'list-templates', 'send-template-message'];
+    const ctx = STAFF_CHAT_ACTIONS.includes(requestedAction)
+      ? await requireAdminOrStaff(req, ['whatsapp'])
+      : await requireAdmin(req);
     const { action, conversationId, body, limit, mediaUrl, quickReply, replyToWaMessageId, automationConfig, aiPaused, search, status } = req.body || {};
+    // Chat actions stay open to every admin; only automation/template
+    // management (settings for the WhatsApp integration itself) needs 'integrations'.
+    if (['save-automation-config', 'create-template', 'sync-templates'].includes(action)) {
+      requirePerm(ctx, 'integrations');
+    }
 
     if (action === 'list-conversations') {
       // The default (unfiltered) list is capped at 200, newest-active
@@ -501,13 +537,19 @@ module.exports = async function handler(req, res) {
       const sendBody = { messaging_product: 'whatsapp', to: convo.phone.replace('+', ''), type: 'text', text: { body: text, preview_url: true } };
       if (replyToWaMessageId) sendBody.context = { message_id: String(replyToWaMessageId) };
 
-      const sendRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${WHATSAPP_PHONE_NUMBER_ID}/messages`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${WHATSAPP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(sendBody)
-      });
-      const sendJson = await sendRes.json().catch(() => ({}));
-      if (!sendRes.ok) throw bad(sendRes.status, sendJson?.error?.message || 'WhatsApp send failed.');
+      let sendJson;
+      if (isDry('WHATSAPP')) {
+        logDry('WHATSAPP', { to: convo.phone, type: 'text', body: text });
+        sendJson = { messages: [{ id: 'wamid.DRYRUN.' + Date.now() }] };
+      } else {
+        const sendRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${WHATSAPP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(sendBody)
+        });
+        sendJson = await sendRes.json().catch(() => ({}));
+        if (!sendRes.ok) throw bad(sendRes.status, sendJson?.error?.message || 'WhatsApp send failed.');
+      }
 
       const waMessageId = sendJson?.messages?.[0]?.id || null;
       const sentAt = new Date().toISOString();
@@ -527,6 +569,7 @@ module.exports = async function handler(req, res) {
         last_message_direction: 'outbound',
         last_message_status: 'sent'
       });
+      if (isDry('WHATSAPP')) res.setHeader('x-dry-run', '1');
       return res.status(200).json({ ok: true, message: inserted?.[0] });
     }
 
@@ -553,6 +596,7 @@ module.exports = async function handler(req, res) {
       const mimeType = fileRes.headers.get('content-type') || 'application/octet-stream';
       const filename = new URL(url).pathname.split('/').pop() || 'attachment';
       const message = await sendMediaMessage({ conversationId, buffer, mimeType, filename, caption: body, replyToWaMessageId });
+      if (isDry('WHATSAPP')) res.setHeader('x-dry-run', '1');
       return res.status(200).json({ ok: true, message });
     }
 
@@ -579,13 +623,19 @@ module.exports = async function handler(req, res) {
           components: variables.length ? [{ type: 'body', parameters: variables.map((v) => ({ type: 'text', text: String(v) })) }] : []
         }
       };
-      const sendRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${WHATSAPP_PHONE_NUMBER_ID}/messages`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${WHATSAPP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(sendBody)
-      });
-      const sendJson = await sendRes.json().catch(() => ({}));
-      if (!sendRes.ok) throw bad(sendRes.status, sendJson?.error?.message || 'WhatsApp template send failed.');
+      let sendJson;
+      if (isDry('WHATSAPP')) {
+        logDry('WHATSAPP', { to: convo.phone, type: 'template', template: tmpl.name });
+        sendJson = { messages: [{ id: 'wamid.DRYRUN.' + Date.now() }] };
+      } else {
+        const sendRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${WHATSAPP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(sendBody)
+        });
+        sendJson = await sendRes.json().catch(() => ({}));
+        if (!sendRes.ok) throw bad(sendRes.status, sendJson?.error?.message || 'WhatsApp template send failed.');
+      }
 
       // Stored with the placeholders actually filled in, not the raw
       // {{1}}/{{2}} template text — so the chat view reads like any other
@@ -603,6 +653,7 @@ module.exports = async function handler(req, res) {
         last_message_at: sentAt, last_message_preview: filledBody.slice(0, 200),
         last_message_direction: 'outbound', last_message_status: 'sent'
       });
+      if (isDry('WHATSAPP')) res.setHeader('x-dry-run', '1');
       return res.status(200).json({ ok: true, message: inserted?.[0] });
     }
 

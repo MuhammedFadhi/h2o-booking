@@ -2,6 +2,41 @@
 .env.local
 .env.*.local
 .dev.vars
+.dev.vars.*
+!.dev.vars.example
 node_modules/
 .vercel
 .wrangler/
+
+# Local Netlify folder
+.netlify
+
+# Local Postgres backend secrets, binary and local file storage
+# (local-backend's own .js/.sql/.ps1 source files stay tracked)
+local-backend/.env
+local-backend/.env.*
+!local-backend/.env.example
+local-backend/postgrest.conf
+local-backend/bin/
+local-backend/storage/
+local-backend/node_modules/
+local-backend/package-lock.json
+local-backend/setup/logs/
+local-backend/setup/sample/
+local-backend/.pids
+# Full pg_dump backups taken before a staging rehearsal — contain real
+# customer data, never committed (unlike local-backend's own .sql source).
+local-backend/backups/
+
+# Playwright (dev-only browser acceptance testing) - binaries, reports,
+# screenshots and saved auth/session state must never be committed.
+/test-results/
+/playwright-report/
+/playwright/.cache/
+scripts/browser-tests/screenshots/
+scripts/browser-tests/.auth/
+scripts/browser-tests/report/
+
+# Supabase CLI local link state (which project ref this machine is linked
+# to) - not application config, never committed.
+supabase/.temp/

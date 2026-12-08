@@ -601,17 +601,38 @@ let bookRegionId = null;
 let regionsCache = [];
 let citiesCache = [];
 
+// Thin wrapper around /api/customer-self — see api/customer-self.js for why
+// bookings/customers reads here can no longer go straight to Supabase as
+// plain anon REST calls.
+async function customerSelf(action, body) {
+  try {
+    const r = await fetch('/api/customer-self', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, token: window.__customerToken, ...(body || {}) })
+    });
+    return await r.json().catch(() => ({}));
+  } catch (e) { console.error('customer-self error:', e); return {}; }
+}
+
 window.addEventListener('DOMContentLoaded', async () => {
   const stored = localStorage.getItem('sada_customer');
   if (!stored) { window.location.href = 'book.html'; return; }
   customer = JSON.parse(stored);
+
+  // A real login now always leaves a signed token alongside sada_customer
+  // (see book.html's verifyOTP) — without it there's no server-verified
+  // identity, so bookings reads/updates would just get rejected. Treat a
+  // session missing one (a pre-upgrade session, or someone hand-editing
+  // localStorage to claim to be a different phone) as logged out rather than
+  // showing a portal that can't actually load anyone's data.
+  if (!localStorage.getItem('sada_customer_token')) { logout(); return; }
 
   // The browser remembers this login independent of the database — if an
   // admin deletes this customer's record, nothing here tells the browser
   // that. Without this check, a deleted customer stays "signed in" showing
   // stale cached details forever. Confirm the record still exists before
   // trusting it; if not, treat it the same as signing out.
-  const { data: stillExists } = await db.from('customers').select('id').eq('phone', customer.phone).maybeSingle();
+  const { data: stillExists } = await customerSelf('profile-get');
   if (!stillExists) { logout(); return; }
 
   updateAvatars();
@@ -816,10 +837,7 @@ async function findActivatableBooking(units) {
     (units || []).filter(u => u.status === 'pending' && u.booking_id && !isBookDispenser(u.product_type)).map(u => u.booking_id)
   );
 
-  const { data: bookings } = await db.from('bookings')
-    .select('id, booking_reference, booking_type, product_model, product_qty, created_at, booking_items(product_model, qty, is_serialized)')
-    .eq('customer_phone', customer.phone)
-    .order('created_at', { ascending: true });
+  const { data: bookings } = await customerSelf('bookings-list-with-items');
 
   for (const b of (bookings || [])) {
     if (b.booking_type && b.booking_type !== 'installation') continue;
@@ -1034,13 +1052,14 @@ function showToast(msg) {
 
 function logout() {
   localStorage.removeItem('sada_customer');
+  window.setCustomerToken && window.setCustomerToken(null);
   sessionStorage.clear();
   window.location.href = 'book.html';
 }
 
 // ── PROFILE ──
 async function loadProfile() {
-  const { data } = await db.from('customers').select('*').eq('phone', customer.phone).maybeSingle();
+  const { data } = await customerSelf('profile-get');
   if (data) {
     customer = { ...customer, ...data };
     localStorage.setItem('sada_customer', JSON.stringify(customer));
@@ -1066,7 +1085,7 @@ async function saveProfile() {
   const name = document.getElementById('profile-name').value.trim();
   const city = document.getElementById('profile-city').value.trim();
   const address = document.getElementById('profile-address').value.trim();
-  await db.from('customers').upsert({ phone: customer.phone, name, city, address, updated_at: new Date().toISOString() }, { onConflict: 'phone' });
+  await customerSelf('profile-update', { name, city, address });
   customer = { ...customer, name, city, address };
   localStorage.setItem('sada_customer', JSON.stringify(customer));
   document.getElementById('profile-name-display').textContent = name || 'My Account';
@@ -1103,7 +1122,7 @@ function renderHeroBanner(data) {
 
 async function loadMyBookings() {
   const list = document.getElementById('bookings-list');
-  const { data } = await db.from('bookings').select('*, installers(name)').eq('customer_phone', customer.phone).order('created_at', { ascending: false });
+  const { data } = await customerSelf('bookings-list');
   renderHeroBanner(data || []);
   if (!data || !data.length) {
     list.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><p style="font-size:16px;font-weight:600;margin-bottom:6px;">No bookings yet</p><p>Your installations will appear here after booking.</p></div>`;
@@ -1222,23 +1241,16 @@ function viewInspectionReport(reportId) {
 // the other booking still using it.
 async function freeSlotIfUnused(slotId, excludeBookingId) {
   if (!slotId) return;
-  let q = db.from('bookings').select('id', { count: 'exact', head: true })
-    .eq('slot_id', slotId).neq('status', 'cancelled');
-  if (excludeBookingId) q = q.neq('id', excludeBookingId);
-  const { count } = await q;
+  const { count } = await customerSelf('slot-booking-count', { slotId, excludeBookingId });
   if (!count) await db.from('availability_slots').update({ is_booked: false }).eq('id', slotId);
 }
 
 async function cancelBooking(bookingId, slotId) {
   if (!confirm('Are you sure you want to cancel this booking?')) return;
-  // Verify booking belongs to this customer
-  const { data: booking } = await db.from('bookings').select('customer_phone, status').eq('id', bookingId).maybeSingle();
-  if (!booking || booking.customer_phone !== customer.phone) { showToast('Unauthorized action.'); return; }
-  if (booking.status === 'cancelled') { showToast('Already cancelled.'); return; }
-  if (booking.status === 'completed' || booking.status === 'installed') { showToast('This job is already done — contact us if you need help.'); return; }
-  await db.from('bookings').update({ status: 'cancelled' }).eq('id', bookingId).eq('customer_phone', customer.phone);
+  const res = await customerSelf('booking-cancel', { bookingId });
+  if (!res.ok) { showToast(res.error || 'Unauthorized action.'); return; }
   await freeSlotIfUnused(slotId, bookingId);
-  showToast('Booking cancelled.');
+  showToast(res.already ? 'Already cancelled.' : 'Booking cancelled.');
   loadMyBookings();
 }
 
@@ -1301,11 +1313,6 @@ async function confirmCustomerReschedule() {
     return;
   }
 
-  // Verify ownership
-  const { data: booking } = await db.from('bookings').select('customer_phone, status').eq('id', activeRescheduleId).maybeSingle();
-  if (!booking || booking.customer_phone !== customer.phone) { errEl.style.display = 'block'; errEl.textContent = 'Unauthorized action.'; return; }
-  if (booking.status === 'completed' || booking.status === 'installed' || booking.status === 'cancelled') { errEl.style.display = 'block'; errEl.textContent = 'Cannot reschedule this booking.'; return; }
-
   // Atomic slot reservation on the NEW slot
   const { data: reserved, error: reserveErr } = await db.from('availability_slots')
     .update({ is_booked: true }).eq('id', newSlotId).eq('is_booked', false).select();
@@ -1318,16 +1325,13 @@ async function confirmCustomerReschedule() {
     return;
   }
 
-  // Update booking, referencing the new slot
-  const { error: updErr } = await db.from('bookings').update({
-    slot_date: date, slot_hour: newHour, slot_id: newSlotId, status: 'upcoming',
-    rescheduled_at: new Date().toISOString()
-  }).eq('id', activeRescheduleId).eq('customer_phone', customer.phone);
+  // Ownership + status re-verified server-side; update booking, referencing the new slot
+  const updRes = await customerSelf('booking-reschedule', { bookingId: activeRescheduleId, slotDate: date, slotHour: newHour, slotId: newSlotId });
 
-  if (updErr) {
+  if (!updRes.ok) {
     // Roll back the new slot reservation
     await db.from('availability_slots').update({ is_booked: false }).eq('id', newSlotId);
-    errEl.style.display = 'block'; errEl.textContent = 'Reschedule failed. Please try again.';
+    errEl.style.display = 'block'; errEl.textContent = updRes.error || 'Reschedule failed. Please try again.';
     return;
   }
 
@@ -1612,7 +1616,7 @@ async function submitNewBooking() {
   const resetBtn = () => { if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = 'Confirm Booking →'; } };
 
   // Check for existing active booking
-  const { data: existing } = await db.from('bookings').select('id, status, slot_date').eq('customer_phone', customer.phone).eq('status', 'upcoming').limit(1);
+  const { data: existing } = await customerSelf('has-upcoming-booking');
   if (existing && existing.length > 0) {
     if (!confirm(`You already have an upcoming booking on ${formatDate(existing[0].slot_date)}. Do you want to book again anyway?`)) { resetBtn(); return; }
   }
@@ -1658,35 +1662,36 @@ async function submitNewBooking() {
     ? bookUnitsCache.find(u => u.id === document.getElementById('book-unit-select').value)
     : null;
 
-  const { data: booking, error } = await db.from('bookings').insert({
-    customer_name: customer.name, customer_email: '', customer_phone: customer.phone,
-    city_id: null, city_name: cityName, service_region_id: bookRegionId, location_address: address || customer.address,
+  const floorNo = document.getElementById('book-floor').value.trim();
+  const flatNo = document.getElementById('book-flat').value.trim();
+  const createRes = await customerSelf('booking-create', {
+    customerName: customer.name,
+    cityName, serviceRegionId: bookRegionId, address: address || customer.address,
     latitude: bookLat, longitude: bookLng,
-    slot_id: bookSlotId, slot_date: bookedDate, slot_hour: bookedHour,
-    status: 'upcoming', booking_type: selectedType,
+    slotId: bookSlotId, slotDate: bookedDate, slotHour: bookedHour,
+    bookingType: selectedType,
     ...(primary ? {
-      product_model: nameWithColor(primary), product_qty: primary.qty,
-      order_total: subtotal,
-      promo_code: bookPromo ? bookPromo.code : null,
-      discount_amount: discount || null
+      productModel: nameWithColor(primary), productQty: primary.qty,
+      orderTotal: subtotal,
+      promoCode: bookPromo ? bookPromo.code : null,
+      discountAmount: discount || null
     } : {}),
     ...(selectedUnit ? {
-      product_model: selectedUnit.product_type, product_qty: 1, warranty_id: selectedUnit.id,
+      productModel: selectedUnit.product_type, productQty: 1, warrantyId: selectedUnit.id,
       notes: `For unit: ${selectedUnit.product_type}${selectedUnit.qr_code ? ' (Serial ' + selectedUnit.qr_code + ')' : ''}`
     } : {})
-  }).select().maybeSingle();
-  if (error || !booking) {
+  });
+  const booking = createRes.data;
+  if (!booking) {
     // Roll back
     await db.from('availability_slots').update({ is_booked: false }).eq('id', bookSlotId);
     errEl.style.display = 'block'; errEl.textContent = 'Booking failed. Please try again.'; resetBtn(); return;
   }
   // Floor / flat get their own update so a problem there can never fail the
   // booking insert above.
-  const floorNo = document.getElementById('book-floor').value.trim();
-  const flatNo = document.getElementById('book-flat').value.trim();
   if (floorNo || flatNo) {
-    const fl = await db.from('bookings').update({ floor_no: floorNo || null, flat_no: flatNo || null }).eq('id', booking.id);
-    if (fl.error) console.warn('Floor/flat not saved:', fl.error.message);
+    const flRes = await customerSelf('booking-finalize', { bookingId: booking.id, patch: { floor_no: floorNo || null, flat_no: flatNo || null } });
+    if (!flRes.ok) console.warn('Floor/flat not saved:', flRes.error);
   }
   if (lines.length) {
     await db.from('booking_items').insert(lines.map(l => ({

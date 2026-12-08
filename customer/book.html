@@ -175,7 +175,7 @@
     .booking-card.card-dark .btn-primary{border-radius:999px;}
     /* 6-box OTP input, matching the reference's rounded-square digit boxes. */
     .otp-box-row{display:flex;gap:10px;justify-content:center;margin:4px 0 6px;}
-    .otp-box{width:15%;max-width:48px;aspect-ratio:1;text-align:center;font-size:22px;font-weight:700;padding:0;border:1.5px solid rgba(255,255,255,0.3);border-radius:12px;background:rgba(255,255,255,0.12);color:#fff;}
+    .otp-box{width:13%;max-width:44px;aspect-ratio:1;text-align:center;font-size:20px;font-weight:700;padding:0;border:1.5px solid rgba(255,255,255,0.3);border-radius:12px;background:rgba(255,255,255,0.12);color:#fff;}
     .otp-box:focus{border-color:#fff;background:rgba(255,255,255,0.2);box-shadow:0 0 0 3px rgba(255,255,255,0.15);}
     .visit-type-list{display:flex;flex-direction:column;gap:10px;margin-top:8px;}
     .visit-type-btn{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border:1.5px solid var(--border);border-radius:16px;background:var(--white);cursor:pointer;text-align:left;font-family:'DM Sans',sans-serif;transition:all 0.15s;}
@@ -272,7 +272,7 @@
       <!-- STEP 1b: OTP Verify -->
       <div class="form-section" id="step-1b">
         <h1 class="section-title">Verify Your Number</h1>
-        <p class="section-subtitle">Enter the 4-digit code sent to your mobile.</p>
+        <p class="section-subtitle">Enter the 6-digit code sent to your mobile.</p>
         <div class="otp-info">
           <div style="width:24px;height:24px;flex-shrink:0;"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5z"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4h2M12 17v.01"/></svg></div>
           <div style="font-size:18px;color:var(--muted);line-height:1.5;">OTP sent to <strong id="otp-phone-display"></strong></div>
@@ -281,6 +281,8 @@
           <label>Enter OTP</label>
           <div class="otp-box-row" id="otp-box-row">
             <input type="text" inputmode="numeric" maxlength="1" class="otp-box" autocomplete="one-time-code">
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-box">
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-box">
             <input type="text" inputmode="numeric" maxlength="1" class="otp-box">
             <input type="text" inputmode="numeric" maxlength="1" class="otp-box">
             <input type="text" inputmode="numeric" maxlength="1" class="otp-box">
@@ -614,7 +616,40 @@ async function sendSMS(to, body) {
   } catch(e) { console.error('SMS error:', e); return { ok: false }; }
 }
 
-// 4-box OTP input — keeps the real #otp-input (used by sendOTP/verifyOTP/
+// Real server-side OTP (api/otp.js): the code and its hash live in the
+// customer_otps table, never in page JS, and verification happens on the
+// server — this is what lets worker/index.js issue a signed, phone-bound
+// token afterwards that the rest of this flow (and portal.html) can be
+// trusted to scope bookings reads/updates by. Replaces the old client-side
+// "generate a code, text it, compare locally" check, which never proved
+// anything to the server at all.
+async function sendServerOTP(phone, action, code) {
+  try {
+    const r = await fetch('/api/otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, phone: phone.replace(/^\+/, ''), code })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, retryMessage: d.error || 'Something went wrong. Please try again.' };
+    return { ok: true, token: d.token, customer: d.customer };
+  } catch (e) { console.error('OTP error:', e); return { ok: false, retryMessage: 'Network error. Please try again.' }; }
+}
+
+// Thin wrapper around /api/customer-self — see api/customer-self.js for why
+// bookings/customers reads here can no longer go straight to Supabase as
+// plain anon REST calls.
+async function customerSelf(action, body) {
+  try {
+    const r = await fetch('/api/customer-self', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, token: window.__customerToken, ...(body || {}) })
+    });
+    return await r.json().catch(() => ({}));
+  } catch (e) { console.error('customer-self error:', e); return {}; }
+}
+
+// 6-box OTP input — keeps the real #otp-input (used by sendOTP/verifyOTP/
 // resendOTP below, unchanged) in sync as the single combined value.
 (function () {
   const boxes = Array.from(document.querySelectorAll('.otp-box'));
@@ -656,47 +691,17 @@ async function sendOTP() {
   const formatted = formatSaudiPhone(phone);
   state.phone = formatted;
 
-  // Check if returning customer — flag it but still require OTP.
-  // Look at customers first; if no row (some older customers only exist as
-  // bookings rows), fall back to the latest booking and synthesize a profile.
+  // Returning-customer detection is deferred entirely to verifyOTP() now —
+  // this used to read the customers table by the typed phone number right
+  // here, before OTP verification, which handed back that phone's full
+  // name/city/address to anyone who typed it in, whether or not they could
+  // ever complete the OTP step. There is nothing safe to check pre-verify.
   state.needsCustomerBackfill = false;
-  const { data: existing } = await db.from('customers').select('*').eq('phone', formatted).maybeSingle();
-  if (existing) {
-    state.isReturning = true;
-    state.existingProfile = existing;
-  } else {
-    const { data: lastBooking } = await db.from('bookings')
-      .select('customer_name, customer_phone, city_name, location_address, latitude, longitude, service_region_id')
-      .eq('customer_phone', formatted)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (lastBooking) {
-      state.isReturning = true;
-      // No customers row exists yet for this phone — portal.html's login guard
-      // requires one, so it gets created once the OTP is confirmed (see verifyOTP).
-      // Without this, a returning customer with only old bookings rows would
-      // verify OTP successfully and immediately get bounced back to login.
-      state.needsCustomerBackfill = true;
-      state.existingProfile = {
-        phone:     formatted,
-        name:      lastBooking.customer_name || '',
-        city:      lastBooking.city_name || '',
-        address:   lastBooking.location_address || '',
-        latitude:  lastBooking.latitude,
-        longitude: lastBooking.longitude,
-        regionId:  lastBooking.service_region_id || null
-      };
-    } else {
-      state.isReturning = false;
-    }
-  }
+  state.isReturning = false;
 
-  const otp = Math.floor(1000+Math.random()*9000).toString();
-  state.generatedOTP = otp;
   state.otpGeneratedAt = Date.now();
   state.otpAttempts = 0;
-  const sent = await sendSMS(state.phone, `SA'DA H₂O: Your verification code is ${otp}. It expires in 2 minutes.`);
+  const sent = await sendServerOTP(state.phone, 'send');
   if(!sent.ok){
     errEl.style.display='block';
     errEl.textContent = sent.retryMessage || 'Failed to send OTP. Please try again.';
@@ -725,8 +730,6 @@ function startTimer() {
 }
 
 async function resendOTP() {
-  const otp=Math.floor(1000+Math.random()*9000).toString();
-  state.generatedOTP=otp;
   state.otpGeneratedAt=Date.now();
   state.otpAttempts=0;
   document.getElementById('step1b-error').style.display='none';
@@ -734,7 +737,7 @@ async function resendOTP() {
   document.getElementById('timer-text').classList.remove('expired');
   const btn=document.getElementById('resend-btn');
   btn.disabled=true; btn.textContent='Sending...';
-  const sent = await sendSMS(state.phone,`SA'DA H₂O: Your new verification code is ${otp}. It expires in 2 minutes.`);
+  const sent = await sendServerOTP(state.phone, 'send');
   btn.textContent='Resend OTP';
   if(!sent.ok){
     const errEl = document.getElementById('step1b-error');
@@ -751,9 +754,10 @@ async function resendOTP() {
 async function verifyOTP() {
   const entered=document.getElementById('otp-input').value.trim();
   const errEl=document.getElementById('step1b-error');
-  if(!entered||entered.length!==4){errEl.style.display='block';errEl.textContent='Please enter the 4-digit OTP.';return;}
+  if(!entered||entered.length!==6){errEl.style.display='block';errEl.textContent='Please enter the 6-digit OTP.';return;}
 
-  // Check OTP expiry
+  // Check OTP expiry (client-side timer mirrors the server's own TTL — the
+  // server re-checks this regardless, this just avoids a pointless round trip).
   if(Date.now() - state.otpGeneratedAt > OTP_EXPIRY_MS) {
     errEl.style.display='block';
     errEl.textContent='OTP has expired. Please request a new one.';
@@ -771,11 +775,53 @@ async function verifyOTP() {
     return;
   }
 
-  if(entered!==state.generatedOTP){
+  // The actual check is server-side (api/otp.js compares a salted hash
+  // against customer_otps, not a value sitting in this page's JS) — this is
+  // what makes the token returned below trustworthy.
+  const verified = await sendServerOTP(state.phone, 'verify', entered);
+  if (!verified.ok) {
     const remaining = MAX_OTP_ATTEMPTS - state.otpAttempts;
     errEl.style.display='block';
-    errEl.textContent=`Incorrect OTP. ${remaining} attempt${remaining===1?'':'s'} remaining.`;
+    errEl.textContent = remaining > 0
+      ? `${verified.retryMessage || 'Incorrect OTP.'} ${remaining} attempt${remaining===1?'':'s'} remaining.`
+      : (verified.retryMessage || 'Too many incorrect attempts. Please request a new OTP.');
+    if (remaining <= 0) { window.disableOtpBoxes && window.disableOtpBoxes(true); document.getElementById('resend-btn').disabled=false; }
     return;
+  }
+  window.setCustomerToken && window.setCustomerToken(verified.token);
+
+  // Deferred from sendOTP() entirely: there is a verified token for this
+  // exact phone now, so this is the first point any profile data is safe to
+  // read. /api/customer-self re-verifies the token server-side and forces
+  // the lookup to the token's own phone regardless of what's asked, so this
+  // can't be used to probe another customer's data even if state.phone were
+  // somehow wrong.
+  const { data: profileRow } = await customerSelf('profile-get');
+  if (profileRow) {
+    state.isReturning = true;
+    state.existingProfile = {
+      phone: profileRow.phone, name: profileRow.name || '', city: profileRow.city || '',
+      address: profileRow.address || '', latitude: null, longitude: null, regionId: null
+    };
+  } else {
+    // No customers row yet — maybe a returning customer with only old
+    // bookings rows (portal.html's login guard requires a customers row, so
+    // it gets backfilled below if so).
+    const { data: ownBookings } = await customerSelf('bookings-list');
+    const lastBooking = (ownBookings || [])[0];
+    if (lastBooking) {
+      state.isReturning = true;
+      state.needsCustomerBackfill = true;
+      state.existingProfile = {
+        phone:     state.phone,
+        name:      lastBooking.customer_name || '',
+        city:      lastBooking.city_name || '',
+        address:   lastBooking.location_address || '',
+        latitude:  lastBooking.latitude,
+        longitude: lastBooking.longitude,
+        regionId:  lastBooking.service_region_id || null
+      };
+    }
   }
 
   clearInterval(timerInterval);
@@ -783,18 +829,13 @@ async function verifyOTP() {
   state.otpAttempts=0;
   if(state.isReturning && state.existingProfile) {
     if (state.needsCustomerBackfill) {
-      // customers has no latitude/longitude columns — including them here makes
-      // PostgREST reject the whole upsert (schema-cache error), silently, since
-      // this call's result is never checked. Job-site coordinates already live
-      // on the booking row; this table only needs the profile fields below.
-      const { error: backfillErr } = await db.from('customers').upsert({
-        phone: state.existingProfile.phone,
-        name: state.existingProfile.name,
-        city: state.existingProfile.city,
-        address: state.existingProfile.address,
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'phone' });
-      if (backfillErr) console.error('customer backfill failed:', backfillErr.message);
+      // customers has no latitude/longitude columns — job-site coordinates
+      // already live on the booking row; this table only needs the profile
+      // fields below.
+      const backfillRes = await customerSelf('profile-update', {
+        name: state.existingProfile.name, city: state.existingProfile.city, address: state.existingProfile.address
+      });
+      if (!backfillRes.ok) console.error('customer backfill failed:', backfillRes.error);
     }
     localStorage.setItem('sada_customer', JSON.stringify({ ...state.existingProfile, phone: state.phone }));
     window.location.href = 'portal.html';
@@ -1359,28 +1400,22 @@ async function submitBooking() {
     // summary = the line with the highest total (usually the RO)
     const primary = lines.slice().sort((a,b)=> (b.price*b.qty)-(a.price*a.qty))[0];
     // fetch booking id by reference (RPC returns reference only)
-    const { data: bkRow } = await db.from('bookings').select('id')
-      .eq('booking_reference', row.booking_reference).maybeSingle();
-    const bkId = bkRow?.id;
+    const { id: bkId } = await customerSelf('booking-get-id-by-reference', { bookingReference: row.booking_reference });
     if (bkId) {
       // Money: subtotal, promo, discount.
       const subtotal = basketTotal();
       const discount = state.promo ? promoDiscountFor(lines, state.promo) : 0;
-      await db.from('bookings')
-        .update({
+      await customerSelf('booking-finalize', {
+        bookingId: bkId,
+        patch: {
           product_model: modelWithColor(primary), product_qty: primary.qty,
           order_total: subtotal,
           promo_code: state.promo ? state.promo.code : null,
           discount_amount: discount || null,
-          referral_source: state.source || null
-        })
-        .eq('id', bkId);
-      // Floor / flat get their own update so a missing column (migration not run
-      // yet) can never take down the product/price save above.
-      if (state.floorNo || state.flatNo) {
-        const fl = await db.from('bookings').update({ floor_no: state.floorNo || null, flat_no: state.flatNo || null }).eq('id', bkId);
-        if (fl.error) console.warn('Floor/flat not saved:', fl.error.message);
-      }
+          referral_source: state.source || null,
+          floor_no: state.floorNo || null, flat_no: state.flatNo || null
+        }
+      });
       await db.from('booking_items').insert(lines.map(l => ({
         booking_id: bkId, product_model: modelWithColor(l), qty: l.qty,
         unit_price: l.price, is_serialized: l.is_serialized
@@ -1390,36 +1425,26 @@ async function submitBooking() {
   } else if (state.visitType !== 'installation') {
     // Service visit on a (likely non-SADA) existing unit — no product basket,
     // just the unit/issue details the customer gave in step 2.
-    const { data: bkRow } = await db.from('bookings').select('id')
-      .eq('booking_reference', row.booking_reference).maybeSingle();
-    const bkId = bkRow?.id;
+    const { id: bkId } = await customerSelf('booking-get-id-by-reference', { bookingReference: row.booking_reference });
     if (bkId) {
       const noteParts = [
         state.unitBrand ? `Unit: ${state.unitBrand}` : '',
         state.issueDesc ? `Issue: ${state.issueDesc}` : '',
         state.relocateTo ? `Relocate to: ${state.relocateTo}` : ''
       ].filter(Boolean);
-      const patch = { product_model: state.unitBrand || null, referral_source: state.source || null };
+      const patch = { product_model: state.unitBrand || null, referral_source: state.source || null, floor_no: state.floorNo || null, flat_no: state.flatNo || null };
       const flatFee = SERVICE_VISIT_PRICES[state.visitType];
       if (flatFee) patch.order_total = flatFee;
       if (noteParts.length) patch.notes = noteParts.join(' · ');
-      await db.from('bookings').update(patch).eq('id', bkId);
-      if (state.floorNo || state.flatNo) {
-        const fl = await db.from('bookings').update({ floor_no: state.floorNo || null, flat_no: state.flatNo || null }).eq('id', bkId);
-        if (fl.error) console.warn('Floor/flat not saved:', fl.error.message);
-      }
+      await customerSelf('booking-finalize', { bookingId: bkId, patch });
     }
   }
-  // Save customer profile. customers has no latitude/longitude columns —
-  // including them makes PostgREST reject the whole upsert (silently, since
-  // this call's error was never checked), so no row was ever written for any
-  // customer whose booking included coordinates. Job-site coordinates already
-  // live on the booking row itself.
-  const { error: profileErr } = await db.from('customers').upsert({
-    phone:state.phone,name:state.name,city:state.cityName,address:state.address,
-    updated_at:new Date().toISOString()
-  },{onConflict:'phone'});
-  if (profileErr) console.error('customer profile save failed:', profileErr.message);
+  // Save customer profile. Job-site coordinates already live on the booking
+  // row itself, not on customers.
+  const profileRes = await customerSelf('customer-upsert-for-booking', {
+    phone: state.phone, name: state.name, city: state.cityName, address: state.address
+  });
+  if (!profileRes.ok) console.error('customer profile save failed:', profileRes.error);
   localStorage.setItem('sada_customer',JSON.stringify({phone:state.phone,name:state.name,city:state.cityName,regionId:state.regionId,address:state.address}));
   // Confirmation SMS
   const typeLabel = VISIT_TYPE_LABELS[state.visitType] || 'Booking';
@@ -1427,13 +1452,13 @@ async function submitBooking() {
   await sendSMS(state.phone, msg);
   // Fire-and-forget: broadcast to all active installers. Look up the booking id
   // by its reference (the RPC returns the reference, not the uuid).
-  db.from('bookings').select('id').eq('booking_reference', booking.booking_reference).maybeSingle()
-    .then(({ data }) => {
-      if (data?.id) {
+  customerSelf('booking-get-id-by-reference', { bookingReference: booking.booking_reference })
+    .then(({ id }) => {
+      if (id) {
         fetch('/api/notify-installers', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ bookingId: data.id })
+          body: JSON.stringify({ bookingId: id })
         }).catch(e => console.warn('notify-installers failed:', e));
       }
     });
