@@ -44,6 +44,21 @@
     .topbar .who b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .signout { background: rgba(255,255,255,.1); color: #fff; border: 0; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
     .signout:hover { background: rgba(255,255,255,.18); }
+    .topbar-profile { position: relative; }
+    .topbar-avatar-sm { width: 28px; height: 28px; border-radius: 50%; background: var(--blue); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11.5px; flex-shrink: 0; }
+    .topbar-profile-menu { display: none; position: absolute; top: calc(100% + 10px); right: 0; min-width: 230px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px rgba(10,22,40,.25); z-index: 200; padding: 6px; text-align: left; }
+    .topbar-profile-menu.show { display: block; }
+    .topbar-profile-menu button { width: 100%; text-align: left; background: none; border: none; padding: 9px 10px; border-radius: 8px; font-family: inherit; font-size: 13px; color: var(--ink); cursor: pointer; display: flex; align-items: center; gap: 10px; }
+    .topbar-profile-menu button svg { width: 15px; height: 15px; flex-shrink: 0; color: var(--muted); }
+    .topbar-profile-menu button:hover { background: var(--bg); }
+    .topbar-profile-menu button.pm-signout { color: #B71C1C; }
+    .topbar-profile-menu button.pm-signout svg { color: #B71C1C; }
+    .topbar-profile-menu .pm-header { display: flex; align-items: center; gap: 10px; padding: 8px 10px 10px; }
+    .topbar-profile-menu .pm-header-text { min-width: 0; }
+    .topbar-profile-menu .pm-header-name { font-weight: 700; font-size: 13px; color: var(--ink); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-profile-menu .pm-header-email { font-size: 11.5px; color: var(--muted); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-profile-menu .pm-header-role { display: inline-block; margin-top: 3px; font-size: 10px; font-weight: 600; letter-spacing: .02em; color: var(--blue); background: var(--bg); border-radius: 999px; padding: 1.5px 8px; }
+    .topbar-profile-menu .pm-divider { height: 1px; background: var(--line); margin: 4px 2px; }
     .menu-btn { background: rgba(255,255,255,.1); border: 0; color: #fff; width: 38px; height: 38px; min-width: 38px; border-radius: 8px; font-size: 17px; cursor: pointer; }
     .menu-btn:hover { background: rgba(255,255,255,.18); }
 
@@ -208,9 +223,31 @@
   <header class="topbar">
     <button class="menu-btn" id="menu-btn" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
     <img src="../assets/SADA_h2o_logo.png" alt="SA'DA H₂O">
-    <div class="who"><b id="who-name">…</b><span>Sales</span></div>
+    <div class="who" style="margin-left:auto;"><b id="who-name">…</b><span>Sales</span></div>
     <button class="signout" id="top-wallet-btn" type="button" title="My Wallet" style="display:flex;align-items:center;gap:5px;"><svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4z"/></g></svg><span id="top-wallet-due">Wallet</span></button>
-    <button class="signout" id="signout-btn" type="button">Sign out</button>
+    <div class="topbar-profile">
+      <button class="signout" id="profile-btn" type="button" aria-haspopup="true" style="display:flex;align-items:center;gap:7px;">
+        <div class="topbar-avatar-sm" id="pm-trigger-avatar">S</div>
+      </button>
+      <div class="topbar-profile-menu" id="topbar-profile-menu">
+        <div class="pm-header">
+          <div class="topbar-avatar-sm" id="pm-header-avatar">S</div>
+          <div class="pm-header-text">
+            <div class="pm-header-name" id="pm-header-name">—</div>
+            <div class="pm-header-email" id="pm-header-email">—</div>
+            <div class="pm-header-role">Sales</div>
+          </div>
+        </div>
+        <div class="pm-divider"></div>
+        <button id="pm-my-profile-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>My Profile</button>
+        <button id="pm-change-password-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Change Password</button>
+        <button id="pm-account-settings-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Account Settings</button>
+        <button id="pm-security-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Security &amp; Sessions</button>
+        <button id="pm-help-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 1 1 5.83 1c0 2-3 2-3 4"/><line x1="12" y1="17" x2="12" y2="17"/></svg>Help &amp; Support</button>
+        <div class="pm-divider"></div>
+        <button class="pm-signout" id="signout-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Sign Out</button>
+      </div>
+    </div>
   </header>
 
   <div class="stats-row" id="stats-row" hidden aria-label="Your booking totals">
@@ -387,6 +424,33 @@
 </div>
 <div class="toast" id="toast" role="status"></div>
 
+<div class="modal-overlay" id="sales-my-profile-modal">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <div class="nm">My Profile</div>
+      <button class="modal-close" type="button" id="smp-close-btn" aria-label="Close">&times;</button>
+    </div>
+    <div style="display:grid;gap:12px;margin-top:10px;">
+      <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px;">Name</div><div id="smp-name" style="font-size:14px;">—</div></div>
+      <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px;">Email</div><div id="smp-email" style="font-size:14px;">—</div></div>
+      <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px;">Role</div><div style="font-size:14px;">Sales</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="sales-account-settings-modal">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <div class="nm">Account Settings</div>
+      <button class="modal-close" type="button" id="sas-close-btn" aria-label="Close">&times;</button>
+    </div>
+    <div style="margin-top:10px;font-size:13.5px;color:var(--ink);">
+      No editable account fields are self-service for the Sales role yet — contact an admin to update your name or email.
+    </div>
+    <button type="button" class="signout" id="sas-wallet-link-btn" style="background:var(--blue);margin-top:16px;width:100%;">Go to My Wallet</button>
+  </div>
+</div>
+
 <div class="modal-overlay" id="fup-modal">
   <div class="modal-sheet">
     <div class="modal-head">
@@ -421,6 +485,7 @@
 
 <script src="../shared/supabase.js"></script>
 <script src="../shared/wallet.js"></script>
+<script src="../shared/profile-menu.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
   // Sales users only ever talk to /api/sales/ops (server-scoped to their own
@@ -1435,6 +1500,23 @@
   $('lead-search').addEventListener('input', () => { if (leads) renderLeads(); });
   $('refresh-btn').addEventListener('click', () => loadMine(true));
   $('signout-btn').addEventListener('click', async () => { await db.auth.signOut(); window.location.href = '../admin/login.html'; });
+  $('profile-btn').addEventListener('click', () => $('topbar-profile-menu').classList.toggle('show'));
+  document.addEventListener('click', (e) => { if (!e.target.closest('.topbar-profile')) $('topbar-profile-menu')?.classList.remove('show'); });
+  $('pm-my-profile-btn').addEventListener('click', () => {
+    $('topbar-profile-menu').classList.remove('show');
+    $('smp-name').textContent = $('who-name').textContent || '—';
+    $('smp-email').textContent = $('pm-header-email').textContent || '—';
+    $('sales-my-profile-modal').classList.add('open');
+  });
+  $('smp-close-btn').addEventListener('click', () => $('sales-my-profile-modal').classList.remove('open'));
+  $('sales-my-profile-modal').addEventListener('click', (e) => { if (e.target === e.currentTarget) $('sales-my-profile-modal').classList.remove('open'); });
+  $('pm-account-settings-btn').addEventListener('click', () => { $('topbar-profile-menu').classList.remove('show'); $('sales-account-settings-modal').classList.add('open'); });
+  $('sas-close-btn').addEventListener('click', () => $('sales-account-settings-modal').classList.remove('open'));
+  $('sales-account-settings-modal').addEventListener('click', (e) => { if (e.target === e.currentTarget) $('sales-account-settings-modal').classList.remove('open'); });
+  $('sas-wallet-link-btn').addEventListener('click', () => { $('sales-account-settings-modal').classList.remove('open'); showView('wallet'); });
+  $('pm-change-password-btn').addEventListener('click', () => { $('topbar-profile-menu').classList.remove('show'); window.ProfileMenu.openChangePassword(); });
+  $('pm-security-btn').addEventListener('click', () => { $('topbar-profile-menu').classList.remove('show'); window.ProfileMenu.openSecurity(); });
+  $('pm-help-btn').addEventListener('click', () => { $('topbar-profile-menu').classList.remove('show'); window.ProfileMenu.openHelp(); });
   $('f-source').innerHTML = '<option value="">— Select —</option>' + SOURCES.map((s) => `<option>${esc(s)}</option>`).join('');
   // Most leads for this role come from the Lulu Kiosk, so it's the default —
   // still just a plain option the sales user can change, not enforced anywhere.
@@ -1460,6 +1542,11 @@
     const me = await guard();
     if (!me) return;
     $('who-name').textContent = me.name;
+    $('pm-header-name').textContent = me.name;
+    $('pm-header-email').textContent = me.email || '—';
+    $('pm-trigger-avatar').textContent = (me.name || me.email || 'S')[0].toUpperCase();
+    $('pm-header-avatar').textContent = (me.name || me.email || 'S')[0].toUpperCase();
+    window.ProfileMenu?.mount(db, { afterSignOutAllUrl: '../admin/login.html' });
     renderBasket();
     await Promise.all([loadCatalogue(), loadRegions(), fetchMine(), fetchLeads()]);
     Wallet.load().then(showWalletDue).catch(() => {});

@@ -39,6 +39,7 @@
   <script defer src="incentive-report.js"></script>
   <script defer src="sms-reminders.js"></script>
   <script defer src="staff.js"></script>
+  <script defer src="../shared/profile-menu.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
@@ -479,7 +480,7 @@
       display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; flex-shrink: 0;
     }
     .topbar-profile-menu {
-      display: none; position: absolute; top: calc(100% + 8px); right: 0; min-width: 170px;
+      display: none; position: absolute; top: calc(100% + 8px); right: 0; min-width: 240px;
       background: #fff; border: 1px solid var(--border); border-radius: 12px;
       box-shadow: 0 12px 30px rgba(0,0,0,.14); z-index: 200; padding: 6px;
     }
@@ -487,8 +488,18 @@
     .topbar-profile-menu button {
       width: 100%; text-align: left; background: none; border: none; padding: 9px 10px; border-radius: 8px;
       font-family: inherit; font-size: 13px; color: var(--text); cursor: pointer;
+      display: flex; align-items: center; gap: 10px;
     }
+    .topbar-profile-menu button svg { width: 15px; height: 15px; flex-shrink: 0; color: var(--muted); }
     .topbar-profile-menu button:hover { background: var(--bg); }
+    .topbar-profile-menu button.pm-signout { color: #B71C1C; }
+    .topbar-profile-menu button.pm-signout svg { color: #B71C1C; }
+    .topbar-profile-menu .pm-header { display: flex; align-items: center; gap: 10px; padding: 8px 10px 10px; }
+    .topbar-profile-menu .pm-header-text { min-width: 0; }
+    .topbar-profile-menu .pm-header-name { font-weight: 700; font-size: 13px; color: var(--deep); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-profile-menu .pm-header-email { font-size: 11.5px; color: var(--muted); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-profile-menu .pm-header-role { display: inline-block; margin-top: 3px; font-size: 10px; font-weight: 600; letter-spacing: .02em; color: var(--water); background: var(--bg); border-radius: 999px; padding: 1.5px 8px; }
+    .topbar-profile-menu .pm-divider { height: 1px; background: var(--border); margin: 4px 2px; }
     @media (max-width: 640px) { .topbar-brand-stack { display: none; } }
     /* Floating pill nav, centred in the topbar's middle grid column — mirrors
        the sidebar's existing showPanel() destinations; see topnavGo()/
@@ -1457,6 +1468,7 @@
     .rf-dash .rf-sr{ display:grid; grid-template-columns:20px minmax(0,1fr) minmax(48px,96px) max-content max-content; align-items:center; gap:8px; padding:3px 4px; margin:0 -4px; border-radius:8px; text-decoration:none; color:inherit; transition:background .2s; cursor:pointer; } .rf-dash .rf-sr:hover{ background:var(--relay-bg); }
     .rf-dash .rf-sr-ic{ width:20px; height:20px; border-radius:6px; background:var(--relay-bg); display:grid; place-items:center; color:var(--relay-text-2); flex:none; } .rf-dash .rf-sr-ic svg{ width:12px; height:12px; }
     .rf-dash .rf-sr-n{ font-size:12px; color:var(--relay-text-2); min-width:0; overflow-wrap:anywhere; } .rf-dash .rf-sr b{ font-size:12px; font-weight:600; text-align:right; white-space:nowrap; } .rf-dash .rf-sr em{ font-style:normal; font-size:11px; color:var(--relay-muted); text-align:right; white-space:nowrap; }
+    .rf-dash .rf-sr-other .rf-sr-n{ font-style:italic; color:var(--relay-muted); } .rf-dash .rf-sr-other b{ font-weight:500; color:var(--relay-muted); }
     .rf-dash .rf-hbar{ height:8px; border-radius:999px; background:#f0f2f1; overflow:hidden; } .rf-dash .rf-hbar i{ display:block; height:100%; border-radius:inherit; background:repeating-linear-gradient(135deg,#aab9d8 0 2px,#e1e7f3 2px 6px); transition:width 1.1s cubic-bezier(.16,1,.3,1); } .rf-dash .rf-hbar i.top{ background:linear-gradient(115deg,#0F1A36 0%,#1D3566 100%); }
     /* Narrow (rf-s3) rf-srs cards: a single-row grid squeezes the name column
        down to nothing and the bar to a sliver — stack name+count/% on one
@@ -2347,10 +2359,61 @@
           </div>
         </button>
         <div class="topbar-profile-menu" id="topbar-profile-menu">
-          <button onclick="logout()">Sign Out</button>
+          <div class="pm-header">
+            <div class="admin-avatar-sm" id="pm-header-avatar">A</div>
+            <div class="pm-header-text">
+              <div class="pm-header-name" id="pm-header-name">—</div>
+              <div class="pm-header-email" id="pm-header-email">—</div>
+              <div class="pm-header-role" id="pm-header-role">Admin</div>
+            </div>
+          </div>
+          <div class="pm-divider"></div>
+          <button onclick="openMyProfile()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>My Profile</button>
+          <button onclick="ProfileMenu.openChangePassword()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Change Password</button>
+          <button onclick="openAccountSettings()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Account Settings</button>
+          <button onclick="ProfileMenu.openSecurity()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Security &amp; Sessions</button>
+          <button onclick="ProfileMenu.openHelp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 1 1 5.83 1c0 2-3 2-3 4"/><line x1="12" y1="17" x2="12" y2="17"/></svg>Help &amp; Support</button>
+          <div class="pm-divider"></div>
+          <button class="pm-signout" onclick="logout()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Sign Out</button>
         </div>
       </div>
       <button onclick="logout()" style="padding:8px 14px; background:#FEF2F2; color:#991B1B; border:1px solid #FECACA; border-radius:8px; font-family:'Public Sans',sans-serif; font-size:13px; font-weight:600; cursor:pointer;" id="mobile-logout-btn">Sign Out</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay sd-skin" id="my-profile-modal" style="display:none;">
+    <div class="modal">
+      <div class="modal-header"><span class="modal-title">My Profile</span>
+        <button class="modal-close" onclick="closeModal('my-profile-modal')">&times;</button></div>
+      <div class="modal-body">
+        <div class="form-group"><label>Name</label>
+          <div id="mp-name" style="font-size:13.5px; color:var(--text); padding:9px 0;">—</div></div>
+        <div class="form-group"><label>Email</label>
+          <div id="mp-email" style="font-size:13.5px; color:var(--text); padding:9px 0;">—</div></div>
+        <div class="form-group"><label>Role</label>
+          <div id="mp-role" style="font-size:13.5px; color:var(--text); padding:9px 0;">—</div></div>
+        <div class="form-group" id="mp-perms-row" style="display:none;"><label>Granted permissions</label>
+          <div id="mp-perms" style="font-size:12.5px; color:var(--muted); line-height:1.6;">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay sd-skin" id="account-settings-modal" style="display:none;">
+    <div class="modal">
+      <div class="modal-header"><span class="modal-title">Account Settings</span>
+        <button class="modal-close" onclick="closeModal('account-settings-modal')">&times;</button></div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Table row spacing</label>
+          <div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px 12px;">
+            <span style="font-size:13px; color:var(--text);">Compact rows</span>
+            <button id="as-density-toggle" class="topbar-icon-btn" onclick="toggleDensity(); syncAccountSettingsDensity();" title="Compact / comfortable rows" aria-label="Compact / comfortable rows" style="position:static;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+          </div>
+          <div style="font-size:11px; color:var(--muted); margin-top:6px;">Applies to every table across the dashboard, remembered on this device.</div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -4902,6 +4965,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     await db.auth.signOut(); window.location.href = 'login.html'; return;
   }
   document.getElementById('admin-email').textContent = session.user.email;
+  window.ProfileMenu?.mount(db, { afterSignOutAllUrl: 'login.html' });
+  document.getElementById('pm-header-email').textContent = session.user.email;
+  document.getElementById('pm-header-name').textContent = session.user.email.split('@')[0];
+  document.getElementById('pm-header-avatar').textContent = session.user.email[0].toUpperCase();
 
   // Admin permissions (RBAC, migration v131) — one call, right after sign-in,
   // before anything else decides what to show (including the Administrators
@@ -4920,6 +4987,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     window.ACCESS = { owner: false, perms: [], setupError: true };
   }
   document.getElementById('profile-role-label').textContent = window.ACCESS.owner ? 'Master Admin' : 'Admin';
+  document.getElementById('pm-header-role').textContent = window.ACCESS.owner ? 'Master Admin' : 'Admin';
   if (window.ACCESS.owner) document.getElementById('owners-card').style.display = 'block';
   applyPermissionUI();
 
@@ -14836,6 +14904,43 @@ function toggleDensity() {
   localStorage.setItem('sada_admin_density', cur);
   applyDensity(cur);
 }
+function syncAccountSettingsDensity() {
+  const on = localStorage.getItem('sada_admin_density') === 'compact';
+  const btn = document.getElementById('as-density-toggle');
+  if (btn) { btn.classList.toggle('is-on', on); btn.setAttribute('aria-pressed', String(on)); }
+}
+
+// ============================================================
+// PROFILE MENU — "My Profile" / "Account Settings" (admin-specific; the
+// shared Change Password / Security & Sessions panels live in
+// shared/profile-menu.js). Everything shown here is real: identity fields
+// from the session + my_admin_access(), permissions from the same RPC,
+// settings limited to what's already self-service (density; admin_emails
+// has no self-UPDATE policy, so name/role aren't editable here).
+// ============================================================
+function openMyProfile() {
+  document.getElementById('mp-name').textContent = document.getElementById('pm-header-name').textContent;
+  document.getElementById('mp-email').textContent = document.getElementById('admin-email').textContent;
+  document.getElementById('mp-role').textContent = document.getElementById('profile-role-label').textContent;
+  const permsRow = document.getElementById('mp-perms-row');
+  const permsLabel = permsRow.querySelector('label');
+  if (window.ACCESS && window.ACCESS.staff && Array.isArray(window.ACCESS.sections) && window.ACCESS.sections.length) {
+    permsLabel.textContent = 'Granted sections';
+    document.getElementById('mp-perms').textContent = window.ACCESS.sections.join(', ');
+    permsRow.style.display = 'block';
+  } else if (window.ACCESS && !window.ACCESS.owner && Array.isArray(window.ACCESS.perms) && window.ACCESS.perms.length) {
+    permsLabel.textContent = 'Granted permissions';
+    document.getElementById('mp-perms').textContent = window.ACCESS.perms.join(', ');
+    permsRow.style.display = 'block';
+  } else {
+    permsRow.style.display = 'none';
+  }
+  openModal('my-profile-modal');
+}
+function openAccountSettings() {
+  syncAccountSettingsDensity();
+  openModal('account-settings-modal');
+}
 // apply saved preference on load
 try { applyDensity(localStorage.getItem('sada_admin_density') || 'comfortable'); } catch (e) {}
 
@@ -15096,23 +15201,41 @@ function anSourceRows(rows, { total, pct, emptyTitle, emptySub, rowLink, stack }
   const cls = `rf-srs${stack ? ' rf-srs-stack' : ''}`;
   return `<div class="${cls}">${rows.map((row, i) => {
     const barPct = pct ? (row.value || 0) : (total ? (row.count / total) * 100 : 0);
+    // Count and % are two separate grid cells (gap via CSS), but that gap is
+    // a visual-only cue — copy/paste, screen readers and any plain-text read
+    // of the DOM see them with no separating character at all, which is how
+    // "2" next to "66.7%" became the nonsensical "266.7%". Parens make the
+    // pairing unambiguous in the text itself, not just on screen.
+    const pctText = row.sub ? `(${escB(row.sub)})` : '';
     const inner = `<span class="rf-sr-ic">${ldIcon(row.icon || 'leads')}</span><span class="rf-sr-n" title="${escB(row.label)}">${escB(row.label)}</span>
-      <div class="rf-hbar"><i class="${i === 0 ? 'top' : ''}" style="width:${Math.min(100, barPct)}%"></i></div>
-      <b class="num">${escB(row.right)}</b><em class="num">${escB(row.sub || '')}</em>`;
-    const link = rowLink ? rowLink(row) : null;
+      <div class="rf-hbar"><i class="${i === 0 && !row.isOther ? 'top' : ''}" style="width:${Math.min(100, barPct)}%"></i></div>
+      <b class="num">${escB(row.right)}</b> <em class="num">${pctText}</em>`;
+    const link = (!row.isOther && rowLink) ? rowLink(row) : null;
     if (link && can(PANEL_PERM[link.panel])) {
       const key = anRegisterDrill(link.fn);
       return `<div class="rf-sr an-drill" tabindex="0" title="${escB(link.tooltip)}" data-an-drill="${key}">${inner}</div>`;
     }
-    return `<div class="rf-sr">${inner}</div>`;
+    return `<div class="rf-sr${row.isOther ? ' rf-sr-other' : ''}">${inner}</div>`;
   }).join('')}</div>`;
 }
 // Plain count-breakdown object (cities/sources/products/payment methods) ->
-// anSourceRows, top 7 by count, each row's own share of the total as its %.
+// anSourceRows. Shows the top 7 by count, but every row's % is of the FULL
+// breakdown (every distinct value, not just the 7 shown) — otherwise a
+// breakdown with more than 7 distinct values would silently inflate each
+// shown %, since it'd only add up to 100% across the visible rows instead
+// of across all of them. Anything past the top 7 is folded into one
+// "Other" row so the visible rows + Other still add up to the true total.
 function anCountRows(obj, icon, emptyTitle, rowLink, stack) {
-  const entries = Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, 7);
-  const total = entries.reduce((s, [, v]) => s + v, 0);
-  return anSourceRows(entries.map(([label, count]) => ({ label, count, right: ldNf.format(count), sub: total ? fmtPct((count / total) * 100) : '', icon })), { total, emptyTitle, rowLink, stack });
+  const allEntries = Object.entries(obj).sort((a, b) => b[1] - a[1]);
+  const total = allEntries.reduce((s, [, v]) => s + v, 0);
+  const top = allEntries.slice(0, 7);
+  const rows = top.map(([label, count]) => ({ label, count, right: ldNf.format(count), sub: total ? fmtPct((count / total) * 100) : '', icon }));
+  if (allEntries.length > 7) {
+    const rest = allEntries.slice(7);
+    const otherCount = rest.reduce((s, [, v]) => s + v, 0);
+    rows.push({ label: `Other (${rest.length})`, count: otherCount, right: ldNf.format(otherCount), sub: total ? fmtPct((otherCount / total) * 100) : '', icon, isOther: true });
+  }
+  return anSourceRows(rows, { total, emptyTitle, rowLink, stack });
 }
 
 // Sales team leaderboard — reuses rf-sched/rf-sch-row/rf-sch-head/rf-person/
@@ -15377,7 +15500,7 @@ async function loadAnalytics() {
         </article>
 
         <article class="rf-card rf-s3 rf-h-table" aria-labelledby="an-cities">
-          <div class="rf-card-h"><div class="rf-card-t" id="an-cities">Top cities</div>
+          <div class="rf-card-h"><div><div class="rf-card-t" id="an-cities">Top cities</div><div class="rf-card-s">by booking created date, this period</div></div>
             ${anViewAll('bookings', 'Bookings', () => anGoto('bookings', () => { window.__anBkExtra = { createdFrom: pr.from, createdTo: pr.to }; }))}</div>
           ${anCountRows(cities, 'leads', 'No bookings in this period.', (row) => ({
             panel: 'bookings', tooltip: `View ${row.count} bookings in ${row.label}`,
@@ -15385,7 +15508,7 @@ async function loadAnalytics() {
           }), true)}
         </article>
         <article class="rf-card rf-s3 rf-h-table" aria-labelledby="an-srcs">
-          <div class="rf-card-h"><div class="rf-card-t" id="an-srcs">Booking sources</div>
+          <div class="rf-card-h"><div><div class="rf-card-t" id="an-srcs">Booking sources</div><div class="rf-card-s">by booking created date, this period</div></div>
             ${anViewAll('bookings', 'Bookings', () => anGoto('bookings', () => { window.__anBkExtra = { createdFrom: pr.from, createdTo: pr.to }; }))}</div>
           ${anCountRows(data.referralSources || {}, 'leads', 'No bookings in this period.', (row) => ({
             panel: 'bookings', tooltip: `View ${row.count} bookings from ${row.label}`,
@@ -15393,7 +15516,7 @@ async function loadAnalytics() {
           }), true)}
         </article>
         <article class="rf-card rf-s3 rf-h-table" aria-labelledby="an-prods">
-          <div class="rf-card-h"><div class="rf-card-t" id="an-prods">Top products</div>
+          <div class="rf-card-h"><div><div class="rf-card-t" id="an-prods">Top products</div><div class="rf-card-s">by booking created date, this period</div></div>
             ${anViewAll('bookings', 'Bookings', () => anGoto('bookings', () => { window.__anBkExtra = { createdFrom: pr.from, createdTo: pr.to }; }))}</div>
           ${anCountRows(data.topProducts || {}, 'leads', 'No bookings in this period.', (row) => ({
             panel: 'bookings', tooltip: `View ${row.count} bookings of ${row.label}`,
@@ -15401,7 +15524,7 @@ async function loadAnalytics() {
           }), true)}
         </article>
         <article class="rf-card rf-s3 rf-h-table" aria-labelledby="an-pay">
-          <div class="rf-card-h"><div class="rf-card-t" id="an-pay">Payment methods</div>
+          <div class="rf-card-h"><div><div class="rf-card-t" id="an-pay">Payment methods</div><div class="rf-card-s">by invoice created date, this period</div></div>
             ${anViewAll('invoices', 'Invoices', () => anGotoInvoices(''))}</div>
           ${anCountRows(data.paymentMethods || {}, 'leads', 'No invoices in this period.', (row) => ({
             panel: 'invoices', tooltip: `View ${row.count} invoices paid by ${row.label}`,

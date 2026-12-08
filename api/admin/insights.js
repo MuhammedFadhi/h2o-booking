@@ -160,10 +160,14 @@ async function computeAnalytics(admin, period) {
   });
   const trend = buckets.map((b) => ({ label: b.label, count: b.count, rev: b.rev, start: b.start.toISOString(), end: b.end.toISOString() }));
 
+  // Missing values are their own "Unknown" bucket, counted in both the
+  // numerator and the denominator, the same way prettyMethod() already
+  // treats a null payment_method — dropping them instead would understate
+  // the true total and inflate every other row's % of it.
   const methods = {}; invoices.forEach((i) => { const m = prettyMethod(i.payment_method); methods[m] = (methods[m] || 0) + 1; });
-  const refs = {}; bookings.forEach((b) => { if (b.referral_source) refs[b.referral_source] = (refs[b.referral_source] || 0) + 1; });
-  const cities = {}; bookings.forEach((b) => { if (b.city_name) cities[b.city_name] = (cities[b.city_name] || 0) + 1; });
-  const products = {}; bookings.forEach((b) => { if (b.product_model) products[b.product_model] = (products[b.product_model] || 0) + 1; });
+  const refs = {}; bookings.forEach((b) => { const s = b.referral_source || 'Unknown'; refs[s] = (refs[s] || 0) + 1; });
+  const cities = {}; bookings.forEach((b) => { const c = b.city_name || 'Unknown'; cities[c] = (cities[c] || 0) + 1; });
+  const products = {}; bookings.forEach((b) => { const p = b.product_model || 'Unknown'; products[p] = (products[p] || 0) + 1; });
   const statusBreakdown = {}; bookings.forEach((b) => { const s = b.status || 'unknown'; statusBreakdown[s] = (statusBreakdown[s] || 0) + 1; });
 
   // Heatmap: weekday-of-slot-date x slot_hour, count of bookings. Sparse —

@@ -31,6 +31,21 @@
     .installer-dot{width:8px;height:8px;background:#4ADE80;border-radius:50%;box-shadow:0 0 8px rgba(74,222,128,0.6);}
     .logout-btn{background:rgba(255,255,255,0.08);border:none;color:rgba(255,255,255,0.75);padding:8px 14px;border-radius:8px;cursor:pointer;font-family:'Public Sans',sans-serif;font-size:13px;font-weight:600;transition:all 0.15s;}
     .logout-btn:hover{background:rgba(255,255,255,0.18);color:white;}
+    .topbar-profile{position:relative;}
+    .topbar-profile-menu{display:none;position:absolute;top:calc(100% + 10px);right:0;min-width:230px;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.18);z-index:200;padding:6px;}
+    .topbar-profile-menu.show{display:block;}
+    .topbar-profile-menu button{width:100%;text-align:left;background:none;border:none;padding:9px 10px;border-radius:8px;font-family:inherit;font-size:13px;color:var(--text);cursor:pointer;display:flex;align-items:center;gap:10px;}
+    .topbar-profile-menu button svg{width:15px;height:15px;flex-shrink:0;color:var(--muted);}
+    .topbar-profile-menu button:hover{background:var(--bg);}
+    .topbar-profile-menu button.pm-signout{color:#B71C1C;}
+    .topbar-profile-menu button.pm-signout svg{color:#B71C1C;}
+    .topbar-profile-menu .pm-header{display:flex;align-items:center;gap:10px;padding:8px 10px 10px;}
+    .topbar-profile-menu .pm-header-text{min-width:0;}
+    .topbar-profile-menu .pm-header-name{font-weight:700;font-size:13px;color:var(--text);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .topbar-profile-menu .pm-header-email{font-size:11.5px;color:var(--muted);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .topbar-profile-menu .pm-header-role{display:inline-block;margin-top:3px;font-size:10px;font-weight:600;letter-spacing:.02em;color:var(--green);background:var(--foam);border-radius:999px;padding:1.5px 8px;}
+    .topbar-profile-menu .pm-divider{height:1px;background:var(--border);margin:4px 2px;}
+    .topbar-avatar-sm{width:30px;height:30px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0;}
     .container{max-width:800px;margin:0 auto;padding:28px 20px calc(28px + env(safe-area-inset-bottom));}
     .stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px;}
     .stat-card{background:white;border-radius:10px;padding:14px 10px;border:1px solid var(--border);text-align:center;box-shadow:0 1px 3px rgba(15,23,42,0.04);transition:box-shadow 0.15s;}
@@ -211,11 +226,30 @@
       <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4z"/></g></svg>
       <span id="wallet-due" style="white-space:nowrap;">Wallet</span>
     </button>
-    <button class="logout-btn" onclick="openProfileModal()" title="My Profile" style="display:flex;align-items:center;gap:5px;">
-      <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0-8 0"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></g></svg>
-      <span class="btn-label">Profile</span>
-    </button>
-    <button class="logout-btn" onclick="logout()">Sign Out</button>
+    <div class="topbar-profile">
+      <button class="logout-btn" onclick="toggleProfileMenu()" aria-haspopup="true" style="display:flex;align-items:center;gap:7px;">
+        <div class="topbar-avatar-sm" id="pm-trigger-avatar">I</div>
+        <span class="btn-label">Account</span>
+      </button>
+      <div class="topbar-profile-menu" id="topbar-profile-menu">
+        <div class="pm-header">
+          <div class="topbar-avatar-sm" id="pm-header-avatar">I</div>
+          <div class="pm-header-text">
+            <div class="pm-header-name" id="pm-header-name">—</div>
+            <div class="pm-header-email" id="pm-header-email">—</div>
+            <div class="pm-header-role">Installer</div>
+          </div>
+        </div>
+        <div class="pm-divider"></div>
+        <button onclick="openInstallerMyProfile()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>My Profile</button>
+        <button onclick="ProfileMenu.openChangePassword()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Change Password</button>
+        <button onclick="openProfileModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Account Settings</button>
+        <button onclick="ProfileMenu.openSecurity()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Security &amp; Sessions</button>
+        <button onclick="ProfileMenu.openHelp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 1 1 5.83 1c0 2-3 2-3 4"/><line x1="12" y1="17" x2="12" y2="17"/></svg>Help &amp; Support</button>
+        <div class="pm-divider"></div>
+        <button class="pm-signout" onclick="logout()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Sign Out</button>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -248,9 +282,25 @@
 
 <!-- PROFILE MODAL — save a signature once, it auto-fills the technician
      signature on every inspection report from then on (js/inspection-report.js). -->
-<div class="modal-overlay" id="profile-modal">
+<div class="modal-overlay" id="installer-my-profile-modal">
   <div class="modal" style="max-width:420px;">
     <div class="modal-title">My Profile</div>
+    <div class="modal-sub">—</div>
+    <div style="display:grid;gap:12px;margin-top:4px;">
+      <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px;">Name</div><div id="imp-name" style="font-size:14px;">—</div></div>
+      <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px;">Email</div><div id="imp-email" style="font-size:14px;">—</div></div>
+      <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px;">Phone</div><div id="imp-phone" style="font-size:14px;">—</div></div>
+      <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px;">Role</div><div style="font-size:14px;">Installer</div></div>
+    </div>
+    <div class="modal-btns" style="margin-top:20px;">
+      <button type="button" class="btn-map" style="flex:1;justify-content:center;" onclick="document.getElementById('installer-my-profile-modal').style.display='none';">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="profile-modal">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-title">Account Settings</div>
     <div class="modal-sub" id="profile-info-line">—</div>
     <div class="sada-ir__sig">
       <div class="sada-ir__sig-head"><span>My Signature</span></div>
@@ -271,6 +321,7 @@
 
 <script src="../shared/wallet.js"></script>
 <script src="../shared/test-switch.js"></script>
+<script src="../shared/profile-menu.js"></script>
 <script>
 // localhost/127.0.0.1 talk to the local Supabase-compatible backend (see
 // local-backend/) so local testing never touches the dev or production
@@ -383,6 +434,11 @@ window.addEventListener('DOMContentLoaded', async () => {
     installerPhone = inst.phone || '';
     installerSavedSignature = inst.saved_signature || null;
   }
+  window.ProfileMenu?.mount(db, { afterSignOutAllUrl: 'login.html' });
+  document.getElementById('pm-header-name').textContent = inst?.name || session.user.email.split('@')[0];
+  document.getElementById('pm-header-email').textContent = session.user.email;
+  document.getElementById('pm-trigger-avatar').textContent = (inst?.name || session.user.email)[0].toUpperCase();
+  document.getElementById('pm-header-avatar').textContent = (inst?.name || session.user.email)[0].toUpperCase();
 
   requestNotificationPermission();
   const [{ data: regs }, { data: cits }] = await Promise.all([
@@ -991,7 +1047,21 @@ function openInspectionReport(bookingId) {
 // PROFILE — save a signature once; it auto-fills the technician
 // signature pad on every inspection report from then on.
 // ============================================================
+function toggleProfileMenu() {
+  document.getElementById('topbar-profile-menu').classList.toggle('show');
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.topbar-profile')) document.getElementById('topbar-profile-menu')?.classList.remove('show');
+});
+function openInstallerMyProfile() {
+  document.getElementById('imp-name').textContent = document.getElementById('installer-name').textContent || '—';
+  document.getElementById('imp-email').textContent = document.getElementById('pm-header-email').textContent || '—';
+  document.getElementById('imp-phone').textContent = installerPhone || '—';
+  document.getElementById('installer-my-profile-modal').style.display = 'flex';
+  document.getElementById('topbar-profile-menu').classList.remove('show');
+}
 function openProfileModal() {
+  document.getElementById('topbar-profile-menu').classList.remove('show');
   const nameEl = document.getElementById('installer-name');
   document.getElementById('profile-info-line').textContent =
     [nameEl ? nameEl.textContent : '', installerPhone].filter(Boolean).join(' · ');
