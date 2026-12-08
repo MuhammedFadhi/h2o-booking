@@ -465,7 +465,7 @@
     }
     .topbar-left { justify-self: start; }
     .topbar-right { justify-self: end; }
-    #mobile-search-btn { display: none; }
+    #mobile-search-btn { display: flex; }
     .topbar-title { font-family: 'Public Sans', sans-serif; font-weight: 700; font-size: 20px; color: var(--deep); }
     .topbar-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
     .topbar-left { display: flex; align-items: center; gap: 18px; min-width: 0; }
@@ -473,15 +473,42 @@
     .topbar-brand-stack .b1 { font-family: 'Public Sans', sans-serif; font-weight: 800; font-size: 14px; color: var(--deep); }
     .topbar-brand-stack .b2 { font-size: 10.5px; font-weight: 600; letter-spacing: 0.4px; color: var(--muted); text-transform: uppercase; }
     .topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-    /* Groups the search icon button with its input/results panel so the
-       panel's own absolute positioning (in the narrower states below) can
-       anchor to this pair alone, instead of to the far edge of the whole
-       topbar — which is what put it under the profile button and over the
-       page content underneath it. */
     .search-anchor { position: relative; display: flex; align-items: center; flex-shrink: 0; }
-    #global-search-wrap { position: relative; }
-    #global-search:focus { outline: none; border-color: var(--water); box-shadow: 0 0 0 3px rgba(21,101,192,.12); }
+
+    /* ===== Global search — command palette =====
+       A single click target (the topbar search icon, all viewport sizes)
+       opens a centered, fixed-position panel over a dimmed backdrop. Fixed
+       positioning is anchored to the viewport, not the topbar, so it is
+       never clipped or pushed off by the sidebar/topbar's own layout —
+       the same look on desktop, tablet and mobile, just narrower. Markup
+       and ids (#global-search, #global-results) are unchanged, so
+       globalSearch()/runGlobalSearch()/closeGlobalSearch() need no edits. */
+    #global-search-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(15,23,42,.45);
+      backdrop-filter: blur(2px); z-index: 999;
+    }
+    #global-search-backdrop.show { display: block; }
+    #global-search-wrap {
+      display: none; flex-direction: column; position: fixed; top: 14vh; left: 50%;
+      transform: translateX(-50%); width: min(560px, calc(100vw - 32px));
+      max-height: 70vh; background: #fff; border-radius: 16px; overflow: hidden;
+      z-index: 1000; box-shadow: 0 24px 60px rgba(15,23,42,.28), 0 2px 10px rgba(15,23,42,.1);
+    }
+    #global-search-wrap.mobile-search-open { display: flex; }
+    .gsearch-input-row { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .gsearch-ic { color: var(--muted); flex-shrink: 0; }
+    #global-search { flex: 1; min-width: 0; border: none; outline: none; font-family: 'Public Sans', sans-serif; font-size: 15px; background: transparent; color: var(--deep); }
+    #global-search::placeholder { color: var(--muted); }
+    .gsearch-close { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; border: none; background: var(--bg); color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .gsearch-close:hover { color: var(--deep); }
+    .gsearch-close svg { width: 12px; height: 12px; }
+    #global-results { display: none; flex: 1; min-height: 0; overflow-y: auto; padding: 8px; }
     #global-results::-webkit-scrollbar { width: 8px; }
+    @media (max-width: 640px) {
+      #global-search-wrap { top: 8vh; width: calc(100vw - 24px); max-height: 80vh; border-radius: 14px; }
+      .gsearch-input-row { padding: 14px 16px; }
+      #global-search { font-size: 14px; }
+    }
     .topbar-icon-btn {
       width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg);
       color: var(--muted); display: flex; align-items: center; justify-content: center;
@@ -543,21 +570,6 @@
        expanded changes this independently of the viewport, hence a container
        query rather than @media) — never let the pill collide with the brand,
        welcome block, search, notifications or profile. */
-    @container (max-width:1440px){
-      #global-search-wrap{ display:none; }
-      /* toggleMobileSearch() already toggles this class — its own CSS rule
-         only exists under the ≤768px viewport media query, so at these wider
-         (but container-narrow) desktop widths it would otherwise toggle to
-         nothing visible. This gives the same toggle a small popover here,
-         reusing the one #global-search input — no new search logic.
-         Anchored to .search-anchor (icon + wrap only), not the topbar, so
-         "right:0" lines up with the search icon itself instead of jumping
-         past the notification/profile buttons to the topbar's outer edge —
-         which is what previously let it land over the page content below. */
-      #global-search-wrap.mobile-search-open{ display:block; position:absolute; top:calc(100% + 10px); right:0; background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:0 16px 36px rgba(15,23,42,.16); padding:12px; z-index:250; }
-      #global-search-wrap.mobile-search-open input#global-search{ width:240px; }
-      #mobile-search-btn{ display:flex; }
-    }
     @container (max-width:1700px){
       .topbar-profile-btn > div:not(.admin-avatar-sm){ display:none; }
       .topbar-sub{ display:none; }
@@ -594,7 +606,6 @@
       .topbar-welcome p { white-space: normal; }
     }
     @media (max-width: 480px) { .topbar-welcome .avatar { display: none; } }
-    @media (max-width: 480px) { #global-search { width: 120px !important; } }
 
     /* ===== Header alignment fix ===== */
     html{scrollbar-gutter:stable}
@@ -1907,15 +1918,6 @@
          here rather than kept and squeezed. */
       #mobile-logout-btn { display: none !important; }
       .topbar-right { min-width: 0; flex-wrap: nowrap; gap: 6px; }
-      #mobile-search-btn { display: flex; }
-      /* Anchored to .topbar (not .search-anchor) so the dropdown spans the
-         full topbar width under the search row, rather than being squeezed
-         into just the icon's own narrow column. */
-      .search-anchor { position: static; }
-      #global-search-wrap { display: none; position: absolute; top: calc(100% + 1px); left: 0; right: 0; padding: 12px 16px; background: #fff; border-bottom: 1px solid var(--border); box-shadow: 0 16px 30px rgba(15,23,42,.1); z-index: 250; }
-      #global-search-wrap.mobile-search-open { display: block; }
-      #global-search-wrap input#global-search { width: 100% !important; }
-      #global-search-wrap #global-results { left: 16px; right: 16px; width: auto; }
       .topbar-profile-btn { padding: 4px; gap: 0; }
       .topbar-profile-btn > div:not(.admin-avatar-sm) { display: none; }
       .sidebar-bottom { display: none; }
@@ -2072,9 +2074,6 @@
       #overview-body > div[style*="grid-template-columns:1fr 1fr"],
       #overview-body > div { display: block !important; }
       #overview-body > div > div { margin-bottom: 12px; }
-      /* Global search shrinks */
-      #global-search { width: 100% !important; }
-      #global-results { width: calc(100vw - 32px) !important; right: auto !important; left: 0 !important; }
       /* Follow-up calendar: smaller day cells so 7 columns fit */
       #followups-list [style*="grid-template-columns:repeat(7"] > div { min-height: 54px !important; font-size: 10px; }
 
@@ -2364,14 +2363,19 @@
         <button id="mobile-search-btn" onclick="toggleMobileSearch()" title="Search" aria-label="Search" aria-expanded="false" aria-controls="global-search-wrap" class="topbar-icon-btn">
           <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0m18 11l-6-6"/></svg>
         </button>
-        <div id="global-search-wrap">
-          <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none;"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0m18 11l-6-6"/></svg>
-          <input type="text" id="global-search" placeholder="Search everything..."
+      </div>
+      <div id="global-search-backdrop" onclick="toggleMobileSearch()"></div>
+      <div id="global-search-wrap" role="dialog" aria-modal="true" aria-label="Search">
+        <div class="gsearch-input-row">
+          <svg class="gsearch-ic" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0m18 11l-6-6"/></svg>
+          <input type="text" id="global-search" placeholder="Search bookings, warranties, customers, follow-ups…"
                  autocomplete="off" name="global_q" data-lpignore="true" data-1p-ignore data-form-type="other"
-                 oninput="globalSearch(this.value)" onfocus="if(this.value)globalSearch(this.value)"
-                 style="width:200px; padding:9px 14px 9px 34px; border:1px solid var(--border); border-radius:10px; font-family:'Public Sans',sans-serif; font-size:13px; background:var(--bg); transition:border-color .15s,box-shadow .15s;">
-          <div id="global-results" style="display:none; position:absolute; top:calc(100% + 8px); right:0; width:360px; max-height:60vh; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:0 16px 36px rgba(15,23,42,.16); z-index:200; padding:8px;"></div>
+                 oninput="globalSearch(this.value)" onfocus="if(this.value)globalSearch(this.value)">
+          <button type="button" class="gsearch-close" onclick="toggleMobileSearch()" aria-label="Close search">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
         </div>
+        <div id="global-results"></div>
       </div>
       <div id="topbar-actions"></div>
       <button id="density-toggle" class="topbar-icon-btn" onclick="toggleDensity()" title="Compact / comfortable rows" aria-label="Compact / comfortable rows" aria-pressed="false">
@@ -5275,20 +5279,22 @@ document.addEventListener('click', (e) => {
   if (!e.target.closest('.topbar-profile')) document.getElementById('topbar-profile-menu')?.classList.remove('show');
 });
 
-// Mobile-only: the search box becomes this icon button (see the ≤768px CSS);
-// it just reveals the exact same input/#global-results, nothing duplicated.
+// The topbar search icon opens this as a centered command-palette panel
+// (any viewport size); it just reveals the exact same input/#global-results,
+// nothing duplicated. The backdrop's own onclick re-calls this same toggle
+// to close, so no separate "outside click" listener is needed.
 function toggleMobileSearch() {
   const wrap = document.getElementById('global-search-wrap');
   const btn = document.getElementById('mobile-search-btn');
+  const backdrop = document.getElementById('global-search-backdrop');
   const open = wrap.classList.toggle('mobile-search-open');
+  backdrop.classList.toggle('show', open);
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   if (open) document.getElementById('global-search').focus();
 }
-document.addEventListener('click', (e) => {
-  if (window.innerWidth > 768) return;
-  if (!e.target.closest('#global-search-wrap') && !e.target.closest('#mobile-search-btn')) {
-    document.getElementById('global-search-wrap')?.classList.remove('mobile-search-open');
-    document.getElementById('mobile-search-btn')?.setAttribute('aria-expanded', 'false');
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.getElementById('global-search-wrap')?.classList.contains('mobile-search-open')) {
+    toggleMobileSearch();
   }
 });
 
@@ -14877,7 +14883,7 @@ async function runGlobalSearch(q) {
   const box = document.getElementById('global-results');
   const like = `%${q}%`;
   box.style.display = 'block';
-  box.innerHTML = '<div style="padding:14px;color:var(--muted);font-size:13px;">Searching…</div>';
+  box.innerHTML = '<div style="padding:20px 12px;text-align:center;color:var(--muted);font-size:13px;">Searching…</div>';
 
   // OR-ilike across the useful columns of each table.
   const [bk, wr, cu, fu] = await Promise.all([
@@ -14893,11 +14899,11 @@ async function runGlobalSearch(q) {
 
   const esc = (s) => W.esc(s);
   const section = (title, items) => items.length
-    ? `<div style="font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;padding:8px 8px 4px;">${title}</div>${items.join('')}`
+    ? `<div style="font-size:10.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;padding:10px 10px 6px;">${title}</div>${items.join('')}`
     : '';
   const row = (onclick, main, sub) =>
-    `<div onclick="${onclick}" style="padding:8px 10px;border-radius:8px;cursor:pointer;" onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background='transparent'">
-       <div style="font-size:13px;font-weight:600;">${main}</div><div style="font-size:11px;color:var(--muted);">${sub}</div></div>`;
+    `<div onclick="${onclick}" style="padding:10px 12px;border-radius:10px;cursor:pointer;transition:background .12s;" onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background='transparent'">
+       <div style="font-size:13.5px;font-weight:600;color:var(--deep);">${main}</div><div style="font-size:11.5px;color:var(--muted);margin-top:1px;">${sub}</div></div>`;
 
   const bRows = (bk.data||[]).map(b => row(
     `closeGlobalSearch();viewBooking('${b.id}')`,
@@ -14913,12 +14919,17 @@ async function runGlobalSearch(q) {
     esc(f.customers?.name||'—'), `${esc(f.note).slice(0,48)} · ${W.fmtDate(f.followup_date)}`));
 
   const html = section('Bookings', bRows) + section('Warranties', wRows) + section('Customers', cRows) + section('Follow-ups', fRows);
-  box.innerHTML = html || '<div style="padding:14px;color:var(--muted);font-size:13px;">No matches.</div>';
+  box.innerHTML = html || '<div style="padding:20px 12px;text-align:center;color:var(--muted);font-size:13px;">No matches.</div>';
 }
 
 function closeGlobalSearch() {
   document.getElementById('global-results').style.display = 'none';
   document.getElementById('global-search').value = '';
+  // Selecting a result now needs to dismiss the whole command-palette panel
+  // (not just its results list) so the page underneath is revealed.
+  document.getElementById('global-search-wrap')?.classList.remove('mobile-search-open');
+  document.getElementById('global-search-backdrop')?.classList.remove('show');
+  document.getElementById('mobile-search-btn')?.setAttribute('aria-expanded', 'false');
 }
 // close on outside click
 document.addEventListener('click', (e) => {
