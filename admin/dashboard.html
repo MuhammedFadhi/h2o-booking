@@ -191,7 +191,11 @@
       html:not(.sidebar-tablet-open) .nav-section > span,
       html:not(.sidebar-tablet-open) .logout-label { opacity: 0; visibility: hidden; }
       html:not(.sidebar-tablet-open) .nav-section::after { opacity: 1; }
-      html:not(.sidebar-tablet-open) .logout-btn { width: 40px; margin: 12px auto 0; justify-content: center; }
+      /* flex-start, not center — the hidden-but-still-laid-out .logout-label
+         (opacity:0 above keeps it in flow) would otherwise be centred along
+         with the icon inside this clipped 40px rail, pushing the icon out
+         of the visible area entirely. */
+      html:not(.sidebar-tablet-open) .logout-btn { width: 40px; margin: 0 auto; justify-content: flex-start; }
       html:not(.sidebar-tablet-open) .sidebar-logo .logo-full { display: none; }
       html.sidebar-tablet-open .sidebar-logo .logo-emblem { display: none; }
       html:not(.sidebar-tablet-open) #badge-whatsapp,
@@ -345,7 +349,11 @@
     }
     html.sidebar-collapsed .nav-section::after { opacity: 1; transition: opacity .12s linear; }
     .sidebar-bottom {
-      padding: 14px 20px;
+      /* Horizontal inset comes entirely from .logout-btn's own 15px margin
+         below, matching .nav-item's margin exactly — this used to be a 20px
+         padding here PLUS the button's 15px margin, so Sign Out sat ~20px
+         further in than every nav item above it and looked misaligned. */
+      padding: 12px 0 16px;
       border-top: 1px solid var(--sb-line);
     }
     .admin-user {
@@ -371,7 +379,7 @@
        icon box, so it sits on the exact same 36px icon line in the rail —
        it was 5px off that line before (bare 16px icon, no box). */
     .logout-btn {
-      margin: 12px 15px 0;
+      margin: 0 15px;
       width: auto;
       height: 40px;
       padding: 0;
@@ -388,12 +396,20 @@
       transition: background .18s, color .18s;
     }
     .logout-btn:hover { background: rgba(226,86,108,.14); color: #ffc2cc; }
+    .logout-btn:hover .logout-icon { color: #ffc2cc; }
     .logout-btn:focus-visible { outline: none; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
-    .logout-icon { flex: none; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+    .logout-icon { flex: none; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: var(--sb-icon); transition: color .18s; }
     .logout-icon svg { width: 18px; height: 18px; }
     .logout-label { white-space: nowrap; opacity: 1; visibility: visible; transition: opacity .12s linear .1s, visibility 0s linear 0s; }
     @media (min-width: 769px) {
-      html.sidebar-collapsed .logout-btn { width: 40px; margin: 12px auto 0; justify-content: center; }
+      /* justify-content stays flex-start here too (see .nav-label's own
+         comment above) — the invisible .logout-label still occupies real
+         flex width even at opacity:0, so centering it together with the
+         icon inside this now-clipped 40px box pushed the icon itself
+         outside the visible/clipped area, rendering it invisible in the
+         rail. flex-start plus .logout-btn's own centred 15px/15px margin
+         (set above) already puts the 40px icon box in the right place. */
+      html.sidebar-collapsed .logout-btn { width: 40px; margin: 0 auto; justify-content: flex-start; }
       html.sidebar-collapsed .logout-label { opacity: 0; visibility: hidden; transition: opacity .12s linear, visibility 0s linear .12s; }
     }
     /* Placed after every html.sidebar-collapsed rule above (same selector
@@ -407,7 +423,7 @@
       html.sidebar-tablet-open .nav-section > span,
       html.sidebar-tablet-open .logout-label { opacity: 1; visibility: visible; }
       html.sidebar-tablet-open .nav-section::after { opacity: 0; }
-      html.sidebar-tablet-open .logout-btn { width: auto; margin: 12px 15px 0; justify-content: flex-start; }
+      html.sidebar-tablet-open .logout-btn { width: auto; margin: 0 15px; justify-content: flex-start; }
       html.sidebar-tablet-open #badge-whatsapp,
       html.sidebar-tablet-open #badge-followups,
       html.sidebar-tablet-open #nav-reminders-count,
