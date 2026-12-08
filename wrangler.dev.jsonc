@@ -1,0 +1,24 @@
+{
+  // Deploy target for the dev/staging Worker ONLY: `npx wrangler deploy --config wrangler.dev.jsonc`.
+  // dev-booking.sadawater.com is bound (confirmed via Cloudflare dashboard, 2026-12-08) to THIS
+  // Worker name, "h2o-booking-dev" — NOT "h2o-booking" (wrangler.jsonc), which is production
+  // (booking.sadawater.com). Never deploy this file's config under the "h2o-booking" name, and
+  // never deploy wrangler.jsonc's config under this name — the two must stay fully separate so a
+  // plain `wrangler deploy` (no --config) can never touch the wrong Worker again.
+  "name": "h2o-booking-dev",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-09-08",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./",
+    "binding": "ASSETS"
+  },
+  // SUPABASE_URL is already bound as a SECRET (not a var) on this Worker — do
+  // NOT add it here as a plain var, that conflicts with the existing secret
+  // binding. Verified/set separately via `wrangler secret put`.
+  "vars": {
+    "SMS_DRY_RUN": "1",
+    "WHATSAPP_DRY_RUN": "1",
+    "LLM_DRY_RUN": "1"
+  }
+}

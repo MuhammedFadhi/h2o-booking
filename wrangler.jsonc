@@ -7,23 +7,15 @@
     "directory": "./",
     "binding": "ASSETS"
   },
-  // This Worker's deployed instance serves dev-booking.sadawater.com, the
-  // dev/staging domain — SUPABASE_URL MUST stay pinned to the dev-booking
-  // Supabase project. It was previously found pointed at the production
-  // project (ykgtrloptgazeqjgxney), which would have made every server-side
-  // api/*.js handler on this dev domain read/write real production data.
-  // Fixed in Phase 7. Do NOT change this value without re-verifying which
-  // Supabase project it should point to for whatever domain this Worker is
-  // deployed to serve.
-  // Dry-run flags: this dev domain must NEVER send a real SMS/WhatsApp
-  // message or call the real LLM gateway, regardless of what credentials
-  // are bound. A future production cutover must deliberately remove these
-  // (or set them to "0") after a real go-live decision — do not carry this
-  // block forward unexamined.
-  "vars": {
-    "SUPABASE_URL": "https://ouncsmhyyxfmqhhfaceo.supabase.co",
-    "SMS_DRY_RUN": "1",
-    "WHATSAPP_DRY_RUN": "1",
-    "LLM_DRY_RUN": "1"
-  }
+  // CONFIRMED 2026-12-08 (Cloudflare dashboard): THIS Worker name, "h2o-booking",
+  // is bound to the PRODUCTION custom domain booking.sadawater.com. It is NOT the
+  // dev/staging Worker — that is "h2o-booking-dev" (see wrangler.dev.jsonc),
+  // bound to dev-booking.sadawater.com. Earlier in this phase, a "vars" block
+  // pinning SUPABASE_URL/SMS_DRY_RUN/WHATSAPP_DRY_RUN/LLM_DRY_RUN to dev-booking
+  // values was mistakenly added and deployed HERE, under the wrong assumption
+  // that this Worker was the dev one — this misdirected real production traffic
+  // at the dev-booking Supabase project and disabled real SMS/WhatsApp sending
+  // on production for a window on 2026-12-08. Do NOT re-add a "vars" block here
+  // pinning dev-booking values. Any SUPABASE_URL override for production must be
+  // deliberately verified against this exact file's bound custom domain first.
 }
