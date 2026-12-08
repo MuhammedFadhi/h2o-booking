@@ -473,6 +473,15 @@
     .topbar-brand-stack .b1 { font-family: 'Public Sans', sans-serif; font-weight: 800; font-size: 14px; color: var(--deep); }
     .topbar-brand-stack .b2 { font-size: 10.5px; font-weight: 600; letter-spacing: 0.4px; color: var(--muted); text-transform: uppercase; }
     .topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    /* Groups the search icon button with its input/results panel so the
+       panel's own absolute positioning (in the narrower states below) can
+       anchor to this pair alone, instead of to the far edge of the whole
+       topbar — which is what put it under the profile button and over the
+       page content underneath it. */
+    .search-anchor { position: relative; display: flex; align-items: center; flex-shrink: 0; }
+    #global-search-wrap { position: relative; }
+    #global-search:focus { outline: none; border-color: var(--water); box-shadow: 0 0 0 3px rgba(21,101,192,.12); }
+    #global-results::-webkit-scrollbar { width: 8px; }
     .topbar-icon-btn {
       width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg);
       color: var(--muted); display: flex; align-items: center; justify-content: center;
@@ -540,9 +549,13 @@
          only exists under the ≤768px viewport media query, so at these wider
          (but container-narrow) desktop widths it would otherwise toggle to
          nothing visible. This gives the same toggle a small popover here,
-         reusing the one #global-search input — no new search logic. */
-      #global-search-wrap.mobile-search-open{ display:block; position:absolute; top:56px; right:0; background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:0 12px 30px rgba(0,0,0,.14); padding:10px; z-index:250; }
-      #global-search-wrap.mobile-search-open input#global-search{ width:220px; }
+         reusing the one #global-search input — no new search logic.
+         Anchored to .search-anchor (icon + wrap only), not the topbar, so
+         "right:0" lines up with the search icon itself instead of jumping
+         past the notification/profile buttons to the topbar's outer edge —
+         which is what previously let it land over the page content below. */
+      #global-search-wrap.mobile-search-open{ display:block; position:absolute; top:calc(100% + 10px); right:0; background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:0 16px 36px rgba(15,23,42,.16); padding:12px; z-index:250; }
+      #global-search-wrap.mobile-search-open input#global-search{ width:240px; }
       #mobile-search-btn{ display:flex; }
     }
     @container (max-width:1700px){
@@ -1895,7 +1908,11 @@
       #mobile-logout-btn { display: none !important; }
       .topbar-right { min-width: 0; flex-wrap: nowrap; gap: 6px; }
       #mobile-search-btn { display: flex; }
-      #global-search-wrap { display: none; position: absolute; top: calc(100% + 1px); left: 0; right: 0; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--border); z-index: 50; }
+      /* Anchored to .topbar (not .search-anchor) so the dropdown spans the
+         full topbar width under the search row, rather than being squeezed
+         into just the icon's own narrow column. */
+      .search-anchor { position: static; }
+      #global-search-wrap { display: none; position: absolute; top: calc(100% + 1px); left: 0; right: 0; padding: 12px 16px; background: #fff; border-bottom: 1px solid var(--border); box-shadow: 0 16px 30px rgba(15,23,42,.1); z-index: 250; }
       #global-search-wrap.mobile-search-open { display: block; }
       #global-search-wrap input#global-search { width: 100% !important; }
       #global-search-wrap #global-results { left: 16px; right: 16px; width: auto; }
@@ -2343,16 +2360,18 @@
     </nav>
 
     <div class="topbar-right">
-      <button id="mobile-search-btn" onclick="toggleMobileSearch()" title="Search" aria-label="Search" aria-expanded="false" aria-controls="global-search-wrap" class="topbar-icon-btn">
-        <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0m18 11l-6-6"/></svg>
-      </button>
-      <div id="global-search-wrap" style="position:relative;">
-        <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" style="position:absolute; left:11px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none;"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0m18 11l-6-6"/></svg>
-        <input type="text" id="global-search" placeholder="Search everything..."
-               autocomplete="off" name="global_q" data-lpignore="true" data-1p-ignore data-form-type="other"
-               oninput="globalSearch(this.value)" onfocus="if(this.value)globalSearch(this.value)"
-               style="width:190px; padding:9px 13px 9px 32px; border:1px solid var(--border); border-radius:9px; font-family:'Public Sans',sans-serif; font-size:13px; background:var(--bg);">
-        <div id="global-results" style="display:none; position:absolute; top:calc(100% + 6px); right:0; width:360px; max-height:60vh; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:0 12px 30px rgba(0,0,0,.14); z-index:200; padding:8px;"></div>
+      <div class="search-anchor">
+        <button id="mobile-search-btn" onclick="toggleMobileSearch()" title="Search" aria-label="Search" aria-expanded="false" aria-controls="global-search-wrap" class="topbar-icon-btn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0m18 11l-6-6"/></svg>
+        </button>
+        <div id="global-search-wrap">
+          <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none;"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0m18 11l-6-6"/></svg>
+          <input type="text" id="global-search" placeholder="Search everything..."
+                 autocomplete="off" name="global_q" data-lpignore="true" data-1p-ignore data-form-type="other"
+                 oninput="globalSearch(this.value)" onfocus="if(this.value)globalSearch(this.value)"
+                 style="width:200px; padding:9px 14px 9px 34px; border:1px solid var(--border); border-radius:10px; font-family:'Public Sans',sans-serif; font-size:13px; background:var(--bg); transition:border-color .15s,box-shadow .15s;">
+          <div id="global-results" style="display:none; position:absolute; top:calc(100% + 8px); right:0; width:360px; max-height:60vh; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:0 16px 36px rgba(15,23,42,.16); z-index:200; padding:8px;"></div>
+        </div>
       </div>
       <div id="topbar-actions"></div>
       <button id="density-toggle" class="topbar-icon-btn" onclick="toggleDensity()" title="Compact / comfortable rows" aria-label="Compact / comfortable rows" aria-pressed="false">
