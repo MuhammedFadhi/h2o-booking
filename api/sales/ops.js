@@ -463,10 +463,64 @@ function mapLeadRow(l) {
   return { id: l.id, name: l.name, phone: l.phone, status: l.status, source: l.source, createdAt: l.created_at };
 }
 
+// ── date-bucketing helpers for the KPI/acquisition sections, ported 1:1
+// from admin/dashboard.html's ldAddDays/ldMonthStart/ldMonthEnd/ldWeekday/
+// ldSameDayLastYear/ldSpan/ldMonths/ldWeeks (same Asia/Riyadh day keys as
+// riyadhDateOf above) so the Dashboard's numbers use the exact same
+// calendar math as the admin Leads Dashboard it's styled after. Copied,
+// not imported — admin/dashboard.html is off-limits to edit/extract from.
+function sdbAddDays(dayStr, n) {
+  const [y, m, d] = dayStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d)); dt.setUTCDate(dt.getUTCDate() + n);
+  return dt.toISOString().slice(0, 10);
+}
+function sdbMonthStart(dayStr, shift = 0) {
+  const [y, m] = dayStr.split('-').map(Number);
+  const idx = y * 12 + (m - 1) + shift; const yy = Math.floor(idx / 12), mm = idx % 12;
+  return `${yy}-${String(mm + 1).padStart(2, '0')}-01`;
+}
+function sdbMonthEnd(dayStr) { return sdbAddDays(sdbMonthStart(dayStr, 1), -1); }
+function sdbWeekday(dayStr) { const [y, m, d] = dayStr.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); }
+function sdbSameDayLastYear(dayStr) {
+  const [y, m, d] = dayStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y - 1, m - 1, d));
+  return dt.getUTCMonth() === m - 1 ? dt.toISOString().slice(0, 10) : `${y - 1}-02-28`;
+}
+function sdbSpan(counts, first, last) { let s = 0; counts.forEach((n, day) => { if (day >= first && day <= last) s += n; }); return s; }
+function sdbMonths(todayStr, counts, count) {
+  const rows = [];
+  for (let offset = 0; offset < count; offset++) {
+    const start = sdbMonthStart(todayStr, offset - (count - 1));
+    rows.push({ start, end: sdbMonthEnd(start), count: sdbSpan(counts, start, sdbMonthEnd(start)) });
+  }
+  return rows;
+}
+function sdbWeeks(weekStart, counts, count) {
+  const rows = [];
+  for (let i = 0; i < count; i++) { const start = sdbAddDays(weekStart, -7 * (count - 1 - i)); rows.push({ start, end: sdbAddDays(start, 6), count: sdbSpan(counts, start, sdbAddDays(start, 6)) }); }
+  return rows;
+}
+
+function sdbSourceAgg(rows) {
+  const bySource = new Map();
+  rows.forEach((l) => { const key = l.source || 'Unknown'; bySource.set(key, (bySource.get(key) || 0) + 1); });
+  const list = [...bySource.entries()].sort((a, b) => b[1] - a[1]).map(([source, count]) => ({ source, count }));
+  return { list, total: rows.length, max: Math.max(1, ...list.map((r) => r.count)) };
+}
+
+// Same ownership rule as myBookings() above (api/sales/ops.js:104-113):
+// created_by_user = eq.<user.userId>. Counts/dates only — no order_total,
+// discount, promo or any other money field is selected here.
+const SDB_BOOKINGS_RANGES = [['30', 30], ['90', 90], ['180', 180], ['all', null]];
+
 async function myDashboard(user) {
   const leadCols = 'id,name,phone,status,source,lost_reason,created_at,converted_at,converted_booking_id';
   const allLeads = await paginate((offset, limit) =>
     `/rest/v1/leads?created_by_user=eq.${user.userId}&select=${leadCols}&order=created_at.desc&limit=${limit}&offset=${offset}`);
+
+  const bookingCols = 'id,customer_name,customer_phone,status,booking_type,slot_date,slot_hour,created_at';
+  const allBookings = await paginate((offset, limit) =>
+    `/rest/v1/bookings?created_by_user=eq.${user.userId}&select=${bookingCols}&order=created_at.desc&limit=${limit}&offset=${offset}`);
 
   const today = riyadhNow().today;
   const monthKey = today.slice(0, 7);
@@ -474,7 +528,9 @@ async function myDashboard(user) {
   const byStatus = {}; LEAD_STATUS_VALUES.forEach((s) => { byStatus[s] = 0; });
   const bySource = {};
   const lostReasons = {};
-  let convertedThisMonth = 0, bookingsFromLeads = 0, assignedToday = 0;
+  const created = new Map(), convertedByDay = new Map(); // day -> count, for the hero spark + acquisition chart
+  let convertedThisMonth = 0, bookingsFromLeads = 0;
+  let firstLead = null;
 
   for (const l of allLeads) {
     byStatus[l.status] = (byStatus[l.status] || 0) + 1;
@@ -488,14 +544,69 @@ async function myDashboard(user) {
       if (l.converted_booking_id) bookingsFromLeads++;
       if (riyadhDateOf(l.converted_at) && riyadhDateOf(l.converted_at).slice(0, 7) === monthKey) convertedThisMonth++;
     }
-    if (riyadhDateOf(l.created_at) === today) assignedToday++;
+    const day = riyadhDateOf(l.created_at);
+    created.set(day, (created.get(day) || 0) + 1);
+    if (l.status === 'converted') convertedByDay.set(day, (convertedByDay.get(day) || 0) + 1);
+    if (!firstLead || l.created_at < firstLead) firstLead = l.created_at;
   }
 
   const total = allLeads.length;
   const converted = byStatus.converted || 0;
   const conversionRate = total ? Math.round((converted / total) * 1000) / 10 : 0;
-
   const recent = allLeads.slice(0, 10); // already ordered created_at desc
+
+  // ---- KPI periods (today/week/month/year: count, previous, series) ----
+  const weekStart = sdbAddDays(today, -sdbWeekday(today));
+  const monthStart = today.slice(0, 8) + '01';
+  const prevMonthStart = sdbMonthStart(today, -1);
+  const prevMonthLast = (() => { const span = (new Date(today) - new Date(monthStart)) / 86400000; const candidate = sdbAddDays(prevMonthStart, span); const monthEndOfPrev = sdbMonthEnd(prevMonthStart); return candidate < monthEndOfPrev ? candidate : monthEndOfPrev; })();
+  const yearStart = today.slice(0, 4) + '-01-01';
+  const periods = {
+    today: { count: created.get(today) || 0, previous: created.get(sdbAddDays(today, -1)) || 0, series: Array.from({ length: 7 }, (_, i) => created.get(sdbAddDays(today, -(6 - i))) || 0) },
+    week: { count: sdbSpan(created, weekStart, today), previous: sdbSpan(created, sdbAddDays(weekStart, -7), sdbAddDays(today, -7)), series: sdbWeeks(weekStart, created, 8).map((r) => r.count) },
+    month: { count: sdbSpan(created, monthStart, today), previous: sdbSpan(created, prevMonthStart, prevMonthLast), series: sdbMonths(today, created, 6).map((r) => r.count) },
+    year: { count: sdbSpan(created, yearStart, today), previous: sdbSpan(created, sdbMonthStart(yearStart, -12), sdbSameDayLastYear(today)), series: sdbMonths(today, created, 12).map((r) => r.count) }
+  };
+
+  // ---- lead acquisition chart (weekly/monthly/yearly rows of {leads, converted}) ----
+  const dayRows = (n) => Array.from({ length: n }, (_, i) => { const day = sdbAddDays(today, -(n - 1 - i)); return { date: day, leads: created.get(day) || 0, converted: convertedByDay.get(day) || 0 }; });
+  const monthRowsAcq = (n) => sdbMonths(today, created, n).map((r) => ({ date: r.start, leads: r.count, converted: sdbSpan(convertedByDay, r.start, r.end) }));
+  const acquisition = {
+    week: { rows: dayRows(7), previous: sdbSpan(created, sdbAddDays(today, -13), sdbAddDays(today, -7)) },
+    month: { rows: dayRows(30), previous: sdbSpan(created, sdbAddDays(today, -59), sdbAddDays(today, -30)) },
+    year: { rows: monthRowsAcq(12), previous: sdbSpan(created, sdbMonthStart(today, -23), sdbAddDays(sdbMonthStart(today, -11), -1)) }
+  };
+
+  // ---- lead sources by range (this month / last 90 days / all time) ----
+  const sourcesByRange = {
+    month: sdbSourceAgg(allLeads.filter((l) => riyadhDateOf(l.created_at) >= monthStart)),
+    '90': sdbSourceAgg(allLeads.filter((l) => riyadhDateOf(l.created_at) >= sdbAddDays(today, -89))),
+    all: sdbSourceAgg(allLeads)
+  };
+
+  // ---- lead-to-booking rate: leads created in the last 30 days with a
+  // converted_booking_id, over leads created in the last 30 days. ----
+  const last30 = allLeads.filter((l) => riyadhDateOf(l.created_at) >= sdbAddDays(today, -29));
+  const last30Booked = last30.filter((l) => l.converted_booking_id).length;
+  const bookingRate = last30.length ? Math.round((last30Booked / last30.length) * 1000) / 10 : null;
+
+  // ---- my bookings (today/next7/created+completed by range) ----
+  const liveStatuses = ['upcoming', 'in_progress'];
+  const bookToday = allBookings.filter((b) => b.slot_date === today && liveStatuses.includes(b.status)).length;
+  const bookNext7 = allBookings.filter((b) => b.slot_date >= today && b.slot_date <= sdbAddDays(today, 6) && liveStatuses.includes(b.status)).length;
+  const bookingsHist = {};
+  SDB_BOOKINGS_RANGES.forEach(([key, days]) => {
+    const since = days ? sdbAddDays(today, -(days - 1)) : null;
+    const inRange = (b) => !since || riyadhDateOf(b.created_at) >= since;
+    bookingsHist[key] = {
+      created: allBookings.filter(inRange).length,
+      completed: allBookings.filter((b) => b.status === 'completed' && inRange(b)).length
+    };
+  });
+  const todayBookingsList = allBookings
+    .filter((b) => b.slot_date === today && liveStatuses.includes(b.status))
+    .sort((a, b) => (a.slot_hour || 0) - (b.slot_hour || 0))
+    .map((b) => ({ id: b.id, name: b.customer_name, phone: b.customer_phone, status: b.status, bookingType: b.booking_type, slotHour: b.slot_hour }));
 
   // Same fallback the portal's own My Leads badge applies in spirit: a
   // pending follow-up only matters while the lead is still being worked.
@@ -516,10 +627,14 @@ async function myDashboard(user) {
 
   return {
     leadsByStatus: { total, ...byStatus },
+    firstLead,
+    periods,
+    acquisition,
+    sourcesByRange,
     followups: { dueToday, overdue, list: dueList },
     conversions: { converted, bookingsFromLeads, conversionRate, convertedThisMonth },
     sources: bySource,
-    assignedToday,
+    bookings: { today: bookToday, next7: bookNext7, hist: bookingsHist, bookingRate, todayList: todayBookingsList },
     lostReasons,
     recent: recent.map(mapLeadRow)
   };

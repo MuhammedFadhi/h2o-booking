@@ -201,6 +201,133 @@
     .fup-item .note { font-size: 13px; color: var(--ink); white-space: pre-wrap; word-break: break-word; margin-top: 4px; }
     .fup-item .row-actions { display: flex; gap: 6px; margin-top: 8px; }
     .fup-item .row-actions .btn { width: auto; flex: 1; }
+
+    /* ============================================================
+       MY DASHBOARD — ported from admin/dashboard.html's Leads Dashboard
+       (.rf-dash/.rf-* — read there, never edited). Every class/id below is
+       prefixed sdb- (CSS) / sdb (JS) so nothing here can collide with the
+       existing Sales portal's own styles/functions (.card, .pill, .k, esc(),
+       etc. are untouched and still used as before by every other tab).
+       All tokens are scoped to .sdb-dash itself, not :root. ============== */
+    .sdb-dash{
+      --sdb-navy:#0F1A36; --sdb-em-50:#edfaf3; --sdb-em-700:#047a53;
+      --sdb-brand-50:#eef1f8; --sdb-brand-100:#dfe5f2; --sdb-brand-500:#2f4d8a; --sdb-brand-700:#1D3566;
+      --sdb-bg:#f3f4f3; --sdb-border:#e7eae8;
+      --sdb-text:#0f1613; --sdb-text-2:#48514d; --sdb-muted:#6b7470; --sdb-faint:#9aa19d;
+      --sdb-warning-text:#97590a; --sdb-warning-soft:#fdf4e3;
+      --sdb-danger-text:#b12a40; --sdb-danger-soft:#fcedef;
+      --sdb-shadow-sm:0 0 0 1px rgb(15 22 19/.035),0 1px 2px rgb(15 22 19/.03),0 4px 14px -6px rgb(15 22 19/.06);
+      --sdb-shadow-md:0 0 0 1px rgb(15 22 19/.04),0 2px 4px rgb(15 22 19/.03),0 16px 32px -14px rgb(15 22 19/.16);
+      font-family:'Public Sans',sans-serif; font-size:14px; line-height:1.5; letter-spacing:-.003em; color:var(--sdb-text);
+      container-type:inline-size;
+    }
+    .sdb-dash svg{ overflow:visible; }
+    .sdb-bento{ display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:12px; }
+    .sdb-s2{ grid-column:span 2; } .sdb-s3{ grid-column:span 3; } .sdb-s4{ grid-column:span 4; } .sdb-s6{ grid-column:span 6; } .sdb-s8{ grid-column:span 8; } .sdb-s12{ grid-column:1/-1; }
+    .sdb-card{ background:#fff; border-radius:16px; box-shadow:var(--sdb-shadow-sm); padding:12px 14px; position:relative; min-width:0; min-height:0; display:flex; flex-direction:column; color:inherit; text-decoration:none; }
+    .sdb-h-chart{ height:260px; overflow:hidden; }
+    .sdb-h-table{ height:auto; overflow:visible; align-self:stretch; }
+    .sdb-card-h{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:6px; flex:none; min-height:28px; }
+    .sdb-card-t{ font-size:13px; font-weight:700; letter-spacing:-.012em; }
+    .sdb-card-s{ font-size:11.5px; color:var(--sdb-muted); margin-top:1px; display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
+    .sdb-card-s b{ color:var(--sdb-text); font-weight:700; }
+    .sdb-card-x{ display:flex; align-items:center; gap:6px; flex:none; }
+    .sdb-muted{ color:var(--sdb-muted); font-size:12px; }
+    .sdb-viewall{ font-size:12px; font-weight:600; color:var(--sdb-brand-700); cursor:pointer; background:none; border:0; }
+
+    .sdb-seg{ display:inline-flex; align-items:center; background:var(--sdb-bg); border-radius:10px; padding:2px; flex:none; }
+    .sdb-seg button{ height:26px; padding:0 10px; border-radius:8px; font-size:12px; font-weight:600; color:var(--sdb-muted); background:none; border:0; cursor:pointer; }
+    .sdb-seg button.active{ color:var(--sdb-text); background:#fff; box-shadow:0 1px 2px rgb(15 22 19/.08); }
+    .sdb-delta{ display:inline-flex; align-items:center; gap:2px; height:19px; padding:0 7px; border-radius:999px; font-size:10.5px; font-weight:700; white-space:nowrap; flex:none; }
+    .sdb-delta.up{ background:var(--sdb-em-50); color:var(--sdb-em-700); } .sdb-delta.down{ background:var(--sdb-danger-soft); color:var(--sdb-danger-text); } .sdb-delta.flat{ background:var(--sdb-bg); color:var(--sdb-text-2); }
+
+    .sdb-hero{ color:#fff; overflow:hidden; isolation:isolate; padding:12px 16px; justify-content:space-between; min-height:112px;
+      background:linear-gradient(115deg,#0F1A36 0%,#1D3566 100%); box-shadow:0 14px 30px -18px rgb(15 26 54/.7); }
+    .sdb-hero-top{ display:flex; align-items:center; gap:8px; font-size:12px; color:rgb(255 255 255/.78); font-weight:600; }
+    .sdb-hero-since{ margin-left:auto; font-size:10.5px; padding:3px 8px; border-radius:999px; background:rgb(255 255 255/.1); color:rgb(255 255 255/.75); }
+    .sdb-hero-v{ display:block; font-size:30px; font-weight:700; letter-spacing:-.045em; line-height:1; margin-top:4px; color:#fff; }
+    .sdb-hero-meta{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:11.5px; color:rgb(255 255 255/.7); margin-top:5px; }
+    .sdb-hero-meta b{ color:#fff; font-weight:700; } .sdb-hero-meta .sep{ width:3px; height:3px; border-radius:50%; background:rgb(255 255 255/.4); }
+    .sdb-hero-spark{ position:absolute; right:12px; bottom:10px; width:40%; height:48px; pointer-events:none; }
+
+    .sdb-kpi{ gap:6px; justify-content:space-between; min-height:112px; }
+    .sdb-kpi-top{ display:flex; align-items:center; gap:8px; }
+    .sdb-kpi-ic{ width:24px; height:24px; border-radius:8px; background:var(--sdb-brand-50); color:var(--sdb-brand-700); display:grid; place-items:center; flex:none; } .sdb-kpi-ic svg{ width:13px; height:13px; }
+    .sdb-kpi-l{ font-size:12px; color:var(--sdb-text-2); font-weight:600; flex:1; min-width:0; }
+    .sdb-kpi-b{ display:flex; align-items:flex-end; justify-content:space-between; gap:8px; }
+    .sdb-kpi-v{ font-size:22px; font-weight:700; letter-spacing:-.04em; line-height:1; white-space:nowrap; }
+    .sdb-kpi-f{ font-size:11px; color:var(--sdb-muted); margin-top:4px; white-space:nowrap; }
+    .sdb-spark{ flex:none; display:block; }
+
+    .sdb-chart{ position:relative; flex:1; min-height:100px; }
+    .sdb-chart>svg{ position:absolute; inset:0; overflow:visible; }
+    .sdb-gl{ stroke:#e9ecea; stroke-width:1; stroke-dasharray:2 4; } .sdb-gl.base{ stroke:#d9dedb; stroke-dasharray:none; }
+    .sdb-ax,.sdb-xl{ font-size:10.5px; fill:var(--sdb-muted); } .sdb-xl.on{ fill:var(--sdb-text); font-weight:700; }
+    .sdb-bar{ fill:url(#sdb-hatch); } .sdb-bar.solid{ fill:url(#sdb-gBar); }
+    .sdb-hit{ fill:transparent; cursor:pointer; }
+    .sdb-vchip rect{ fill:var(--sdb-navy); } .sdb-vchip text{ fill:#fff; font-size:10.5px; font-weight:700; }
+    .sdb-ln{ fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .sdb-end{ stroke:#fff; stroke-width:2; } .sdb-overlay{ fill:transparent; cursor:crosshair; }
+    .sdb-chart-empty{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; pointer-events:none; }
+    .sdb-chart-empty b{ font-size:12.5px; font-weight:600; color:var(--sdb-text); }
+    .sdb-tip{ position:absolute; z-index:5; transform:translate(-50%,-100%); pointer-events:none; background:rgb(15 22 19/.95); color:#fff; border-radius:11px; padding:8px 10px 7px; font-size:11.5px; min-width:130px; }
+    .sdb-tip-t{ font-weight:700; margin-bottom:5px; } .sdb-tip-r{ display:flex; align-items:center; gap:7px; color:rgb(255 255 255/.7); line-height:1.65; }
+    .sdb-tip-r b{ margin-left:auto; color:#fff; font-weight:700; padding-left:14px; } .sdb-tip-r i{ width:8px; height:8px; border-radius:3px; flex:none; }
+
+    .sdb-prs{ flex:1; display:flex; flex-direction:column; justify-content:space-around; min-height:0; gap:4px; }
+    .sdb-pr{ display:grid; grid-template-columns:22px 1fr; gap:10px; align-items:center; border-radius:10px; padding:2px 4px; margin:0 -4px; cursor:pointer; }
+    .sdb-pr-ic{ width:22px; height:22px; border-radius:7px; display:grid; place-items:center; } .sdb-pr-ic svg{ width:13px; height:13px; }
+    .sdb-pr-ic.converted{ background:var(--sdb-em-50); color:var(--sdb-em-700); } .sdb-pr-ic.follow_up{ background:#eef1f0; color:var(--sdb-text-2); }
+    .sdb-pr-ic.new{ background:var(--sdb-warning-soft); color:var(--sdb-warning-text); } .sdb-pr-ic.lost{ background:var(--sdb-danger-soft); color:var(--sdb-danger-text); }
+    .sdb-pr-t{ display:flex; align-items:baseline; gap:6px; font-size:12px; color:var(--sdb-text-2); margin-bottom:3px; } .sdb-pr-t span{ flex:1; } .sdb-pr-t b{ font-size:12.5px; color:var(--sdb-text); font-weight:700; } .sdb-pr-t em{ font-style:normal; font-size:11px; color:var(--sdb-muted); width:38px; text-align:right; }
+    .sdb-track{ height:5px; border-radius:999px; background:#f0f2f1; overflow:hidden; } .sdb-track i{ display:block; height:100%; border-radius:inherit; }
+    .sdb-track i.converted{ background:#10b275; } .sdb-track i.follow_up{ background:#8c9a93; } .sdb-track i.new{ background:#e9a02a; } .sdb-track i.lost{ background:#e2566c; }
+
+    .sdb-srs{ flex:1; display:flex; flex-direction:column; justify-content:space-around; min-height:0; gap:4px; }
+    .sdb-sr{ display:grid; grid-template-columns:minmax(0,1fr) minmax(48px,96px) max-content max-content; align-items:center; gap:8px; padding:3px 4px; margin:0 -4px; border-radius:8px; }
+    .sdb-sr-n{ font-size:12px; color:var(--sdb-text-2); min-width:0; overflow-wrap:anywhere; } .sdb-sr b{ font-size:12px; font-weight:700; text-align:right; white-space:nowrap; } .sdb-sr em{ font-style:normal; font-size:11px; color:var(--sdb-muted); text-align:right; white-space:nowrap; }
+    .sdb-hbar{ height:8px; border-radius:999px; background:#f0f2f1; overflow:hidden; } .sdb-hbar i{ display:block; height:100%; border-radius:inherit; background:repeating-linear-gradient(135deg,#aab9d8 0 2px,#e1e7f3 2px 6px); } .sdb-hbar i.top{ background:linear-gradient(115deg,#0F1A36 0%,#1D3566 100%); }
+
+    .sdb-mini-grid{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+    .sdb-mini{ background:var(--sdb-bg); border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; gap:2px; min-width:0; cursor:pointer; }
+    .sdb-mini small{ font-size:11px; color:var(--sdb-text-2); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .sdb-mini b{ font-size:19px; font-weight:700; letter-spacing:-.035em; } .sdb-mini em{ font-style:normal; font-size:10.5px; color:var(--sdb-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .sdb-foot{ margin-top:10px; font-size:11.5px; color:var(--sdb-muted); } .sdb-foot b{ color:var(--sdb-text); }
+
+    .sdb-sp{ display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 9px 0 8px; border-radius:999px; font-size:11.5px; font-weight:600; white-space:nowrap; }
+    .sdb-sp::before{ content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+    .sdb-sp.pending{ background:var(--sdb-warning-soft); color:var(--sdb-warning-text); } .sdb-sp.pending::before{ background:#e9a02a; }
+    .sdb-sp.lost{ background:var(--sdb-danger-soft); color:var(--sdb-danger-text); } .sdb-sp.lost::before{ background:#e2566c; }
+    .sdb-sched{ flex:1; min-height:0; overflow:visible; margin:0 -14px -12px; padding:0 4px; }
+    .sdb-sch-row{ display:grid; grid-template-columns:88px minmax(120px,1fr) minmax(120px,1fr) 92px; align-items:center; column-gap:12px; min-height:40px; padding:5px 14px; line-height:1.25; border-bottom:1px solid #f0f2f1; cursor:pointer; }
+    .sdb-sch-row>div:last-child{ justify-self:end; }
+    .sdb-sch-row:last-child{ border-bottom:0; }
+    .sdb-sch-row.overdue{ background:linear-gradient(90deg, rgba(226,86,108,.06), transparent 40%); }
+    .sdb-sch-row.overdue .c-time b{ color:var(--sdb-danger-text); }
+    .sdb-sch-head{ min-height:26px; padding:0 14px; font-size:11px; font-weight:600; color:var(--sdb-muted); border-bottom:1px solid var(--sdb-border); }
+    .sdb-sch-head>div:last-child{ text-align:right; }
+    .sdb-sch-row>div{ min-width:0; line-height:1.28; }
+    .sdb-sch-row b{ display:block; font-weight:600; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .sdb-sch-row small{ display:block; font-size:11px; color:var(--sdb-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .sdb-sched-empty{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; text-align:center; color:var(--sdb-muted); font-size:12px; padding:20px 10px; }
+    .sdb-sched-empty b{ color:var(--sdb-text); font-size:13px; }
+    .sdb-person{ display:flex; align-items:center; gap:9px; min-width:0; }
+    .sdb-av{ display:inline-flex; align-items:center; justify-content:center; flex:none; width:26px; height:26px; border-radius:50%; background:linear-gradient(140deg,#e4e9f4,#dfe5f2); color:var(--sdb-brand-700); font-size:10.5px; font-weight:700; }
+
+    @container (max-width: 1080px) {
+      .sdb-bento{ grid-template-columns:repeat(6,minmax(0,1fr)); }
+      .sdb-bento>.sdb-card{ grid-column:1/-1; height:auto; } .sdb-bento>.sdb-s2{ grid-column:span 3; } .sdb-bento>.sdb-s3{ grid-column:span 3; }
+      .sdb-h-chart{ height:260px; } .sdb-h-table{ height:auto; max-height:420px; }
+    }
+    @container (max-width: 660px) {
+      .sdb-bento{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+      .sdb-bento>.sdb-s2{ grid-column:span 1; } .sdb-bento>.sdb-s3{ grid-column:1/-1; }
+      .sdb-card-h{ flex-wrap:wrap; } .sdb-card-h .sdb-card-x{ width:100%; justify-content:flex-start; flex-wrap:wrap; }
+      .sdb-hero-v{ font-size:26px; } .sdb-kpi-v{ font-size:19px; } .sdb-kpi-f{ display:none; } .sdb-hero-spark{ display:none; } .sdb-spark{ display:none; }
+      .sdb-mini-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .sdb-sch-head{ display:none; }
+      .sdb-sch-row{ grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"cust st" "time time" "act act"; row-gap:4px; padding:10px 14px; }
+      .sdb-sch-row>div:nth-child(1){ grid-area:time; } .sdb-sch-row>div:nth-child(2){ grid-area:cust; } .sdb-sch-row>div:nth-child(3){ grid-area:act; } .sdb-sch-row>div:nth-child(4){ grid-area:st; }
+    }
   </style>
 </head>
 <body>
@@ -333,52 +460,13 @@
     </div>
   </section>
 
-  <!-- ═════════ MY DASHBOARD ═════════ -->
+  <!-- ═════════ MY DASHBOARD — restyled to match the admin Leads Dashboard
+       (admin/dashboard.html's .rf-dash, read there, never edited). Every
+       class here is sdb-prefixed; see the matching CSS block above. ═════ -->
   <section id="pane-dashboard">
-    <div class="card">
-      <h2>My Leads by Status</h2>
-      <div class="stats-row" style="margin:0;">
-        <div class="stat-tile"><span class="stat-num" id="db-total">–</span><span class="stat-label">Total</span></div>
-      </div>
-      <div id="db-status-grid" style="margin-top:10px;"></div>
-    </div>
-    <div class="card">
-      <h2>Follow-ups Due</h2>
-      <div class="stats-row" style="margin:0;">
-        <div class="stat-tile"><span class="stat-num" id="db-fup-today">–</span><span class="stat-label">Due Today</span></div>
-        <div class="stat-tile"><span class="stat-num" id="db-fup-overdue">–</span><span class="stat-label">Overdue</span></div>
-      </div>
-      <div id="db-fup-list" style="margin-top:10px;"></div>
-    </div>
-    <div class="card">
-      <h2>My Conversions</h2>
-      <div class="stats-row" style="margin:0;">
-        <div class="stat-tile"><span class="stat-num" id="db-converted">–</span><span class="stat-label">Converted</span></div>
-        <div class="stat-tile"><span class="stat-num" id="db-bookings-from-leads">–</span><span class="stat-label">Bookings from Leads</span></div>
-      </div>
-      <div class="stats-row" style="margin:10px 0 0;">
-        <div class="stat-tile"><span class="stat-num" id="db-conv-rate">–</span><span class="stat-label">Conversion Rate</span></div>
-        <div class="stat-tile"><span class="stat-num" id="db-conv-month">–</span><span class="stat-label">Converted This Month</span></div>
-      </div>
-    </div>
-    <div class="card">
-      <h2>My Lead Sources</h2>
-      <div id="db-sources-grid"></div>
-    </div>
-    <div class="card">
-      <h2>Assigned to Me Today</h2>
-      <div class="stats-row" style="margin:0;">
-        <div class="stat-tile"><span class="stat-num" id="db-assigned-today">–</span><span class="stat-label">Today</span></div>
-      </div>
-    </div>
-    <div class="card">
-      <h2>Not-Interested Reasons</h2>
-      <div id="db-lost-reasons-grid"></div>
-    </div>
-    <div class="card">
-      <h2>Recent Leads</h2>
-      <div id="db-recent-list"></div>
-    </div>
+    <div class="sdb-dash"><div class="sdb-view" style="display:flex;flex-direction:column;gap:12px;">
+      <div id="sdb-body"><div class="sdb-card"><div class="empty">Loading dashboard…</div></div></div>
+    </div></div>
   </section>
 
   <!-- ═════════ ADD LEAD ═════════ -->
@@ -1131,80 +1219,396 @@
   }
 
   // ── my dashboard (first screen after login) ─────────────────────────────────
+  // Restyled to match admin/dashboard.html's Leads Dashboard (.rf-dash) —
+  // every helper/class below is sdb-prefixed so nothing here can collide
+  // with the rest of this file (esc(), LEAD_STATUS, etc. are reused as-is).
+  // Chart primitives are ported 1:1 from admin's ldBarChart/ldAreaChart/
+  // ldSparkBars/ldSparkArea/ldMonoPath/ldNiceTicks/ldDeltaInfo (read-only
+  // reference, never edited) — admin/dashboard.html has no shared file to
+  // link to for these, so they're copied here under new names.
   let dashboardData = null;
-  function dbEmpty(msg) { return `<div class="empty">${esc(msg)}</div>`; }
+  let sdbAcqMode = 'year', sdbAcqKind = 'bar', sdbSrcRange = 'all', sdbBookRange = '90';
+  const sdbNf = new Intl.NumberFormat('en-US');
 
-  function dbLeadRow(l, { withFollowup } = {}) {
-    const st = LEAD_STATUS[l.status] || LEAD_STATUS.open;
-    const when = new Date(l.createdAt || l.followupDate || Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-    return `<div class="bk" style="cursor:pointer;" data-open-lead="${esc(l.phone)}">
-      <div class="bk-top">
-        <div><div class="nm">${esc(l.name)}</div><a href="tel:${esc(l.phone)}" onclick="event.stopPropagation()">${esc(l.phone)}</a></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
-          ${withFollowup
-            ? `<span class="pill" style="background:${l.followupDate < riyadhDateISO(new Date()) ? '#DC2626' : '#D97706'}">${esc(l.followupDate)}</span>`
-            : `<span class="pill" style="background:${st.color}">${esc(st.label)}</span>`}
-        </div>
-      </div>
-      ${withFollowup && l.note ? `<div class="bk-meta"><div><span class="k">Note</span> ${esc(l.note)}</div></div>` : ''}
-      ${!withFollowup ? `<div class="bk-meta"><div><span class="k">Added</span> ${when}</div></div>` : ''}
+  const SDB_ICONS = {
+    inbox: 'M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z',
+    arrow: 'M5 12h14 M13 6l6 6-6 6', calendar: 'M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h3v3H8z',
+    check: 'M5 12.5l4.5 4.5L19 7.5', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v5l3 2',
+    close: 'M6 6l12 12 M18 6L6 18', refresh: 'M20 11a8 8 0 0 0-14.3-4.9L4 8 M4 4v4h4 M4 13a8 8 0 0 0 14.3 4.9L20 16 M20 20v-4h-4',
+    chart: 'M4 20V10 M10 20V4 M16 20v-7 M22 20H2'
+  };
+  function sdbIcon(name, cls) {
+    return `<svg${cls ? ` class="${cls}"` : ''} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${SDB_ICONS[name] || SDB_ICONS.inbox}"/></svg>`;
+  }
+  function sdbPct(rate) {
+    if (rate == null || Number.isNaN(rate)) return '—';
+    const percent = rate * 100;
+    return `${percent >= 10 || percent === 0 ? Math.round(percent) : percent.toFixed(1)}%`;
+  }
+  function sdbDeltaInfo(current, previous) {
+    if (previous == null) return null;
+    if (previous === 0) return current > 0 ? { cls: 'up', text: 'New' } : { cls: 'flat', text: '0%' };
+    const change = ((current - previous) / previous) * 100;
+    if (Math.abs(change) < 0.05) return { cls: 'flat', text: '0%' };
+    const size = Math.abs(change);
+    return { cls: change > 0 ? 'up' : 'down', text: `${size < 10 ? size.toFixed(1).replace(/\.0$/, '') : Math.round(size)}%`, arrow: change > 0 ? 'up' : 'down' };
+  }
+  function sdbDeltaHtml(info) {
+    if (!info) return '';
+    return `<span class="sdb-delta ${info.cls}">${info.arrow ? sdbIcon('arrow') : ''}${esc(info.text)}</span>`;
+  }
+  function sdbNiceTicks(max, count = 4) {
+    if (!(max > 0)) return { top: count, step: 1 };
+    const raw = max / count; const mag = 10 ** Math.floor(Math.log10(raw)); const norm = raw / mag;
+    let step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+    if (step < 1) step = 1;
+    return { top: Math.ceil(max / step) * step || step, step };
+  }
+  function sdbMonoPath(points) {
+    const n = points.length; if (!n) return ''; if (n === 1) return `M${points[0][0]},${points[0][1]}`;
+    const x = points.map((p) => p[0]), y = points.map((p) => p[1]); const dx = [], m = [], t = new Array(n);
+    for (let i = 0; i < n - 1; i++) { dx[i] = x[i + 1] - x[i]; m[i] = (y[i + 1] - y[i]) / (dx[i] || 1); }
+    t[0] = m[0]; t[n - 1] = m[n - 2];
+    for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+    for (let i = 0; i < n - 1; i++) {
+      if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+      const a = t[i] / m[i], b = t[i + 1] / m[i], s = a * a + b * b;
+      if (s > 9) { const k = 3 / Math.sqrt(s); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+    }
+    let d = `M${x[0].toFixed(1)},${y[0].toFixed(1)}`;
+    for (let i = 0; i < n - 1; i++) { const h = dx[i] / 3; d += `C${(x[i] + h).toFixed(1)},${(y[i] + t[i] * h).toFixed(1)} ${(x[i + 1] - h).toFixed(1)},${(y[i + 1] - t[i + 1] * h).toFixed(1)} ${x[i + 1].toFixed(1)},${y[i + 1].toFixed(1)}`; }
+    return d;
+  }
+  const SDB_CHART_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <pattern id="sdb-hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#E1E7F3"/><rect width="2" height="6" fill="#AAB9D8"/></pattern>
+    <linearGradient id="sdb-gBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1D3566"/><stop offset="1" stop-color="#0F1A36"/></linearGradient>
+    <linearGradient id="sdb-gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1D3566" stop-opacity=".26"/><stop offset=".7" stop-color="#1D3566" stop-opacity=".05"/><stop offset="1" stop-color="#1D3566" stop-opacity="0"/></linearGradient>
+    <linearGradient id="sdb-gAreaW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  </defs></svg>`;
+  (function sdbInjectChartDefsOnce() {
+    const div = document.createElement('div');
+    div.setAttribute('aria-hidden', 'true'); div.style.position = 'absolute'; div.style.width = '0'; div.style.height = '0'; div.style.overflow = 'hidden';
+    div.innerHTML = SDB_CHART_DEFS;
+    document.body.appendChild(div);
+  })();
+
+  function sdbBarChart(el, { values, labels, highlight, labelEvery, aria, empty, tip }) {
+    const w = el.clientWidth || 300, h = el.clientHeight || 180;
+    if (highlight == null) highlight = values.length - 1;
+    const n = values.length;
+    const { top, step } = sdbNiceTicks(Math.max(1, ...values), 4);
+    const padL = Math.max(22, String(top).length * 6.4 + 10), padR = 4, padT = 24, padB = 20;
+    const iw = w - padL - padR, ih = h - padT - padB, band = iw / Math.max(1, n);
+    const bw = Math.max(4, Math.min(30, band * (n > 16 ? 0.6 : 0.52)));
+    const y = (v) => padT + ih - (v / top) * ih;
+    const every = labelEvery || (n <= 12 ? 1 : Math.ceil(n / 7));
+    const ticks = []; for (let v = 0; v <= top + 1e-9; v += step) ticks.push(v);
+    let svg = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(aria || 'Bar chart')}">`;
+    ticks.forEach((v) => { svg += `<g><line class="sdb-gl${v === 0 ? ' base' : ''}" x1="${padL}" x2="${w - padR}" y1="${Math.round(y(v)) + 0.5}" y2="${Math.round(y(v)) + 0.5}"/><text class="sdb-ax" x="${padL - 8}" y="${Math.round(y(v)) + 4}" text-anchor="end">${sdbNf.format(v)}</text></g>`; });
+    values.forEach((v, i) => {
+      const x = padL + i * band + (band - bw) / 2; const bh = v > 0 ? Math.max(3, (v / top) * ih) : 0; const yy = padT + ih - bh; const r = Math.min(6, bw / 2, bh);
+      const solid = i === highlight;
+      svg += '<g>';
+      if (bh > 0) svg += `<path class="sdb-bar${solid ? ' solid' : ''}" data-i="${i}" d="M${x},${padT + ih}V${yy + r}Q${x},${yy} ${x + r},${yy}H${x + bw - r}Q${x + bw},${yy} ${x + bw},${yy + r}V${padT + ih}Z"/>`;
+      if ((n - 1 - i) % every === 0) svg += `<text class="sdb-xl${i === highlight ? ' on' : ''}" x="${x + bw / 2}" y="${h - 5}" text-anchor="middle">${esc(labels[i])}</text>`;
+      svg += `<rect class="sdb-hit" data-i="${i}" x="${padL + i * band}" y="0" width="${band}" height="${h}"/></g>`;
+    });
+    if (highlight >= 0 && values[highlight] != null) {
+      const txt = sdbNf.format(values[highlight]); const cw = txt.length * 6.6 + 14;
+      const cx = Math.min(Math.max(padL + highlight * band + band / 2, padL + cw / 2), w - padR - cw / 2); const cy = Math.max(19, y(values[highlight]) - 6);
+      svg += `<g class="sdb-vchip"><rect x="${cx - cw / 2}" y="${cy - 18}" width="${cw}" height="18" rx="9"/><text x="${cx}" y="${cy - 5.5}" text-anchor="middle">${txt}</text></g>`;
+    }
+    svg += '</svg>';
+    el.innerHTML = (!values.some(Boolean) && empty) ? svg + `<div class="sdb-chart-empty"><b>${esc(empty)}</b></div>` : svg;
+    if (tip) sdbWireBarTooltip(el, labels, band, tip);
+  }
+  function sdbWireBarTooltip(el, labels, band, tip) {
+    let tipEl = null;
+    el.querySelectorAll('.sdb-hit').forEach((rect) => {
+      rect.addEventListener('mouseenter', () => {
+        const i = Number(rect.dataset.i);
+        const info = tip(i);
+        if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'sdb-tip'; el.appendChild(tipEl); }
+        tipEl.style.left = (Number(rect.getAttribute('x')) + band / 2) + 'px';
+        tipEl.style.top = '20px';
+        tipEl.innerHTML = `<div class="sdb-tip-t">${esc(info.title)}</div>${info.rows.map((r) => `<div class="sdb-tip-r"><i style="background:${r.color || 'transparent'}"></i>${esc(r.label)}<b>${esc(r.value)}</b></div>`).join('')}`;
+      });
+    });
+    el.addEventListener('mouseleave', () => { if (tipEl) { tipEl.remove(); tipEl = null; } });
+  }
+  function sdbAreaChart(el, { labels, series, labelEvery, aria, tip }) {
+    const w = el.clientWidth || 300, h = el.clientHeight || 180;
+    const n = labels.length;
+    const { top, step } = sdbNiceTicks(Math.max(1, ...series.flatMap((s) => s.values)), 4);
+    const padL = Math.max(22, String(top).length * 6.4 + 10), padR = 10, padT = 12, padB = 20;
+    const iw = w - padL - padR, ih = h - padT - padB;
+    const x = (i) => padL + (n === 1 ? iw / 2 : (i * iw) / (n - 1)); const y = (v) => padT + ih - (v / top) * ih;
+    const every = labelEvery || Math.max(1, Math.ceil(n / Math.max(3, Math.floor(iw / 64))));
+    const ticks = []; for (let v = 0; v <= top + 1e-9; v += step) ticks.push(v);
+    let svg = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(aria || 'Area chart')}">`;
+    ticks.forEach((v) => { svg += `<g><line class="sdb-gl${v === 0 ? ' base' : ''}" x1="${padL}" x2="${w - padR}" y1="${Math.round(y(v)) + 0.5}" y2="${Math.round(y(v)) + 0.5}"/><text class="sdb-ax" x="${padL - 8}" y="${Math.round(y(v)) + 4}" text-anchor="end">${sdbNf.format(v)}</text></g>`; });
+    labels.forEach((label, i) => { if ((n - 1 - i) % every === 0) svg += `<text class="sdb-xl${i === n - 1 ? ' on' : ''}" x="${x(i)}" y="${h - 5}" text-anchor="${i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle'}">${esc(label)}</text>`; });
+    series.forEach((s) => {
+      const d = sdbMonoPath(s.values.map((v, i) => [x(i), y(v)]));
+      if (s.area) svg += `<path d="${d}L${x(n - 1)},${padT + ih}L${x(0)},${padT + ih}Z" fill="url(#sdb-gArea)"/>`;
+      svg += `<path class="sdb-ln" d="${d}" stroke="${s.color}"/>`;
+    });
+    if (series[0] && n > 0) svg += `<circle class="sdb-end" cx="${x(n - 1)}" cy="${y(series[0].values[n - 1])}" r="4.5" fill="${series[0].color}"/>`;
+    svg += `<rect class="sdb-overlay" data-ox="${padL - 6}" data-iw="${iw}" data-n="${n}" x="${padL - 6}" y="0" width="${iw + 12}" height="${h}"/></svg>`;
+    el.innerHTML = svg;
+    if (tip) sdbWireAreaTooltip(el, series, x, y, n, tip);
+  }
+  function sdbWireAreaTooltip(el, series, xFn, yFn, n, tip) {
+    const overlay = el.querySelector('.sdb-overlay'); if (!overlay) return;
+    let tipEl = null, guide = null, dots = [];
+    const clear = () => { if (tipEl) tipEl.remove(); if (guide) guide.remove(); dots.forEach((d) => d.remove()); tipEl = guide = null; dots = []; };
+    overlay.addEventListener('mousemove', (e) => {
+      const box = overlay.ownerSVGElement.getBoundingClientRect();
+      const padL = Number(overlay.dataset.ox) + 6, iw = Number(overlay.dataset.iw);
+      const i = n === 1 ? 0 : Math.min(n - 1, Math.max(0, Math.round((e.clientX - box.left - padL) / (iw / (n - 1)))));
+      clear();
+      const svgNs = 'http://www.w3.org/2000/svg';
+      guide = document.createElementNS(svgNs, 'line'); guide.setAttribute('class', 'sdb-gl'); guide.setAttribute('x1', xFn(i)); guide.setAttribute('x2', xFn(i)); guide.setAttribute('y1', 12); guide.setAttribute('y2', (el.clientHeight || 180) - 20);
+      overlay.ownerSVGElement.appendChild(guide);
+      series.forEach((s) => { const dot = document.createElementNS(svgNs, 'circle'); dot.setAttribute('cx', xFn(i)); dot.setAttribute('cy', yFn(s.values[i])); dot.setAttribute('r', '4.5'); dot.setAttribute('fill', '#fff'); dot.setAttribute('stroke', s.color); dot.setAttribute('stroke-width', '2'); overlay.ownerSVGElement.appendChild(dot); dots.push(dot); });
+      const info = tip(i);
+      tipEl = document.createElement('div'); tipEl.className = 'sdb-tip'; tipEl.style.left = xFn(i) + 'px'; tipEl.style.top = '8px';
+      tipEl.innerHTML = `<div class="sdb-tip-t">${esc(info.title)}</div>${info.rows.map((r) => `<div class="sdb-tip-r"><i style="background:${r.color || 'transparent'}"></i>${esc(r.label)}<b>${esc(r.value)}</b></div>`).join('')}`;
+      el.appendChild(tipEl);
+    });
+    overlay.addEventListener('mouseleave', clear);
+  }
+  function sdbSparkBars(values) {
+    const W = 58, H = 26, n = values.length, gap = 2, bw = Math.max(2, (W - gap * (n - 1)) / n), mx = Math.max(1, ...values);
+    return `<svg class="sdb-spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${values.map((v, i) => { const bh = Math.max(2, (v / mx) * (H - 2)); return `<rect x="${i * (bw + gap)}" y="${H - bh}" width="${bw}" height="${bh}" rx="${Math.min(2, bw / 2)}" fill="${i === n - 1 ? '#1D3566' : '#C9D3E9'}"/>`; }).join('')}</svg>`;
+  }
+  function sdbSparkBarsInto(kpiEl, values) {
+    const host = kpiEl.querySelector('.sdb-spark-host');
+    if (host) host.outerHTML = sdbSparkBars(values);
+  }
+  function sdbSparkArea(el, values) {
+    const w = el.clientWidth || 100, h = el.clientHeight || 48;
+    const n = values.length; const mx = Math.max(1, ...values), mn = Math.min(...values) * 0.7;
+    const x = (i) => 3 + (i * (w - 6)) / Math.max(1, n - 1), y = (v) => 4 + (h - 8) * (1 - (v - mn) / (mx - mn || 1));
+    const d = sdbMonoPath(values.map((v, i) => [x(i), y(v)]));
+    if (w <= 10 || h <= 10 || n <= 1) { el.innerHTML = ''; return; }
+    el.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${d}L${x(n - 1)},${h}L${x(0)},${h}Z" fill="url(#sdb-gAreaW)"/><path d="${d}" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="1.8" stroke-linecap="round"/><circle cx="${x(n - 1)}" cy="${y(values[n - 1])}" r="3.5" fill="#8FA2C9" stroke="#0F1A36" stroke-width="2"/></svg>`;
+  }
+
+  // Pipeline tone/icon per status — same order and tone classes as admin's
+  // LD_PIPELINE_STATUSES, mapped onto this portal's own LEAD_STATUS labels.
+  const SDB_PIPELINE_ORDER = [
+    ['converted', 'check', 'converted'], ['follow_up', 'refresh', 'follow_up'], ['unanswered', 'refresh', 'follow_up'],
+    ['open', 'clock', 'new'], ['unassigned', 'clock', 'new'], ['not_interested', 'close', 'lost']
+  ];
+
+  function sdbEmpty(msg) { return `<div class="sdb-chart-empty" style="position:static;padding:20px 0;"><b>${esc(msg)}</b></div>`; }
+
+  function sdbScheduleHtml(list) {
+    if (!list.length) return `<div class="sdb-sched-empty">${sdbIcon('check')}<b>Nothing due</b></div>`;
+    return `<div class="sdb-sched" role="table">
+      <div class="sdb-sch-row sdb-sch-head" role="row"><div>Due</div><div>Customer</div><div>Next step</div><div>Status</div></div>
+      ${list.map((f) => { const late = f.followupDate < riyadhDateISO(new Date()); return `
+      <div role="row" class="sdb-sch-row${late ? ' overdue' : ''}" data-open-lead="${esc(f.phone)}">
+        <div class="c-time"><b>${esc(f.followupDate)}</b></div>
+        <div class="sdb-person"><span class="sdb-av">${esc((f.name || '?').slice(0, 1).toUpperCase())}</span><div><div>${esc(f.name)}</div><small>${esc(f.phone)}</small></div></div>
+        <div><small title="${esc(f.note || '')}">${esc((f.note || '').slice(0, 60))}</small></div>
+        <div><span class="sdb-sp ${late ? 'lost' : 'pending'}">${late ? 'Overdue' : 'Due today'}</span></div>
+      </div>`; }).join('')}
     </div>`;
   }
 
-  function dbCountGrid(counts, labelMap) {
-    const entries = Object.entries(counts).filter(([, n]) => n > 0);
-    if (!entries.length) return dbEmpty('No data yet.');
-    return `<div class="stats-row" style="margin:0;">${entries.map(([k, n]) =>
-      `<div class="stat-tile"><span class="stat-num">${n}</span><span class="stat-label">${esc((labelMap && labelMap[k]) || k)}</span></div>`
-    ).join('')}</div>`;
+  function sdbBentoHtml(d) {
+    const { total, converted } = d.leadsByStatus;
+    const convRate = total ? converted / total : null;
+    const sinceLabel = d.firstLead ? `Since ${new Date(d.firstLead).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}` : 'No leads yet';
+    const PERIODS = [['today', 'Today', 'clock'], ['week', 'This week', 'calendar'], ['month', 'This month', 'calendar'], ['year', 'This year', 'chart']];
+
+    const pipeline = SDB_PIPELINE_ORDER.map(([key, icon, tone]) => {
+      const st = LEAD_STATUS[key];
+      const count = d.leadsByStatus[key] || 0; const share = total ? (count / total) * 100 : 0;
+      return `<div class="sdb-pr" data-pipeline-status="${esc(key)}"><span class="sdb-pr-ic ${tone}">${sdbIcon(icon)}</span>
+        <div><div class="sdb-pr-t"><span>${esc(st.label)}</span><b>${sdbNf.format(count)}</b><em>${sdbPct(share / 100)}</em></div>
+        <div class="sdb-track"><i class="${tone}" style="width:${share}%"></i></div></div></div>`;
+    }).join('');
+
+    return `<div class="sdb-bento">
+      <article class="sdb-card sdb-hero sdb-s4">
+        <div class="sdb-hero-top">${sdbIcon('inbox')}Total leads<span class="sdb-hero-since">${esc(sinceLabel)}</span></div>
+        <div><span class="sdb-hero-v">${sdbNf.format(total)}</span>
+          <div class="sdb-hero-meta"><span><b>${sdbNf.format(converted)}</b> converted</span><span class="sep"></span><span><b>${sdbPct(convRate)}</b> lifetime conversion</span><span class="sep"></span><span><b>${sdbNf.format(d.conversions.bookingsFromLeads)}</b> bookings from leads</span><span class="sep"></span><span><b>${sdbNf.format(d.conversions.convertedThisMonth)}</b> converted this month</span></div></div>
+        <div class="sdb-hero-spark" id="sdb-hero-spark"></div>
+      </article>
+      ${PERIODS.map(([key, label, icon]) => { const p = d.periods[key]; return `
+      <div class="sdb-card sdb-kpi sdb-s2" aria-label="${esc(label)}: ${p.count} new leads">
+        <div class="sdb-kpi-top"><span class="sdb-kpi-ic">${sdbIcon(icon)}</span><span class="sdb-kpi-l">${esc(label)}</span>${sdbDeltaHtml(sdbDeltaInfo(p.count, p.previous))}</div>
+        <div class="sdb-kpi-b"><div><div class="sdb-kpi-v">${sdbNf.format(p.count)}</div><div class="sdb-kpi-f">vs ${sdbNf.format(p.previous)} prev.</div></div><span class="sdb-spark-host"></span></div>
+      </div>`; }).join('')}
+
+      <article class="sdb-card sdb-s8 sdb-h-chart">
+        <div class="sdb-card-h"><div class="min-w-0"><div class="sdb-card-t">Lead acquisition</div><div class="sdb-card-s" id="sdb-acq-sub"></div></div>
+          <div class="sdb-card-x">
+            <div class="sdb-seg" id="sdb-acq-mode"><button type="button" data-v="week" onclick="sdbSetAcqMode('week')">Weekly</button><button type="button" data-v="month" onclick="sdbSetAcqMode('month')">Monthly</button><button type="button" data-v="year" onclick="sdbSetAcqMode('year')">Yearly</button></div>
+            <div class="sdb-seg" id="sdb-acq-kind"><button type="button" data-v="bar" onclick="sdbSetAcqKind('bar')" title="Bar chart">${sdbIcon('chart')}</button><button type="button" data-v="area" onclick="sdbSetAcqKind('area')" title="Area chart">${sdbIcon('refresh')}</button></div>
+          </div></div>
+        <div class="sdb-chart" id="sdb-acq-chart"></div>
+      </article>
+
+      <article class="sdb-card sdb-s4 sdb-h-chart">
+        <div class="sdb-card-h"><div><div class="sdb-card-t">Pipeline status</div><div class="sdb-card-s"><b>${sdbNf.format(total)}</b> leads, current status</div></div></div>
+        <div class="sdb-prs">${pipeline}</div>
+      </article>
+
+      <article class="sdb-card sdb-s8 sdb-h-table">
+        <div class="sdb-card-h"><div><div class="sdb-card-t">Today's schedule</div><div class="sdb-card-s"><b>${d.followups.dueToday}</b> due today · <b>${d.followups.overdue}</b> overdue</div></div>
+          <button type="button" class="sdb-viewall" onclick="openLeadInMyLeads('')">All follow-ups${sdbIcon('arrow')}</button></div>
+        ${sdbScheduleHtml(d.followups.list)}
+      </article>
+
+      <article class="sdb-card sdb-s4 sdb-h-table">
+        <div class="sdb-card-h"><div><div class="sdb-card-t">Lead sources</div><div class="sdb-card-s" id="sdb-src-sub"></div></div></div>
+        <div class="sdb-seg" id="sdb-src-range" style="margin-bottom:8px;"><button type="button" data-v="month" onclick="sdbSetSrcRange('month')">This month</button><button type="button" data-v="90" onclick="sdbSetSrcRange('90')">Last 90 days</button><button type="button" data-v="all" onclick="sdbSetSrcRange('all')">All time</button></div>
+        <div id="sdb-src-body"></div>
+      </article>
+
+      <article class="sdb-card sdb-s12">
+        <div class="sdb-card-h"><div><div class="sdb-card-t">My Bookings</div><div class="sdb-card-s" id="sdb-book-sub">appointments by date</div></div>
+          <div class="sdb-card-x"><div class="sdb-seg" id="sdb-book-range"><button type="button" data-v="30" onclick="sdbSetBookRange('30')">Last 30 days</button><button type="button" data-v="90" onclick="sdbSetBookRange('90')">Last 90 days</button><button type="button" data-v="180" onclick="sdbSetBookRange('180')">Last 6 months</button><button type="button" data-v="all" onclick="sdbSetBookRange('all')">All time</button></div></div></div>
+        <div class="sdb-mini-grid" id="sdb-book-grid"></div>
+        <p class="sdb-foot">Lead-to-booking rate <b>${sdbPct(d.bookings.bookingRate != null ? d.bookings.bookingRate / 100 : null)}</b></p>
+        <div id="sdb-book-today-list" style="margin-top:10px;"></div>
+      </article>
+
+      <article class="sdb-card sdb-s6 sdb-h-table">
+        <div class="sdb-card-h"><div><div class="sdb-card-t">Recent leads</div></div>
+          <button type="button" class="sdb-viewall" onclick="openLeadInMyLeads('')">All leads${sdbIcon('arrow')}</button></div>
+        <div id="sdb-recent-list"></div>
+      </article>
+
+      <article class="sdb-card sdb-s6 sdb-h-table">
+        <div class="sdb-card-h"><div><div class="sdb-card-t">Not-interested reasons</div></div></div>
+        <div id="sdb-lost-reasons"></div>
+      </article>
+    </div>`;
   }
 
-  async function loadDashboard(force) {
-    if (dashboardData && !force) { renderDashboard(); return; }
-    const ids = ['db-status-grid', 'db-fup-list', 'db-sources-grid', 'db-lost-reasons-grid', 'db-recent-list'];
-    ids.forEach((id) => { $(id).innerHTML = '<div class="empty">Loading…</div>'; });
-    try {
-      dashboardData = await api('my-dashboard');
-      renderDashboard();
-    } catch (e) {
-      ids.forEach((id) => { $(id).innerHTML = dbEmpty(e.message); });
-    }
+  function sdbLeadMiniRow(l) {
+    const st = LEAD_STATUS[l.status] || LEAD_STATUS.open;
+    return `<div class="sdb-sr" style="cursor:pointer;grid-template-columns:minmax(0,1fr) max-content;" data-open-lead="${esc(l.phone)}">
+      <div class="sdb-sr-n">${esc(l.name)} <span class="sdb-muted">· ${esc(l.phone)}</span></div>
+      <span class="sdb-sp pending" style="background:${st.color}22;color:${st.color}">${esc(st.label)}</span>
+    </div>`;
+  }
+  function sdbSourceRows(block) {
+    if (!block.total) return sdbEmpty('No leads in this period.');
+    return `<div class="sdb-srs">${block.list.map((row, i) => `<div class="sdb-sr">
+      <span class="sdb-sr-n">${esc(row.source)}</span>
+      <div class="sdb-hbar"><i class="${i === 0 ? 'top' : ''}" style="width:${(row.count / block.max) * 100}%"></i></div>
+      <b>${sdbNf.format(row.count)}</b><em>${sdbPct(row.count / block.total)}</em></div>`).join('')}</div>`;
+  }
+  function sdbReasonRows(lostReasons) {
+    const entries = Object.entries(lostReasons);
+    if (!entries.length) return sdbEmpty('No not-interested leads.');
+    const max = Math.max(1, ...entries.map(([, n]) => n)), total = entries.reduce((s, [, n]) => s + n, 0);
+    return `<div class="sdb-srs">${entries.sort((a, b) => b[1] - a[1]).map(([reason, n]) => `<div class="sdb-sr">
+      <span class="sdb-sr-n">${esc(reason)}</span>
+      <div class="sdb-hbar"><i style="width:${(n / max) * 100}%"></i></div>
+      <b>${sdbNf.format(n)}</b><em>${sdbPct(n / total)}</em></div>`).join('')}</div>`;
   }
 
-  function renderDashboard() {
-    const d = dashboardData;
-    if (!d) return;
+  function sdbRenderAcquisition() {
+    const d = dashboardData; if (!d) return;
+    const block = d.acquisition[sdbAcqMode];
+    const rows = block.rows; const last = rows.length - 1;
+    const labels = rows.map((row, i) => {
+      if (sdbAcqMode === 'year') return new Date(row.date).toLocaleDateString('en-GB', { month: 'short' });
+      if (sdbAcqMode === 'week') return i === last ? 'Today' : new Date(row.date).toLocaleDateString('en-GB', { weekday: 'short' });
+      return `${Number(row.date.slice(8, 10))} ${new Date(row.date).toLocaleDateString('en-GB', { month: 'short' })}`;
+    });
+    const full = rows.map((row) => new Date(row.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }));
+    const leadsSeries = rows.map((r) => r.leads), convertedSeries = rows.map((r) => r.converted);
+    const total = leadsSeries.reduce((a, b) => a + b, 0);
+    $('sdb-acq-sub').innerHTML = `<b>${sdbNf.format(total)}</b> leads ${sdbDeltaHtml(sdbDeltaInfo(total, block.previous))} vs previous period`;
+    document.querySelectorAll('#sdb-acq-mode button').forEach((b) => b.classList.toggle('active', b.dataset.v === sdbAcqMode));
+    document.querySelectorAll('#sdb-acq-kind button').forEach((b) => b.classList.toggle('active', b.dataset.v === sdbAcqKind));
+    const every = sdbAcqMode === 'month' ? 6 : 1;
+    const tip = (i) => ({ title: full[i], rows: [{ color: '#1D3566', label: 'Leads received', value: sdbNf.format(leadsSeries[i]) }, { color: '#0F1A36', label: 'Converted', value: sdbNf.format(convertedSeries[i]) }] });
+    const el = $('sdb-acq-chart'); if (!el) return;
+    el.innerHTML = SDB_CHART_DEFS;
+    if (sdbAcqKind === 'bar') sdbBarChart(el, { values: leadsSeries, labels, labelEvery: every, tip, aria: 'Leads received per period', empty: 'No leads in this period' });
+    else sdbAreaChart(el, { labels, labelEvery: every, tip, aria: 'Leads and conversions over time', series: [{ label: 'Leads', values: leadsSeries, color: '#1D3566', area: true }, { label: 'Converted', values: convertedSeries, color: '#0F1A36' }] });
+  }
+  function sdbRenderHeroSpark() {
+    const el = $('sdb-hero-spark'); if (!el || !dashboardData) return;
+    sdbSparkArea(el, dashboardData.periods.year.series);
+  }
+  function sdbRenderSources() {
+    const d = dashboardData; if (!d) return;
+    document.querySelectorAll('#sdb-src-range button').forEach((b) => b.classList.toggle('active', b.dataset.v === sdbSrcRange));
+    const block = d.sourcesByRange[sdbSrcRange];
+    $('sdb-src-sub').innerHTML = `<b>${sdbNf.format(block.total)}</b> leads`;
+    $('sdb-src-body').innerHTML = sdbSourceRows(block);
+  }
+  function sdbRenderBookings() {
+    const d = dashboardData; if (!d) return;
+    document.querySelectorAll('#sdb-book-range button').forEach((b) => b.classList.toggle('active', b.dataset.v === sdbBookRange));
+    const hist = d.bookings.hist[sdbBookRange];
+    const items = [
+      ['today', "Today's bookings", d.bookings.today], ['next7', 'Next 7 days', d.bookings.next7],
+      ['created', 'Created', hist.created], ['completed', 'Completed', hist.completed]
+    ];
+    $('sdb-book-grid').innerHTML = items.map(([, label, value]) => `<div class="sdb-mini"><small>${esc(label)}</small><b>${sdbNf.format(value)}</b></div>`).join('');
+    $('sdb-book-today-list').innerHTML = d.bookings.todayList.length
+      ? d.bookings.todayList.map((b) => `<div class="sdb-sr" style="grid-template-columns:minmax(0,1fr) max-content;">
+          <span class="sdb-sr-n">${esc(b.name)} <span class="sdb-muted">· ${esc(b.phone)}${b.slotHour != null ? ' · ' + formatHour(b.slotHour) : ''}</span></span>
+          <b>${esc(getStatusLabel(b.status, b.bookingType))}</b></div>`).join('')
+      : sdbEmpty('No bookings scheduled today.');
+  }
+  function sdbSetAcqMode(mode) { sdbAcqMode = mode; sdbRenderAcquisition(); }
+  function sdbSetAcqKind(kind) { sdbAcqKind = kind; sdbRenderAcquisition(); }
+  function sdbSetSrcRange(range) { sdbSrcRange = range; sdbRenderSources(); }
+  function sdbSetBookRange(range) { sdbBookRange = range; sdbRenderBookings(); }
 
-    $('db-total').textContent = d.leadsByStatus.total;
-    const statusLabels = {}; Object.keys(LEAD_STATUS).forEach((k) => { statusLabels[k] = LEAD_STATUS[k].label; });
-    const statusCounts = { ...d.leadsByStatus }; delete statusCounts.total;
-    $('db-status-grid').innerHTML = dbCountGrid(statusCounts, statusLabels);
-
-    $('db-fup-today').textContent = d.followups.dueToday;
-    $('db-fup-overdue').textContent = d.followups.overdue;
-    $('db-fup-list').innerHTML = d.followups.list.length
-      ? d.followups.list.map((f) => dbLeadRow(f, { withFollowup: true })).join('')
-      : dbEmpty('No follow-ups due.');
-
-    $('db-converted').textContent = d.conversions.converted;
-    $('db-bookings-from-leads').textContent = d.conversions.bookingsFromLeads;
-    $('db-conv-rate').textContent = `${d.conversions.conversionRate}%`;
-    $('db-conv-month').textContent = d.conversions.convertedThisMonth;
-
-    $('db-sources-grid').innerHTML = dbCountGrid(d.sources, {});
-
-    $('db-assigned-today').textContent = d.assignedToday;
-
-    $('db-lost-reasons-grid').innerHTML = dbCountGrid(d.lostReasons, {});
-
-    $('db-recent-list').innerHTML = d.recent.length
-      ? d.recent.map((l) => dbLeadRow(l)).join('')
-      : dbEmpty('No leads yet.');
-
+  function sdbWireClicks() {
     document.querySelectorAll('#pane-dashboard [data-open-lead]').forEach((el) => {
       el.addEventListener('click', () => openLeadInMyLeads(el.dataset.openLead));
     });
+    document.querySelectorAll('#pane-dashboard [data-pipeline-status]').forEach((el) => {
+      el.addEventListener('click', () => { leadFilter = el.dataset.pipelineStatus; showView('lead-mine'); loadLeads().then(() => { document.querySelectorAll('.lead-filter button').forEach((b) => b.classList.toggle('active', b.dataset.lf === leadFilter)); renderLeads(); }); });
+    });
   }
+
+  async function loadDashboard(force) {
+    if (dashboardData && !force) { renderDashboardBody(); return; }
+    $('sdb-body').innerHTML = '<div class="sdb-card"><div class="empty">Loading dashboard…</div></div>';
+    try {
+      dashboardData = await api('my-dashboard');
+      renderDashboardBody();
+    } catch (e) {
+      $('sdb-body').innerHTML = `<div class="sdb-card"><div class="empty">${esc(e.message)}</div></div>`;
+    }
+  }
+
+  function renderDashboardBody() {
+    const d = dashboardData; if (!d) return;
+    $('sdb-body').innerHTML = sdbBentoHtml(d);
+    sdbRenderAcquisition();
+    sdbRenderHeroSpark();
+    document.querySelectorAll('#pane-dashboard .sdb-kpi').forEach((el, i) => { const key = ['today', 'week', 'month', 'year'][i]; sdbSparkBarsInto(el, d.periods[key].series); });
+    sdbRenderSources();
+    sdbRenderBookings();
+    $('sdb-recent-list').innerHTML = d.recent.length ? d.recent.map(sdbLeadMiniRow).join('') : sdbEmpty('No leads yet.');
+    $('sdb-lost-reasons').innerHTML = sdbReasonRows(d.lostReasons);
+    sdbWireClicks();
+  }
+  // Redraw charts (not re-fetch) on resize, same pattern as admin's ldScheduleRedraw.
+  let sdbResizeTimer = null;
+  function sdbRedrawCharts() {
+    if (!dashboardData || $('pane-dashboard').hidden) return;
+    sdbRenderAcquisition();
+    sdbRenderHeroSpark();
+  }
+  window.addEventListener('resize', () => { clearTimeout(sdbResizeTimer); sdbResizeTimer = setTimeout(sdbRedrawCharts, 100); });
 
   // ── my report — a detailed list of own leads (name, number, timestamp,
   // lifecycle status), own data only (server already scopes my-leads/my-bookings
