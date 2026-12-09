@@ -97,6 +97,9 @@
     .wrap { max-width: 760px; margin: 0 auto; padding: 16px 16px calc(40px + env(safe-area-inset-bottom)); }
     /* Wraps everything except the sidebar, so the sidebar-width offset lives in
        ONE place rather than fighting each child's own margin shorthand. */
+    /* Dashboard pane needs the admin Leads Dashboard's multi-column bento grid,
+       which the shared 760px .wrap would otherwise squeeze into one column. */
+    .wrap.wrap-dashboard { max-width: 1400px; }
     @media (min-width: 860px) {
       .menu-btn { display: none; }
       .sidebar { transform: translateX(0); box-shadow: none; }
@@ -233,21 +236,26 @@
     .sdb-card-s b{ color:var(--sdb-text); font-weight:700; }
     .sdb-card-x{ display:flex; align-items:center; gap:6px; flex:none; }
     .sdb-muted{ color:var(--sdb-muted); font-size:12px; }
-    .sdb-viewall{ font-size:12px; font-weight:600; color:var(--sdb-brand-700); cursor:pointer; background:none; border:0; }
+    .sdb-viewall{ display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:600; color:var(--sdb-brand-700); cursor:pointer; background:none; border:0; }
+    .sdb-viewall svg{ width:14px; height:14px; flex:none; }
 
-    .sdb-seg{ display:inline-flex; align-items:center; background:var(--sdb-bg); border-radius:10px; padding:2px; flex:none; }
-    .sdb-seg button{ height:26px; padding:0 10px; border-radius:8px; font-size:12px; font-weight:600; color:var(--sdb-muted); background:none; border:0; cursor:pointer; }
+    .sdb-seg{ display:inline-flex; align-items:center; background:var(--sdb-bg); border-radius:10px; padding:2px; flex:none; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+    .sdb-seg::-webkit-scrollbar{ display:none; }
+    .sdb-seg button{ display:inline-flex; align-items:center; gap:4px; height:26px; padding:0 10px; border-radius:8px; font-size:12px; font-weight:600; color:var(--sdb-muted); background:none; border:0; cursor:pointer; white-space:nowrap; flex:none; }
     .sdb-seg button.active{ color:var(--sdb-text); background:#fff; box-shadow:0 1px 2px rgb(15 22 19/.08); }
+    .sdb-seg button svg{ width:14px; height:14px; flex:none; }
     .sdb-delta{ display:inline-flex; align-items:center; gap:2px; height:19px; padding:0 7px; border-radius:999px; font-size:10.5px; font-weight:700; white-space:nowrap; flex:none; }
     .sdb-delta.up{ background:var(--sdb-em-50); color:var(--sdb-em-700); } .sdb-delta.down{ background:var(--sdb-danger-soft); color:var(--sdb-danger-text); } .sdb-delta.flat{ background:var(--sdb-bg); color:var(--sdb-text-2); }
+    .sdb-delta-arrow{ width:12px; height:12px; flex:none; } .sdb-delta-arrow.down{ transform:rotate(90deg); } .sdb-delta-arrow:not(.down){ transform:rotate(-90deg); }
 
     .sdb-hero{ color:#fff; overflow:hidden; isolation:isolate; padding:12px 16px; justify-content:space-between; min-height:112px;
       background:linear-gradient(115deg,#0F1A36 0%,#1D3566 100%); box-shadow:0 14px 30px -18px rgb(15 26 54/.7); }
-    .sdb-hero-top{ display:flex; align-items:center; gap:8px; font-size:12px; color:rgb(255 255 255/.78); font-weight:600; }
-    .sdb-hero-since{ margin-left:auto; font-size:10.5px; padding:3px 8px; border-radius:999px; background:rgb(255 255 255/.1); color:rgb(255 255 255/.75); }
+    .sdb-hero-top{ display:flex; align-items:center; gap:8px; font-size:12px; color:rgb(255 255 255/.78); font-weight:600; min-width:0; }
+    .sdb-hero-ic{ width:24px; height:24px; border-radius:8px; background:rgb(255 255 255/.12); display:grid; place-items:center; flex:none; } .sdb-hero-ic svg{ width:14px; height:14px; }
+    .sdb-hero-since{ margin-left:auto; font-size:10.5px; padding:3px 8px; border-radius:999px; background:rgb(255 255 255/.1); color:rgb(255 255 255/.75); flex:none; white-space:nowrap; }
     .sdb-hero-v{ display:block; font-size:30px; font-weight:700; letter-spacing:-.045em; line-height:1; margin-top:4px; color:#fff; }
-    .sdb-hero-meta{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:11.5px; color:rgb(255 255 255/.7); margin-top:5px; }
-    .sdb-hero-meta b{ color:#fff; font-weight:700; } .sdb-hero-meta .sep{ width:3px; height:3px; border-radius:50%; background:rgb(255 255 255/.4); }
+    .sdb-hero-meta{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:11.5px; color:rgb(255 255 255/.7); margin-top:5px; max-width:58%; }
+    .sdb-hero-meta b{ color:#fff; font-weight:700; } .sdb-hero-meta .sep{ width:3px; height:3px; border-radius:50%; background:rgb(255 255 255/.4); flex:none; }
     .sdb-hero-spark{ position:absolute; right:12px; bottom:10px; width:40%; height:48px; pointer-events:none; }
 
     .sdb-kpi{ gap:6px; justify-content:space-between; min-height:112px; }
@@ -309,6 +317,7 @@
     .sdb-sch-row b{ display:block; font-weight:600; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .sdb-sch-row small{ display:block; font-size:11px; color:var(--sdb-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .sdb-sched-empty{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; text-align:center; color:var(--sdb-muted); font-size:12px; padding:20px 10px; }
+    .sdb-sched-empty svg{ width:22px; height:22px; color:var(--sdb-brand-500); margin-bottom:4px; }
     .sdb-sched-empty b{ color:var(--sdb-text); font-size:13px; }
     .sdb-person{ display:flex; align-items:center; gap:9px; min-width:0; }
     .sdb-av{ display:inline-flex; align-items:center; justify-content:center; flex:none; width:26px; height:26px; border-radius:50%; background:linear-gradient(140deg,#e4e9f4,#dfe5f2); color:var(--sdb-brand-700); font-size:10.5px; font-weight:700; }
@@ -667,6 +676,7 @@
   const VIEWS = ['dashboard', 'new', 'mine', 'lead-add', 'lead-mine', 'report', 'wallet'];
   function showView(name) {
     if (!VIEWS.includes(name)) name = 'dashboard';
+    document.querySelector('main.wrap').classList.toggle('wrap-dashboard', name === 'dashboard');
     $('pane-dashboard').hidden = name !== 'dashboard';
     $('pane-new').hidden = name !== 'new';
     $('pane-mine').hidden = name !== 'mine';
@@ -1255,7 +1265,7 @@
   }
   function sdbDeltaHtml(info) {
     if (!info) return '';
-    return `<span class="sdb-delta ${info.cls}">${info.arrow ? sdbIcon('arrow') : ''}${esc(info.text)}</span>`;
+    return `<span class="sdb-delta ${info.cls}">${info.arrow ? sdbIcon('arrow', `sdb-delta-arrow${info.arrow === 'down' ? ' down' : ''}`) : ''}${esc(info.text)}</span>`;
   }
   function sdbNiceTicks(max, count = 4) {
     if (!(max > 0)) return { top: count, step: 1 };
@@ -1434,7 +1444,7 @@
 
     return `<div class="sdb-bento">
       <article class="sdb-card sdb-hero sdb-s4">
-        <div class="sdb-hero-top">${sdbIcon('inbox')}Total leads<span class="sdb-hero-since">${esc(sinceLabel)}</span></div>
+        <div class="sdb-hero-top"><span class="sdb-hero-ic">${sdbIcon('inbox')}</span>Total leads<span class="sdb-hero-since">${esc(sinceLabel)}</span></div>
         <div><span class="sdb-hero-v">${sdbNf.format(total)}</span>
           <div class="sdb-hero-meta"><span><b>${sdbNf.format(converted)}</b> converted</span><span class="sep"></span><span><b>${sdbPct(convRate)}</b> lifetime conversion</span><span class="sep"></span><span><b>${sdbNf.format(d.conversions.bookingsFromLeads)}</b> bookings from leads</span><span class="sep"></span><span><b>${sdbNf.format(d.conversions.convertedThisMonth)}</b> converted this month</span></div></div>
         <div class="sdb-hero-spark" id="sdb-hero-spark"></div>
