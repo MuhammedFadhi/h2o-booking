@@ -223,6 +223,7 @@
       --sdb-shadow-md:0 0 0 1px rgb(15 22 19/.04),0 2px 4px rgb(15 22 19/.03),0 16px 32px -14px rgb(15 22 19/.16);
       font-family:'Public Sans',sans-serif; font-size:14px; line-height:1.5; letter-spacing:-.003em; color:var(--sdb-text);
       container-type:inline-size;
+      min-width:0; max-width:100%; overflow-x:hidden;
     }
     .sdb-dash svg{ overflow:visible; }
     .sdb-bento{ display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:12px; }
@@ -230,11 +231,16 @@
     .sdb-card{ background:#fff; border-radius:16px; box-shadow:var(--sdb-shadow-sm); padding:12px 14px; position:relative; min-width:0; min-height:0; display:flex; flex-direction:column; color:inherit; text-decoration:none; }
     .sdb-h-chart{ height:260px; overflow:hidden; }
     .sdb-h-table{ height:auto; overflow:visible; align-self:stretch; }
-    .sdb-card-h{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:6px; flex:none; min-height:28px; }
-    .sdb-card-t{ font-size:13px; font-weight:700; letter-spacing:-.012em; }
-    .sdb-card-s{ font-size:11.5px; color:var(--sdb-muted); margin-top:1px; display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
+    .sdb-card-h{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:6px; flex:none; min-height:28px; min-width:0; }
+    .sdb-card-h > div:first-child{ min-width:0; }
+    .sdb-card-t{ font-size:13px; font-weight:700; letter-spacing:-.012em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .sdb-card-s{ font-size:11.5px; color:var(--sdb-muted); margin-top:1px; display:flex; align-items:center; gap:4px; flex-wrap:wrap; min-width:0; }
     .sdb-card-s b{ color:var(--sdb-text); font-weight:700; }
-    .sdb-card-x{ display:flex; align-items:center; gap:6px; flex:none; }
+    /* flex:0 1 auto (not flex:none) so the header actions shrink instead of
+       forcing the row — and the whole card — wider than its grid track; any
+       excess still left is absorbed by .sdb-seg's own horizontal scroll. */
+    .sdb-card-x{ display:flex; align-items:center; gap:6px; flex:0 1 auto; min-width:0; max-width:100%; }
+    .min-w-0{ min-width:0; }
     .sdb-muted{ color:var(--sdb-muted); font-size:12px; }
     .sdb-viewall{ display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:600; color:var(--sdb-brand-700); cursor:pointer; background:none; border:0; }
     .sdb-viewall svg{ width:14px; height:14px; flex:none; }
@@ -259,10 +265,10 @@
     .sdb-hero-spark{ position:absolute; right:12px; bottom:10px; width:40%; height:48px; pointer-events:none; }
 
     .sdb-kpi{ gap:6px; justify-content:space-between; min-height:112px; }
-    .sdb-kpi-top{ display:flex; align-items:center; gap:8px; }
+    .sdb-kpi-top{ display:flex; align-items:center; gap:8px; min-width:0; }
     .sdb-kpi-ic{ width:24px; height:24px; border-radius:8px; background:var(--sdb-brand-50); color:var(--sdb-brand-700); display:grid; place-items:center; flex:none; } .sdb-kpi-ic svg{ width:13px; height:13px; }
-    .sdb-kpi-l{ font-size:12px; color:var(--sdb-text-2); font-weight:600; flex:1; min-width:0; }
-    .sdb-kpi-b{ display:flex; align-items:flex-end; justify-content:space-between; gap:8px; }
+    .sdb-kpi-l{ font-size:12px; color:var(--sdb-text-2); font-weight:600; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .sdb-kpi-b{ display:flex; align-items:flex-end; justify-content:space-between; gap:8px; min-width:0; }
     .sdb-kpi-v{ font-size:22px; font-weight:700; letter-spacing:-.04em; line-height:1; white-space:nowrap; }
     .sdb-kpi-f{ font-size:11px; color:var(--sdb-muted); margin-top:4px; white-space:nowrap; }
     .sdb-spark{ flex:none; display:block; }
@@ -283,11 +289,11 @@
     .sdb-tip-r b{ margin-left:auto; color:#fff; font-weight:700; padding-left:14px; } .sdb-tip-r i{ width:8px; height:8px; border-radius:3px; flex:none; }
 
     .sdb-prs{ flex:1; display:flex; flex-direction:column; justify-content:space-around; min-height:0; gap:4px; }
-    .sdb-pr{ display:grid; grid-template-columns:22px 1fr; gap:10px; align-items:center; border-radius:10px; padding:2px 4px; margin:0 -4px; cursor:pointer; }
+    .sdb-pr{ display:grid; grid-template-columns:22px minmax(0,1fr); gap:10px; align-items:center; border-radius:10px; padding:2px 4px; margin:0 -4px; cursor:pointer; min-width:0; }
     .sdb-pr-ic{ width:22px; height:22px; border-radius:7px; display:grid; place-items:center; } .sdb-pr-ic svg{ width:13px; height:13px; }
     .sdb-pr-ic.converted{ background:var(--sdb-em-50); color:var(--sdb-em-700); } .sdb-pr-ic.follow_up{ background:#eef1f0; color:var(--sdb-text-2); }
     .sdb-pr-ic.new{ background:var(--sdb-warning-soft); color:var(--sdb-warning-text); } .sdb-pr-ic.lost{ background:var(--sdb-danger-soft); color:var(--sdb-danger-text); }
-    .sdb-pr-t{ display:flex; align-items:baseline; gap:6px; font-size:12px; color:var(--sdb-text-2); margin-bottom:3px; } .sdb-pr-t span{ flex:1; } .sdb-pr-t b{ font-size:12.5px; color:var(--sdb-text); font-weight:700; } .sdb-pr-t em{ font-style:normal; font-size:11px; color:var(--sdb-muted); width:38px; text-align:right; }
+    .sdb-pr-t{ display:flex; align-items:baseline; gap:6px; font-size:12px; color:var(--sdb-text-2); margin-bottom:3px; min-width:0; } .sdb-pr-t span{ flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .sdb-pr-t b{ font-size:12.5px; color:var(--sdb-text); font-weight:700; flex:none; } .sdb-pr-t em{ font-style:normal; font-size:11px; color:var(--sdb-muted); width:38px; flex:none; text-align:right; }
     .sdb-track{ height:5px; border-radius:999px; background:#f0f2f1; overflow:hidden; } .sdb-track i{ display:block; height:100%; border-radius:inherit; }
     .sdb-track i.converted{ background:#10b275; } .sdb-track i.follow_up{ background:#8c9a93; } .sdb-track i.new{ background:#e9a02a; } .sdb-track i.lost{ background:#e2566c; }
 
@@ -676,7 +682,7 @@
   const VIEWS = ['dashboard', 'new', 'mine', 'lead-add', 'lead-mine', 'report', 'wallet'];
   function showView(name) {
     if (!VIEWS.includes(name)) name = 'dashboard';
-    document.querySelector('main.wrap').classList.toggle('wrap-dashboard', name === 'dashboard');
+    if (name !== 'dashboard') document.querySelector('main.wrap').classList.remove('wrap-dashboard');
     $('pane-dashboard').hidden = name !== 'dashboard';
     $('pane-new').hidden = name !== 'new';
     $('pane-mine').hidden = name !== 'mine';
@@ -1589,6 +1595,10 @@
   }
 
   async function loadDashboard(force) {
+    // Runs on every path that shows the Dashboard pane (init()'s first
+    // render, reload, and showView('dashboard')) so the wide bento layout
+    // is never stuck on the narrow 760px .wrap used by every other tab.
+    document.querySelector('main.wrap').classList.add('wrap-dashboard');
     if (dashboardData && !force) { renderDashboardBody(); return; }
     $('sdb-body').innerHTML = '<div class="sdb-card"><div class="empty">Loading dashboard…</div></div>';
     try {
