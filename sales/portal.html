@@ -20,54 +20,45 @@
   <link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
   <style>
     /* ============================================================
-       Theme: Apple-style (SF system font stack, light neutral surfaces,
-       Apple greys for text/backgrounds). Brand colours (navy/blue) and
-       status colours (green/orange/red) keep their exact existing hex
-       values below — only neutrals/typography/spacing/surfaces changed.
-       Every selector below, and every element/class in the markup and
+       Theme: Vuexy (vertical-menu, semi-dark). Colors/shadows/radius
+       lifted from Vuexy's own design tokens (its core.css :root vars) —
+       every selector below, and every element/class in the markup and
        the JS logic further down, is UNCHANGED. Only the values changed. */
     :root {
       --navy: #25293C; --blue: #1565C0; --blue-dark: #0D3B6E;
-      --ink: #1D1D1F; --muted: #6E6E73; --faint: #86868B; --line: rgba(0,0,0,.08); --bg: #F5F5F7;
+      --ink: #444050; --muted: #6D6B77; --line: #E6E6E8; --bg: #F8F7FA;
       --danger: #FF4C51; --ok: #28C76F;
-      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       /* Dashboard design tokens (same values as .sdb-dash's own --sdb-*
          vars), reused here so every other tab matches My Dashboard's look.
          Kept under their own --sp- prefix and declared only at :root, so
          .sdb-dash's scoped tokens/rules are never touched by this. */
       --sp-navy:#0F1A36; --sp-brand-50:#eef1f8; --sp-brand-100:#dfe5f2; --sp-brand-500:#2f4d8a; --sp-brand-700:#1D3566;
-      --sp-bg:#F5F5F7; --sp-border:rgba(0,0,0,.08); --sp-text:#1D1D1F; --sp-text-2:#3A3A3C; --sp-muted:#6E6E73; --sp-tertiary:#86868B;
+      --sp-bg:#f3f4f3; --sp-border:#e7eae8; --sp-text:#0f1613; --sp-text-2:#48514d; --sp-muted:#6b7470;
       --sp-em-50:#edfaf3; --sp-em-700:#047a53; --sp-warning-text:#97590a; --sp-warning-soft:#fdf4e3;
       --sp-danger-text:#b12a40; --sp-danger-soft:#fcedef;
-      --sp-shadow-sm:0 1px 2px rgba(0,0,0,.04);
+      --sp-shadow-sm:0 0 0 1px rgb(15 22 19/.035),0 1px 2px rgb(15 22 19/.03),0 4px 14px -6px rgb(15 22 19/.06);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: var(--font-sans); background: var(--bg); color: var(--ink); min-height: 100dvh; }
+    body { font-family: 'Public Sans', sans-serif; background: var(--bg); color: var(--ink); min-height: 100dvh; }
     button { font-family: inherit; }
 
-    /* Sidebar kept at Sales' own compact 220px — light Apple rail, not a
-       floating card and not admin's dark gradient (see .sidebar below). */
     :root { --sidebar-w: 220px; }
     .topbar {
-      background: rgba(255,255,255,.8); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
-      color: var(--ink); min-height: 56px; padding: calc(9px + env(safe-area-inset-top)) 16px 9px;
+      background: var(--navy);
+      color: #fff; padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
       display: flex; align-items: center; gap: 12px;
-      border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 61;
     }
-    .topbar img { height: 26px; }
-    /* The logo lives in the sidebar's own header on desktop (persistent
-       rail); on mobile (off-canvas) it stays in the top bar as before. */
-    @media (min-width: 860px) { .topbar img { display: none; } }
-    .topbar .who { margin-left: auto; text-align: right; font-size: 11.5px; line-height: 1.3; color: var(--faint); min-width: 0; }
-    .topbar .who b { display: block; font-size: 13px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .signout { background: rgba(0,0,0,.05); color: var(--ink); border: 0; border-radius: 8px; padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .signout:hover { background: rgba(0,0,0,.08); }
+    .topbar img { height: 34px; filter: brightness(0) invert(1); }
+    .topbar .who { margin-left: auto; text-align: right; font-size: 12px; line-height: 1.3; opacity: .9; min-width: 0; }
+    .topbar .who b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .signout { background: rgba(255,255,255,.1); color: #fff; border: 0; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .signout:hover { background: rgba(255,255,255,.18); }
     .topbar-profile { position: relative; }
-    .topbar-avatar-sm { width: 32px; height: 32px; border-radius: 50%; background: var(--blue); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; flex-shrink: 0; }
+    .topbar-avatar-sm { width: 28px; height: 28px; border-radius: 50%; background: var(--blue); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11.5px; flex-shrink: 0; }
     .topbar-profile-menu { display: none; position: absolute; top: calc(100% + 10px); right: 0; min-width: 230px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px rgba(10,22,40,.25); z-index: 200; padding: 6px; text-align: left; }
     .topbar-profile-menu.show { display: block; }
     .topbar-profile-menu button { width: 100%; text-align: left; background: none; border: none; padding: 9px 10px; border-radius: 8px; font-family: inherit; font-size: 13px; color: var(--ink); cursor: pointer; display: flex; align-items: center; gap: 10px; }
-    .topbar-profile-menu button svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--muted); }
+    .topbar-profile-menu button svg { width: 15px; height: 15px; flex-shrink: 0; color: var(--muted); }
     .topbar-profile-menu button:hover { background: var(--bg); }
     .topbar-profile-menu button.pm-signout { color: #B71C1C; }
     .topbar-profile-menu button.pm-signout svg { color: #B71C1C; }
@@ -77,108 +68,75 @@
     .topbar-profile-menu .pm-header-email { font-size: 11.5px; color: var(--muted); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .topbar-profile-menu .pm-header-role { display: inline-block; margin-top: 3px; font-size: 10px; font-weight: 600; letter-spacing: .02em; color: var(--blue); background: var(--bg); border-radius: 999px; padding: 1.5px 8px; }
     .topbar-profile-menu .pm-divider { height: 1px; background: var(--line); margin: 4px 2px; }
-    .menu-btn { background: rgba(0,0,0,.05); border: 0; color: var(--ink); width: 38px; height: 38px; min-width: 38px; border-radius: 8px; font-size: 17px; cursor: pointer; }
-    .menu-btn:hover { background: rgba(0,0,0,.08); }
+    .menu-btn { background: rgba(255,255,255,.1); border: 0; color: #fff; width: 38px; height: 38px; min-width: 38px; border-radius: 8px; font-size: 17px; cursor: pointer; }
+    .menu-btn:hover { background: rgba(255,255,255,.18); }
 
     /* Sidebar: an off-canvas drawer on narrow screens (phones — the primary
        use case here), a persistent left rail once there's room for one.
-       Light Apple surface (frosted white, no dark background, no floating
-       card/shadow) at every width — same design on mobile and desktop, only
-       the positioning differs. overflow-x:hidden keeps nothing inside ever
-       wider than the rail, so there is no horizontal scrollbar. */
+       Semi-dark: dark sidebar + topbar, light content area (Vuexy's
+       signature vertical-menu-template-semi-dark look). */
     .sidebar {
       position: fixed; top: 0; bottom: 0; left: 0; width: var(--sidebar-w);
-      background: rgba(255,255,255,.8); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
-      border-right: 1px solid var(--line);
-      padding: 0 0 env(safe-area-inset-bottom);
-      padding-top: env(safe-area-inset-top);
-      overflow-y: auto; overflow-x: hidden; z-index: 60;
-      display: flex; flex-direction: column;
+      background: var(--navy); border-right: none;
+      padding: 16px 10px calc(16px + env(safe-area-inset-bottom));
+      padding-top: calc(16px + env(safe-area-inset-top));
+      overflow-y: auto; z-index: 60;
       transform: translateX(-100%); transition: transform .2s ease;
     }
-    .sidebar.open { transform: translateX(0); box-shadow: 8px 0 24px rgba(10,22,40,.15); }
+    .sidebar.open { transform: translateX(0); box-shadow: 8px 0 24px rgba(10,22,40,.3); }
     .sidebar-backdrop {
       position: fixed; inset: 0; background: rgba(10,22,40,.4); z-index: 55;
       opacity: 0; pointer-events: none; transition: opacity .2s ease;
     }
     .sidebar-backdrop.show { opacity: 1; pointer-events: auto; }
-    /* Logo header: left-aligned, ~28px logo, 16px padding — no card/border
-       treatment, just sits at the top of the light rail. */
-    .side-logo { flex: none; height: 56px; padding: 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: flex-start; overflow: hidden; }
-    .side-logo img { height: 28px; max-width: 100%; }
-    .side-nav { flex: 1; padding: 10px 0 16px; overflow-x: hidden; }
-    /* Group title / nav item / active-state: Apple's left-aligned icon+label
-       row, 10% brand-blue tint on active (no gradient, no dark fill). */
-    .side-group-title { display: flex; align-items: center; gap: 6px; height: auto; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); margin: 0; padding: 16px 16px 6px; }
-    .side-group-title svg { width: 12px; height: 12px; flex: none; }
-    .side-group-title:first-child { padding-top: 12px; }
+    .side-group-title { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #8A8D93; margin: 18px 10px 6px; }
+    .side-group-title svg { width: 15px; height: 15px; flex: none; }
+    .side-group-title:first-child { margin-top: 6px; }
     .side-link {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      width: calc(100% - 16px); max-width: 100%; height: 34px; text-align: left; padding: 0 10px; margin: 0 8px 2px;
-      border: 0; border-radius: 8px; background: none; overflow: hidden;
-      font-family: inherit; font-size: 13.5px; font-weight: 500; color: var(--ink); cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; text-align: left; padding: 11px 12px; margin-bottom: 2px;
+      border: 0; border-radius: 8px; background: none;
+      font-family: inherit; font-size: 14px; font-weight: 600; color: #C9C7D1; cursor: pointer;
     }
-    .side-link:hover { background: rgba(0,0,0,.04); }
-    .side-link.active { background: rgba(21,101,192,.1); color: var(--blue); font-weight: 600; }
-    /* Per-item icon: plain 16px glyph inline with the label (no icon box) —
-       reuses the same SVGs already used once per group above, now shown
-       per item too, as the task's icon-matching rule asks. */
-    .side-icon { display: flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; color: var(--muted); }
-    .side-icon svg { width: 16px; height: 16px; }
-    .side-link.active .side-icon { color: var(--blue); }
-    .side-badge { flex: none; font-size: 11px; font-weight: 600; color: var(--muted); background: rgba(0,0,0,.06); padding: 1px 8px; border-radius: 999px; }
-    .side-link.active .side-badge { background: rgba(21,101,192,.15); color: var(--blue); }
+    .side-link:hover { background: rgba(255,255,255,.06); color: #fff; }
+    .side-link.active { background: linear-gradient(135deg, var(--blue-dark), var(--blue)); color: #fff; }
+    .side-badge { font-size: 11px; font-weight: 700; color: #C9C7D1; background: rgba(255,255,255,.08); padding: 2px 8px; border-radius: 999px; }
+    .side-link.active .side-badge { background: rgba(255,255,255,.28); color: #fff; }
 
     /* Fills the space next to the sidebar at every width (no max-width) —
        every tab, including My Dashboard, uses this same container and the
        same 16px side padding. container-type lets the list grids below
        size their columns off this element's actual content width (which
-       already accounts for the 260px sidebar) instead of the raw viewport. */
+       already accounts for the 220px sidebar) instead of the raw viewport. */
     .wrap { margin: 0 auto; padding: 16px 16px calc(40px + env(safe-area-inset-bottom)); container-type: inline-size; }
-    /* Content padding: 24px desktop, 16px mobile, per the Apple spacing scale. */
-    @media (min-width: 860px) { .wrap { padding: 24px 24px calc(40px + env(safe-area-inset-bottom)); } #stats-row { padding: 0 24px; } }
     /* The "wrap-dashboard" class is still added by the JS (unchanged, see
        init()) but no longer does anything here — every tab already fills
        the same width, so there is nothing left to toggle. */
-    /* Desktop: the same light rail becomes persistent (no floating card,
-       no shadow, no dark background — just a full-height panel attached
-       to the left edge), instead of the off-canvas panel used on phones. */
     @media (min-width: 860px) {
       .menu-btn { display: none; }
-      .sidebar { transform: translateX(0); }
+      .sidebar { transform: translateX(0); box-shadow: none; }
       .sidebar-backdrop { display: none; }
       .main-col { margin-left: var(--sidebar-w); }
     }
-    /* Card/heading/input/button sizing matched to the Apple component
-       rules: 14px card radius, hairline border, soft 1-layer shadow,
-       38px controls, 10px radii throughout. */
-    .card { background: #fff; border-radius: 14px; padding: 20px; margin-bottom: 16px; border: 1px solid rgba(0,0,0,.06); box-shadow: var(--sp-shadow-sm); }
-    .card h2 { font-family: var(--font-sans); font-weight: 600; font-size: 15px; letter-spacing: -.01em; color: var(--sp-text); margin-bottom: 12px; }
+    .card { background: #fff; border-radius: 16px; padding: 18px; margin-bottom: 14px; box-shadow: var(--sp-shadow-sm); }
+    .card h2 { font-family: 'Public Sans', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: -.01em; color: var(--sp-text); margin-bottom: 14px; }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     @media (max-width: 520px) { .row { grid-template-columns: 1fr; } .row.keep { grid-template-columns: 1fr 1fr; } }
     .field { margin-bottom: 12px; }
-    label { display: block; font-size: 12.5px; font-weight: 600; color: var(--sp-text-2); margin-bottom: 6px; letter-spacing: .3px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--sp-text-2); margin-bottom: 6px; letter-spacing: .3px; }
     label .opt { color: var(--sp-muted); font-weight: 400; }
     input, select, textarea {
-      width: 100%; height: 38px; padding: 0 12px; border: 1px solid rgba(0,0,0,.12); border-radius: 10px;
-      font-family: inherit; font-size: 14px; background: #fff; color: var(--sp-text); outline: none;
+      width: 100%; padding: 12px 14px; border: 1px solid var(--sp-border); border-radius: 10px;
+      font-family: inherit; font-size: 15px; background: #fff; color: var(--sp-text); outline: none;
     }
-    textarea { height: auto; padding: 10px 12px; }
-    /* iOS Safari zooms the page on focus of any input under 16px — keep
-       mobile inputs at 16px and 44px tall even though the desktop scale
-       above is 14px/38px. */
-    @media (max-width: 639px) { input, select, textarea { font-size: 16px; height: 44px; } textarea { height: auto; } }
-    textarea { resize: vertical; min-height: 64px; }
-    input:focus, select:focus, textarea:focus { border-color: var(--sp-brand-500); box-shadow: 0 0 0 3px rgb(47 77 138/.2); }
+    textarea { resize: vertical; min-height: 70px; }
+    input:focus, select:focus, textarea:focus { border-color: var(--sp-brand-500); box-shadow: 0 0 0 3px rgb(47 77 138/.15); }
 
-    .btn { border: 0; border-radius: 10px; height: 38px; padding: 0 18px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .btn { border: 0; border-radius: 10px; padding: 13px 18px; font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; }
     .btn-primary { background: linear-gradient(115deg, var(--sp-navy) 0%, var(--sp-brand-700) 100%); color: #fff; width: 100%; box-shadow: 0 10px 20px -12px rgb(15 26 54/.5); }
     .btn-primary:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
-    .btn-ghost { background: rgba(0,0,0,.05); color: var(--sp-brand-700); border: 0; }
-    .btn-sm { height: 30px; padding: 0 13px; font-size: 12.5px; font-weight: 500; border-radius: 10px; }
-    /* Touch-target floor: every button stays >=40px tall on phones even
-       though the base scale above is more compact. */
-    @media (max-width: 639px) { .btn, .btn-sm { min-height: 40px; height: 40px; } }
+    .btn-ghost { background: var(--sp-bg); color: var(--sp-brand-700); border: 1px solid var(--sp-border); }
+    .btn-sm { padding: 9px 14px; font-size: 13px; border-radius: 10px; }
 
     .add-row { display: flex; gap: 8px; }
     .add-row select { flex: 1; }
@@ -194,7 +152,7 @@
     .total { display: flex; justify-content: space-between; padding-top: 12px; font-weight: 700; font-size: 16px; color: var(--sp-text); }
     .hint { font-size: 13px; color: var(--sp-muted); }
 
-    .location-btn { width: 100%; padding: 12px; background: var(--sp-brand-50); border: 2px dashed var(--sp-brand-500); border-radius: 10px; color: var(--sp-brand-700); font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: background .15s, border-color .15s, color .15s; min-height: 40px; }
+    .location-btn { width: 100%; padding: 14px; background: var(--sp-brand-50); border: 2px dashed var(--sp-brand-500); border-radius: 10px; color: var(--sp-brand-700); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: background .15s, border-color .15s, color .15s; }
     .location-btn:hover:not(:disabled) { background: var(--sp-brand-100); }
     .location-btn:disabled { opacity: .75; cursor: progress; }
     .location-btn.got-location { background: var(--sp-em-50); border: 2px solid #10b275; border-style: solid; color: var(--sp-em-700); }
@@ -215,8 +173,8 @@
 
     .err { background: var(--sp-danger-soft); border: 1px solid rgb(177 42 64/.25); color: var(--sp-danger-text); padding: 12px 14px; border-radius: 10px; font-size: 13px; margin: 12px 0; display: none; }
     .done { text-align: center; padding: 26px 18px; }
-    .done .tick { width: 48px; height: 48px; border-radius: 50%; background: var(--sp-em-50); color: var(--sp-em-700); font-size: 26px; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px; }
-    .done .ref { font-family: var(--font-sans); font-weight: 700; font-size: 21px; color: var(--sp-text); margin: 6px 0 14px; }
+    .done .tick { width: 56px; height: 56px; border-radius: 50%; background: var(--sp-em-50); color: var(--sp-em-700); font-size: 30px; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; }
+    .done .ref { font-family: 'Public Sans', sans-serif; font-weight: 700; font-size: 21px; color: var(--sp-text); margin: 6px 0 14px; }
     .done dl { text-align: left; max-width: 340px; margin: 0 auto 18px; font-size: 14px; }
     .done dt { color: var(--sp-muted); font-size: 12px; margin-top: 8px; }
     .done .btns { display: flex; gap: 10px; flex-direction: column; max-width: 340px; margin: 0 auto; }
@@ -227,17 +185,16 @@
        padding to line up with .wrap's content edges — no max-width on
        either, so both simply fill the space next to the sidebar. */
     #stats-row { margin: 14px 0 0; padding: 0 16px; box-sizing: border-box; }
-    .stat-tile { flex: 1 1 130px; background: #fff; border: 1px solid rgba(0,0,0,.06); border-radius: 14px; padding: 8px 12px; box-shadow: var(--sp-shadow-sm); text-align: center; }
-    .stat-num { display: block; font-family: var(--font-sans); font-size: 20px; font-weight: 700; letter-spacing: -.035em; color: var(--sp-text); line-height: 1.15; }
-    .stat-label { font-size: 11px; color: var(--sp-tertiary); font-weight: 600; letter-spacing: .3px; text-transform: uppercase; }
+    .stat-tile { flex: 1 1 130px; background: var(--sp-bg); border-radius: 14px; padding: 10px 14px; box-shadow: none; text-align: center; }
+    .stat-num { display: block; font-family: 'Public Sans', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -.035em; color: var(--sp-text); line-height: 1.15; }
+    .stat-label { font-size: 10.5px; color: var(--sp-text-2); font-weight: 600; letter-spacing: .3px; text-transform: uppercase; }
     @media (max-width: 480px) { .stat-tile { flex: 1 1 45%; padding: 9px 10px; } .stat-num { font-size: 19px; } }
 
     .lead-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-    /* Apple segmented control. */
-    .lead-filter { display: inline-flex; align-items: center; gap: 0; background: rgba(118,118,128,.12); border-radius: 9px; padding: 2px; margin-bottom: 12px; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .lead-filter { display: inline-flex; align-items: center; gap: 0; background: var(--sp-bg); border-radius: 10px; padding: 2px; margin-bottom: 12px; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
     .lead-filter::-webkit-scrollbar { display: none; }
-    .lead-filter button { border: 0; background: none; color: var(--sp-muted); font-size: 12.5px; font-weight: 500; height: 28px; padding: 0 13px; border-radius: 7px; cursor: pointer; white-space: nowrap; flex: none; }
-    .lead-filter button.active { background: #fff; border-color: transparent; color: var(--sp-text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .lead-filter button { border: 0; background: none; color: var(--sp-text-2); font-size: 12px; font-weight: 600; height: 30px; padding: 0 14px; border-radius: 8px; cursor: pointer; white-space: nowrap; flex: none; }
+    .lead-filter button.active { background: #fff; border-color: transparent; color: var(--sp-text); box-shadow: 0 1px 2px rgb(15 22 19/.08); }
 
     .bk-head { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
     .bk-head input { flex: 1; }
@@ -257,29 +214,25 @@
     @container (min-width: 1600px) { #lead-list, #bk-list, #rp-list { grid-template-columns: repeat(4, minmax(0,1fr)); } }
     #lead-list .bk, #bk-list .bk, #rp-list .bk { margin-bottom: 0; min-width: 0; }
     #lead-list .empty, #bk-list .empty, #rp-list .empty { grid-column: 1/-1; }
-    .bk { background: #fff; border: 1px solid rgba(0,0,0,.06); border-radius: 14px; padding: 14px; margin-bottom: 10px; box-shadow: var(--sp-shadow-sm); }
+    .bk { background: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--sp-shadow-sm); }
     .bk-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
     .bk-top > div:first-child { min-width: 0; }
-    .bk-top .nm { font-size: 14px; font-weight: 600; color: var(--sp-text); }
-    .bk-top a { color: var(--sp-brand-700); text-decoration: none; font-weight: 600; font-size: 13px; }
-    /* Status pills: background colour is set inline per-pill by the JS
-       (unchanged — a solid status colour, not editable here without a JS
-       change), so text stays white for contrast; only the shape (height/
-       radius/font) is updated to the Apple spec — see report. */
-    .pill { display: inline-block; height: 20px; line-height: 20px; padding: 0 10px; border-radius: 6px; font-size: 11px; font-weight: 600; color: #fff; white-space: nowrap; }
-    .bk-meta { margin-top: 8px; font-size: 12.5px; color: var(--sp-muted); line-height: 1.5; }
+    .bk-top .nm { font-size: 16px; font-weight: 700; color: var(--sp-text); }
+    .bk-top a { color: var(--sp-brand-700); text-decoration: none; font-weight: 600; font-size: 14px; }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; }
+    .bk-meta { margin-top: 8px; font-size: 13px; color: var(--sp-text-2); line-height: 1.55; }
     .bk-meta .k { color: var(--sp-muted); }
     .empty { text-align: center; padding: 40px 16px; color: var(--sp-muted); font-size: 14px; }
     .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--sp-navy); color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 14px; z-index: 50; display: none; max-width: 90vw; }
     [hidden] { display: none !important; }
 
-    .fup-badge { display: inline-flex; align-items: center; gap: 5px; height: 20px; font-size: 11px; font-weight: 600; padding: 0 9px; border-radius: 999px; margin-top: 8px; }
-    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.3); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); display: none; align-items: flex-end; justify-content: center; z-index: 60; }
+    .fup-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; margin-top: 8px; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(10,22,40,.55); display: none; align-items: flex-end; justify-content: center; z-index: 60; }
     .modal-overlay.open { display: flex; }
-    .modal-sheet { background: #fff; border-radius: 16px 16px 0 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto; box-shadow: 0 24px 48px -12px rgba(0,0,0,.25); }
-    @media (min-width: 560px) { .modal-overlay { align-items: center; } .modal-sheet { border-radius: 16px; max-height: 80vh; padding: 20px; } }
+    .modal-sheet { background: #fff; border-radius: 16px 16px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto; box-shadow: var(--sp-shadow-sm); }
+    @media (min-width: 560px) { .modal-overlay { align-items: center; } .modal-sheet { border-radius: 16px; max-height: 80vh; } }
     .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 4px; }
-    .modal-head .nm { font-size: 16px; font-weight: 600; color: var(--sp-text); letter-spacing: -.01em; }
+    .modal-head .nm { font-size: 17px; font-weight: 700; color: var(--sp-text); letter-spacing: -.01em; }
     .modal-close { background: none; border: 0; font-size: 22px; line-height: 1; color: var(--sp-muted); cursor: pointer; padding: 4px; }
     .fup-item { background: var(--sp-bg); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; border-left: 3px solid var(--sp-brand-500); }
     .fup-item .note { font-size: 13px; color: var(--sp-text); white-space: pre-wrap; word-break: break-word; margin-top: 4px; }
@@ -289,14 +242,14 @@
     /* MY WALLET — shared/wallet.js (untouched) injects its own plain
        .wl-* rules at runtime; these #pane-wallet-scoped overrides win on
        specificity regardless of load order, without editing that file. */
-    #pane-wallet .wl-card { border-radius: 14px; border: 1px solid rgba(0,0,0,.06); box-shadow: var(--sp-shadow-sm); }
-    #pane-wallet .wl-head h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; color: var(--sp-text); }
-    #pane-wallet .wl-head select { border: 1px solid rgba(0,0,0,.12); border-radius: 10px; color: var(--sp-text); }
+    #pane-wallet .wl-card { border-radius: 16px; box-shadow: var(--sp-shadow-sm); }
+    #pane-wallet .wl-head h2 { font-size: 16px; font-weight: 700; letter-spacing: -.01em; color: var(--sp-text); }
+    #pane-wallet .wl-head select { border: 1px solid var(--sp-border); border-radius: 10px; color: var(--sp-text); }
     #pane-wallet .wl-tile { background: var(--sp-bg); border-radius: 14px; }
     #pane-wallet .wl-tile span { color: var(--sp-text-2); }
-    #pane-wallet .wl-tabs { background: rgba(118,118,128,.12); border-radius: 9px; padding: 2px; gap: 0; }
-    #pane-wallet .wl-tabs button { border: 0; background: none; border-radius: 7px; color: var(--sp-muted); }
-    #pane-wallet .wl-tabs button.on { background: #fff; color: var(--sp-text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    #pane-wallet .wl-tabs { background: var(--sp-bg); border-radius: 10px; padding: 2px; gap: 0; }
+    #pane-wallet .wl-tabs button { border: 0; background: none; border-radius: 8px; color: var(--sp-text-2); }
+    #pane-wallet .wl-tabs button.on { background: #fff; color: var(--sp-text); box-shadow: 0 1px 2px rgb(15 22 19/.08); }
     #pane-wallet .wl-row { border-bottom-color: var(--sp-border); }
     #pane-wallet .wl-sub { color: var(--sp-muted); }
     #pane-wallet .wl-empty { color: var(--sp-muted); }
@@ -317,14 +270,14 @@
       --sdb-danger-text:#b12a40; --sdb-danger-soft:#fcedef;
       --sdb-shadow-sm:0 0 0 1px rgb(15 22 19/.035),0 1px 2px rgb(15 22 19/.03),0 4px 14px -6px rgb(15 22 19/.06);
       --sdb-shadow-md:0 0 0 1px rgb(15 22 19/.04),0 2px 4px rgb(15 22 19/.03),0 16px 32px -14px rgb(15 22 19/.16);
-      font-family:var(--font-sans); font-size:14px; line-height:1.5; letter-spacing:-.003em; color:var(--sdb-text);
+      font-family:'Public Sans',sans-serif; font-size:14px; line-height:1.5; letter-spacing:-.003em; color:var(--sdb-text);
       container-type:inline-size;
       min-width:0; max-width:100%; overflow-x:hidden;
     }
     .sdb-dash svg{ overflow:visible; }
     .sdb-bento{ display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:12px; }
     .sdb-s2{ grid-column:span 2; } .sdb-s3{ grid-column:span 3; } .sdb-s4{ grid-column:span 4; } .sdb-s6{ grid-column:span 6; } .sdb-s8{ grid-column:span 8; } .sdb-s12{ grid-column:1/-1; }
-    .sdb-card{ background:#fff; border:1px solid rgba(0,0,0,.06); border-radius:14px; box-shadow:var(--sdb-shadow-sm); padding:12px 14px; position:relative; min-width:0; min-height:0; display:flex; flex-direction:column; color:inherit; text-decoration:none; }
+    .sdb-card{ background:#fff; border-radius:16px; box-shadow:var(--sdb-shadow-sm); padding:12px 14px; position:relative; min-width:0; min-height:0; display:flex; flex-direction:column; color:inherit; text-decoration:none; }
     .sdb-h-chart{ height:260px; overflow:hidden; }
     .sdb-h-table{ height:auto; overflow:visible; align-self:stretch; }
     .sdb-card-h{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:6px; flex:none; min-height:28px; min-width:0; }
@@ -341,9 +294,9 @@
     .sdb-viewall{ display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:600; color:var(--sdb-brand-700); cursor:pointer; background:none; border:0; }
     .sdb-viewall svg{ width:14px; height:14px; flex:none; }
 
-    .sdb-seg{ display:inline-flex; align-items:center; background:rgba(118,118,128,.12); border-radius:9px; padding:2px; flex:none; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+    .sdb-seg{ display:inline-flex; align-items:center; background:var(--sdb-bg); border-radius:10px; padding:2px; flex:none; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
     .sdb-seg::-webkit-scrollbar{ display:none; }
-    .sdb-seg button{ display:inline-flex; align-items:center; gap:4px; height:28px; padding:0 10px; border-radius:7px; font-size:12.5px; font-weight:500; color:var(--sdb-muted); background:none; border:0; cursor:pointer; white-space:nowrap; flex:none; }
+    .sdb-seg button{ display:inline-flex; align-items:center; gap:4px; height:26px; padding:0 10px; border-radius:8px; font-size:12px; font-weight:600; color:var(--sdb-muted); background:none; border:0; cursor:pointer; white-space:nowrap; flex:none; }
     .sdb-seg button.active{ color:var(--sdb-text); background:#fff; box-shadow:0 1px 2px rgb(15 22 19/.08); }
     .sdb-seg button svg{ width:14px; height:14px; flex:none; }
     .sdb-delta{ display:inline-flex; align-items:center; gap:2px; height:19px; padding:0 7px; border-radius:999px; font-size:10.5px; font-weight:700; white-space:nowrap; flex:none; }
@@ -444,21 +397,18 @@
 <body>
 
 <aside class="sidebar" id="sidebar" aria-label="Navigation">
-  <div class="side-logo"><img src="../assets/SADA_h2o_logo.png" alt="SA'DA H₂O"></div>
-  <div class="side-nav">
   <div class="side-group-title"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></g></svg> Dashboard</div>
-  <button class="side-link active" id="side-dashboard" type="button" data-view="dashboard"><span class="side-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></g></svg></span>My Dashboard</button>
+  <button class="side-link active" id="side-dashboard" type="button" data-view="dashboard">My Dashboard</button>
   <div class="side-group-title"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m16.719 19.752l-.64-5.124A3 3 0 0 0 13.101 12h-2.204a3 3 0 0 0-2.976 2.628l-.641 5.124A2 2 0 0 0 9.266 22h5.468a2 2 0 0 0 1.985-2.248"/><circle cx="12" cy="5" r="3"/><circle cx="4" cy="9" r="2"/><circle cx="20" cy="9" r="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 14h-.306a2 2 0 0 0-1.973 1.671l-.333 2A2 2 0 0 0 3.361 20H7m13-6h.306a2 2 0 0 1 1.973 1.671l.333 2A2 2 0 0 1 20.639 20H17"/></g></svg> Lead</div>
-  <button class="side-link" id="side-lead-add" type="button" data-view="lead-add"><span class="side-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m16.719 19.752l-.64-5.124A3 3 0 0 0 13.101 12h-2.204a3 3 0 0 0-2.976 2.628l-.641 5.124A2 2 0 0 0 9.266 22h5.468a2 2 0 0 0 1.985-2.248"/><circle cx="12" cy="5" r="3"/><circle cx="4" cy="9" r="2"/><circle cx="20" cy="9" r="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 14h-.306a2 2 0 0 0-1.973 1.671l-.333 2A2 2 0 0 0 3.361 20H7m13-6h.306a2 2 0 0 1 1.973 1.671l.333 2A2 2 0 0 1 20.639 20H17"/></g></svg></span>Add Lead</button>
-  <button class="side-link" id="side-lead-mine" type="button" data-view="lead-mine"><span class="side-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m16.719 19.752l-.64-5.124A3 3 0 0 0 13.101 12h-2.204a3 3 0 0 0-2.976 2.628l-.641 5.124A2 2 0 0 0 9.266 22h5.468a2 2 0 0 0 1.985-2.248"/><circle cx="12" cy="5" r="3"/><circle cx="4" cy="9" r="2"/><circle cx="20" cy="9" r="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 14h-.306a2 2 0 0 0-1.973 1.671l-.333 2A2 2 0 0 0 3.361 20H7m13-6h.306a2 2 0 0 1 1.973 1.671l.333 2A2 2 0 0 1 20.639 20H17"/></g></svg></span>My Lead <span class="side-badge" id="side-count-leads"></span></button>
+  <button class="side-link" id="side-lead-add" type="button" data-view="lead-add">Add Lead</button>
+  <button class="side-link" id="side-lead-mine" type="button" data-view="lead-mine">My Lead <span class="side-badge" id="side-count-leads"></span></button>
   <div class="side-group-title"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2Z"/><path d="M3 10h18"/><path d="M8 2.5V5"/><path d="M16 2.5V5"/><path d="m9 15.5 2 2 4 -4"/></g></svg> Booking</div>
-  <button class="side-link" id="side-new" type="button" data-view="new"><span class="side-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2Z"/><path d="M3 10h18"/><path d="M8 2.5V5"/><path d="M16 2.5V5"/><path d="m9 15.5 2 2 4 -4"/></g></svg></span>Add Booking <span class="side-badge" id="side-count-new"></span></button>
-  <button class="side-link" id="side-mine" type="button" data-view="mine"><span class="side-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2Z"/><path d="M3 10h18"/><path d="M8 2.5V5"/><path d="M16 2.5V5"/><path d="m9 15.5 2 2 4 -4"/></g></svg></span>My Booking <span class="side-badge" id="side-count-mine"></span></button>
+  <button class="side-link" id="side-new" type="button" data-view="new">Add Booking <span class="side-badge" id="side-count-new"></span></button>
+  <button class="side-link" id="side-mine" type="button" data-view="mine">My Booking <span class="side-badge" id="side-count-mine"></span></button>
   <div class="side-group-title"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-6M22 20H2"/></g></svg> Report</div>
-  <button class="side-link" id="side-report" type="button" data-view="report"><span class="side-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-6M22 20H2"/></g></svg></span>My Report</button>
+  <button class="side-link" id="side-report" type="button" data-view="report">My Report</button>
   <div class="side-group-title"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4z"/></g></svg> Wallet</div>
-  <button class="side-link" id="side-wallet" type="button" data-view="wallet"><span class="side-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4z"/></g></svg></span>My Wallet <span class="side-badge" id="side-wallet-due"></span></button>
-  </div>
+  <button class="side-link" id="side-wallet" type="button" data-view="wallet">My Wallet <span class="side-badge" id="side-wallet-due"></span></button>
 </aside>
 <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
 
