@@ -29,6 +29,7 @@ const ROUTE_LOADERS = {
   '/api/admin/whatsapp': () => require('../api/admin/whatsapp.js'),
   '/api/admin/insights': () => require('../api/admin/insights.js'),
   '/api/sales/ops': () => require('../api/sales/ops.js'),
+  '/api/sales/whatsapp': () => require('../api/sales/whatsapp.js'),
   '/api/webhooks/crm': () => require('../api/webhooks/crm.js'),
   '/api/webhooks/whatsapp': () => require('../api/webhooks/whatsapp.js'),
   '/api/public/bookings': () => require('../api/public/bookings.js'),
