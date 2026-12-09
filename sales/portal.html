@@ -103,12 +103,15 @@
     .side-badge { font-size: 11px; font-weight: 700; color: #C9C7D1; background: rgba(255,255,255,.08); padding: 2px 8px; border-radius: 999px; }
     .side-link.active .side-badge { background: rgba(255,255,255,.28); color: #fff; }
 
-    .wrap { max-width: 760px; margin: 0 auto; padding: 16px 16px calc(40px + env(safe-area-inset-bottom)); }
-    /* Wraps everything except the sidebar, so the sidebar-width offset lives in
-       ONE place rather than fighting each child's own margin shorthand. */
-    /* Dashboard pane needs the admin Leads Dashboard's multi-column bento grid,
-       which the shared 760px .wrap would otherwise squeeze into one column. */
-    .wrap.wrap-dashboard { max-width: 1400px; }
+    /* Fills the space next to the sidebar at every width (no max-width) —
+       every tab, including My Dashboard, uses this same container and the
+       same 16px side padding. container-type lets the list grids below
+       size their columns off this element's actual content width (which
+       already accounts for the 220px sidebar) instead of the raw viewport. */
+    .wrap { margin: 0 auto; padding: 16px 16px calc(40px + env(safe-area-inset-bottom)); container-type: inline-size; }
+    /* The "wrap-dashboard" class is still added by the JS (unchanged, see
+       init()) but no longer does anything here — every tab already fills
+       the same width, so there is nothing left to toggle. */
     @media (min-width: 860px) {
       .menu-btn { display: none; }
       .sidebar { transform: translateX(0); box-shadow: none; }
@@ -129,7 +132,7 @@
     textarea { resize: vertical; min-height: 70px; }
     input:focus, select:focus, textarea:focus { border-color: var(--sp-brand-500); box-shadow: 0 0 0 3px rgb(47 77 138/.15); }
 
-    .btn { border: 0; border-radius: 10px; padding: 13px 18px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .btn { border: 0; border-radius: 10px; padding: 13px 18px; font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; }
     .btn-primary { background: linear-gradient(115deg, var(--sp-navy) 0%, var(--sp-brand-700) 100%); color: #fff; width: 100%; box-shadow: 0 10px 20px -12px rgb(15 26 54/.5); }
     .btn-primary:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
     .btn-ghost { background: var(--sp-bg); color: var(--sp-brand-700); border: 1px solid var(--sp-border); }
@@ -178,9 +181,10 @@
 
     .stats-row { display: flex; gap: 10px; margin: 14px 16px 0; flex-wrap: wrap; }
     /* #stats-row sits above <main class="wrap">, not inside it (it's shown
-       on the Add/My Booking tabs only), so it needs its own matching
-       max-width + side padding to line up with .wrap's content edges. */
-    #stats-row { max-width: 1400px; margin: 14px auto 0; padding: 0 16px; box-sizing: border-box; }
+       on the Add/My Booking tabs only), so it needs the same 16px side
+       padding to line up with .wrap's content edges — no max-width on
+       either, so both simply fill the space next to the sidebar. */
+    #stats-row { margin: 14px 0 0; padding: 0 16px; box-sizing: border-box; }
     .stat-tile { flex: 1 1 130px; background: var(--sp-bg); border-radius: 14px; padding: 10px 14px; box-shadow: none; text-align: center; }
     .stat-num { display: block; font-family: 'Public Sans', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -.035em; color: var(--sp-text); line-height: 1.15; }
     .stat-label { font-size: 10.5px; color: var(--sp-text-2); font-weight: 600; letter-spacing: .3px; text-transform: uppercase; }
@@ -196,18 +200,23 @@
     .bk-head input { flex: 1; }
     .count { font-size: 12px; color: var(--sp-muted); margin: 0 4px 10px; }
     /* My Lead / My Booking / My Report entries: same cards, same order,
-       just laid out as a responsive grid instead of one stacked column —
-       3 per row on wide screens, 2 on medium, 1 on mobile. .bk keeps its
-       own margin-bottom for the old single-column call sites (none left
-       currently, but harmless) while the grids below zero it out and let
-       `gap` handle spacing instead. */
-    #lead-list, #bk-list, #rp-list { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; align-items: stretch; }
-    @media (max-width: 1279px) { #lead-list, #bk-list, #rp-list { grid-template-columns: repeat(2, minmax(0,1fr)); } }
-    @media (max-width: 680px) { #lead-list, #bk-list, #rp-list { grid-template-columns: minmax(0,1fr); } }
+       just laid out as a responsive grid instead of one stacked column.
+       Columns are picked by @container queries against .wrap's own
+       content width (set via container-type above), not the raw
+       viewport, so the sidebar's 220px is already accounted for:
+       <680px content: 1 · 680–1149px: 2 · 1150–1599px: 3 · >=1600px: 4.
+       .bk keeps its own margin-bottom for the old single-column call
+       sites (none left currently, but harmless) while the grids below
+       zero it out and let `gap` handle spacing instead. */
+    #lead-list, #bk-list, #rp-list { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; align-items: stretch; }
+    @container (min-width: 680px) { #lead-list, #bk-list, #rp-list { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+    @container (min-width: 1150px) { #lead-list, #bk-list, #rp-list { grid-template-columns: repeat(3, minmax(0,1fr)); } }
+    @container (min-width: 1600px) { #lead-list, #bk-list, #rp-list { grid-template-columns: repeat(4, minmax(0,1fr)); } }
     #lead-list .bk, #bk-list .bk, #rp-list .bk { margin-bottom: 0; min-width: 0; }
     #lead-list .empty, #bk-list .empty, #rp-list .empty { grid-column: 1/-1; }
     .bk { background: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--sp-shadow-sm); }
-    .bk-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+    .bk-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+    .bk-top > div:first-child { min-width: 0; }
     .bk-top .nm { font-size: 16px; font-weight: 700; color: var(--sp-text); }
     .bk-top a { color: var(--sp-brand-700); text-decoration: none; font-weight: 600; font-size: 14px; }
     .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; }
