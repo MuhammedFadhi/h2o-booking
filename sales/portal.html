@@ -2315,6 +2315,7 @@
 
   // ── boot ───────────────────────────────────────────────────────────────────
   document.querySelectorAll('.side-link').forEach((t) => t.addEventListener('click', () => showView(t.dataset.view)));
+  $('side-whatsapp').addEventListener('click', closeSidebar);
   $('menu-btn').addEventListener('click', openSidebar);
   $('sidebar-backdrop').addEventListener('click', closeSidebar);
   $('view-leads-btn').addEventListener('click', () => showView('lead-mine'));
