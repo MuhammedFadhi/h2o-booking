@@ -177,6 +177,10 @@
     .done .btns { display: flex; gap: 10px; flex-direction: column; max-width: 340px; margin: 0 auto; }
 
     .stats-row { display: flex; gap: 10px; margin: 14px 16px 0; flex-wrap: wrap; }
+    /* #stats-row sits above <main class="wrap">, not inside it (it's shown
+       on the Add/My Booking tabs only), so it needs its own matching
+       max-width + side padding to line up with .wrap's content edges. */
+    #stats-row { max-width: 1400px; margin: 14px auto 0; padding: 0 16px; box-sizing: border-box; }
     .stat-tile { flex: 1 1 130px; background: var(--sp-bg); border-radius: 14px; padding: 10px 14px; box-shadow: none; text-align: center; }
     .stat-num { display: block; font-family: 'Public Sans', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -.035em; color: var(--sp-text); line-height: 1.15; }
     .stat-label { font-size: 10.5px; color: var(--sp-text-2); font-weight: 600; letter-spacing: .3px; text-transform: uppercase; }
@@ -191,6 +195,17 @@
     .bk-head { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
     .bk-head input { flex: 1; }
     .count { font-size: 12px; color: var(--sp-muted); margin: 0 4px 10px; }
+    /* My Lead / My Booking / My Report entries: same cards, same order,
+       just laid out as a responsive grid instead of one stacked column —
+       3 per row on wide screens, 2 on medium, 1 on mobile. .bk keeps its
+       own margin-bottom for the old single-column call sites (none left
+       currently, but harmless) while the grids below zero it out and let
+       `gap` handle spacing instead. */
+    #lead-list, #bk-list, #rp-list { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; align-items: stretch; }
+    @media (max-width: 1279px) { #lead-list, #bk-list, #rp-list { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+    @media (max-width: 680px) { #lead-list, #bk-list, #rp-list { grid-template-columns: minmax(0,1fr); } }
+    #lead-list .bk, #bk-list .bk, #rp-list .bk { margin-bottom: 0; min-width: 0; }
+    #lead-list .empty, #bk-list .empty, #rp-list .empty { grid-column: 1/-1; }
     .bk { background: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--sp-shadow-sm); }
     .bk-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
     .bk-top .nm { font-size: 16px; font-weight: 700; color: var(--sp-text); }
@@ -707,7 +722,6 @@
   const VIEWS = ['dashboard', 'new', 'mine', 'lead-add', 'lead-mine', 'report', 'wallet'];
   function showView(name) {
     if (!VIEWS.includes(name)) name = 'dashboard';
-    if (name !== 'dashboard') document.querySelector('main.wrap').classList.remove('wrap-dashboard');
     $('pane-dashboard').hidden = name !== 'dashboard';
     $('pane-new').hidden = name !== 'new';
     $('pane-mine').hidden = name !== 'mine';
@@ -1620,10 +1634,6 @@
   }
 
   async function loadDashboard(force) {
-    // Runs on every path that shows the Dashboard pane (init()'s first
-    // render, reload, and showView('dashboard')) so the wide bento layout
-    // is never stuck on the narrow 760px .wrap used by every other tab.
-    document.querySelector('main.wrap').classList.add('wrap-dashboard');
     if (dashboardData && !force) { renderDashboardBody(); return; }
     $('sdb-body').innerHTML = '<div class="sdb-card"><div class="empty">Loading dashboard…</div></div>';
     try {
@@ -2105,6 +2115,12 @@
     $('stat-wallet-due').textContent = due ? Number(due).toLocaleString('en-US', { maximumFractionDigits: 0 }) : '0';
   }
   $('top-wallet-btn').addEventListener('click', () => showView('wallet'));
+
+  // Every tab now shares My Dashboard's wide container (max 1400px instead
+  // of the old 760px), so this class is applied once, unconditionally, up
+  // front — it used to be added only while the Dashboard pane was showing
+  // and removed on every other tab (see showView()/loadDashboard() history).
+  document.querySelector('main.wrap').classList.add('wrap-dashboard');
 
   (async function init() {
     const me = await guard();
