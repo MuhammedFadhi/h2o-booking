@@ -2,7 +2,7 @@
 // Actions: me | my-bookings | check-promo | create-booking |
 //          my-leads | create-lead | mark-lead-lost |
 //          my-lead-followups | add-lead-followup | set-lead-followup-status |
-//          delete-lead-followup
+//          delete-lead-followup | my-dashboard
 // Auth: caller must present a Bearer token for an ACTIVE row in sales_users.
 //
 // All database access here uses the service key but is scoped to the caller:
@@ -423,6 +423,108 @@ async function deleteLeadFollowup(user, body) {
   return { ok: true };
 }
 
+// ── my-dashboard (local feature) ────────────────────────────────────────────
+// Counts only — no revenue/invoice/VAT/price fields anywhere here. Every
+// query below is scoped by user.userId (the server-verified caller from
+// requireSales(), never a request parameter), using the same
+// created_by_user ownership model as myLeads/myBookings above, plus the
+// same leads!inner embed scoping myLeadFollowups already uses for
+// lead_followups (which has no owner column of its own).
+//
+// Counts stay correct past 1,000 rows via pagination (1,000-row pages,
+// looping until a short page) rather than a single default-limited select —
+// a real sales user won't come close to that volume, but the aggregation
+// below is written to be correct regardless.
+const LEAD_STATUS_VALUES = ['unassigned', 'open', 'unanswered', 'not_interested', 'follow_up', 'converted'];
+const PAGE_SIZE = 1000;
+
+async function paginate(pathBuilder) {
+  const all = [];
+  let offset = 0;
+  for (;;) {
+    const rows = await sb('GET', pathBuilder(offset, PAGE_SIZE));
+    all.push(...(rows || []));
+    if (!rows || rows.length < PAGE_SIZE) break;
+    offset += PAGE_SIZE;
+  }
+  return all;
+}
+
+function riyadhDateOf(iso) {
+  if (!iso) return null;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date(iso));
+  const g = (t) => parts.find((p) => p.type === t).value;
+  return `${g('year')}-${g('month')}-${g('day')}`;
+}
+
+function mapLeadRow(l) {
+  return { id: l.id, name: l.name, phone: l.phone, status: l.status, source: l.source, createdAt: l.created_at };
+}
+
+async function myDashboard(user) {
+  const leadCols = 'id,name,phone,status,source,lost_reason,created_at,converted_at,converted_booking_id';
+  const allLeads = await paginate((offset, limit) =>
+    `/rest/v1/leads?created_by_user=eq.${user.userId}&select=${leadCols}&order=created_at.desc&limit=${limit}&offset=${offset}`);
+
+  const today = riyadhNow().today;
+  const monthKey = today.slice(0, 7);
+
+  const byStatus = {}; LEAD_STATUS_VALUES.forEach((s) => { byStatus[s] = 0; });
+  const bySource = {};
+  const lostReasons = {};
+  let convertedThisMonth = 0, bookingsFromLeads = 0, assignedToday = 0;
+
+  for (const l of allLeads) {
+    byStatus[l.status] = (byStatus[l.status] || 0) + 1;
+    const src = l.source || 'Unknown';
+    bySource[src] = (bySource[src] || 0) + 1;
+    if (l.status === 'not_interested') {
+      const reason = l.lost_reason || 'No reason given';
+      lostReasons[reason] = (lostReasons[reason] || 0) + 1;
+    }
+    if (l.status === 'converted') {
+      if (l.converted_booking_id) bookingsFromLeads++;
+      if (riyadhDateOf(l.converted_at) && riyadhDateOf(l.converted_at).slice(0, 7) === monthKey) convertedThisMonth++;
+    }
+    if (riyadhDateOf(l.created_at) === today) assignedToday++;
+  }
+
+  const total = allLeads.length;
+  const converted = byStatus.converted || 0;
+  const conversionRate = total ? Math.round((converted / total) * 1000) / 10 : 0;
+
+  const recent = allLeads.slice(0, 10); // already ordered created_at desc
+
+  // Same fallback the portal's own My Leads badge applies in spirit: a
+  // pending follow-up only matters while the lead is still being worked.
+  // The portal has no dedicated due/overdue follow-up view to match, so
+  // follow-ups left on leads already converted or marked not_interested
+  // are excluded here rather than counted as outstanding work.
+  const fupCols = 'id,followup_date,note,lead_id,leads!inner(id,name,phone,created_by_user,status)';
+  const pendingFollowupsRaw = await paginate((offset, limit) =>
+    `/rest/v1/lead_followups?status=eq.pending&leads.created_by_user=eq.${user.userId}&select=${fupCols}&order=followup_date.asc&limit=${limit}&offset=${offset}`);
+  const pendingFollowups = pendingFollowupsRaw.filter((f) => f.leads.status !== 'converted' && f.leads.status !== 'not_interested');
+  let dueToday = 0, overdue = 0;
+  pendingFollowups.forEach((f) => { if (f.followup_date === today) dueToday++; else if (f.followup_date < today) overdue++; });
+  const dueList = pendingFollowups
+    .filter((f) => f.followup_date <= today)
+    .sort((a, b) => a.followup_date.localeCompare(b.followup_date)) // overdue (earlier dates) first
+    .slice(0, 10)
+    .map((f) => ({ id: f.lead_id, followupId: f.id, name: f.leads.name, phone: f.leads.phone, followupDate: f.followup_date, note: f.note }));
+
+  return {
+    leadsByStatus: { total, ...byStatus },
+    followups: { dueToday, overdue, list: dueList },
+    conversions: { converted, bookingsFromLeads, conversionRate, convertedThisMonth },
+    sources: bySource,
+    assignedToday,
+    lostReasons,
+    recent: recent.map(mapLeadRow)
+  };
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -449,6 +551,7 @@ module.exports = async function handler(req, res) {
       case 'set-lead-followup-status': return res.status(200).json(await setLeadFollowupStatus(user, body));
       case 'delete-lead-followup': return res.status(200).json(await deleteLeadFollowup(user, body));
       case 'create-booking': return res.status(201).json(await createBooking(user, body));
+      case 'my-dashboard': return res.status(200).json(await myDashboard(user));
       default: return res.status(400).json({ error: 'Unknown action' });
     }
   } catch (e) {
