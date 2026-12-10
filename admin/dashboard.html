@@ -3275,7 +3275,7 @@
       <div class="card">
         <div class="card-header">
           <span class="card-title">AMC Contracts</span>
-          <button class="btn btn-primary btn-sm" onclick="openAmcModal()" style="flex:0 0 auto;">+ New AMC Contract</button>
+          <button class="btn btn-primary btn-sm" id="amc-new-btn" onclick="openAmcModal()" style="flex:0 0 auto;">+ New AMC Contract</button>
         </div>
         <div class="filter-bar" style="padding:16px 20px 0;">
           <select class="form-input" id="amc-filter" onchange="renderAmcTable()" style="width:170px;flex:0 0 auto;">
@@ -4091,7 +4091,7 @@
           <textarea class="form-input" id="sb-notes" rows="2" placeholder="e.g. leaking from the tap, customer prefers morning"></textarea>
         </div>
 
-        <div class="form-group">
+        <div class="form-group" id="sb-charge-group">
           <label>Charge (optional)</label>
           <input type="number" class="form-input" id="sb-charge" placeholder="Leave blank if free / under warranty" min="0" step="0.01">
         </div>
@@ -4151,7 +4151,7 @@
             <button class="btn btn-ghost" type="button" onclick="genInvoiceNumber()" title="Generate the next sequential number now" style="flex:0 0 auto;">↻</button>
           </div>
         </div>
-        <div class="form-group" style="flex:1;">
+        <div class="form-group" style="flex:1;" id="pay-amount-group">
           <label>Total (SAR) <span style="color:var(--muted);font-weight:400;">incl. VAT, optional</span></label>
           <input class="form-input" id="pay-amount" type="number" min="0" step="0.01" placeholder="e.g. 804.85">
         </div>
@@ -4893,15 +4893,21 @@ const PANEL_PERM = {
   reports: null,
   analytics: null, // open to every signed-in admin; money fields are redacted server-side for non-owners instead (see api/admin/insights.js)
   salesreport: 'reports',
-  increport: 'reports', // reads incentive_earnings, which v131 SQL allows for 'reports' OR 'finance'
-  products: 'settings',
+  // '__owner_only__' is not a real permission key — it never appears in any
+  // admin_emails.permissions array, so can('__owner_only__') reduces to just
+  // window.ACCESS.owner (can() already lets owners through unconditionally
+  // regardless of key). This hides these money-bearing panels from every
+  // non-owner admin/staff account, overriding their finance/settings/reports
+  // permission entirely, without touching can()'s own owner-bypass logic.
+  increport: '__owner_only__', // reads incentive_earnings (money)
+  products: '__owner_only__', // price_sar
   slots: 'settings',
-  promocodes: 'settings',
+  promocodes: '__owner_only__', // discount_value
   'sms-settings': 'settings',
-  zatca: 'finance', // ZATCA status/reporting; onboarding + seller-detail controls inside also need 'integrations' (gated separately)
-  'zatca-pending': 'finance',
-  invoices: 'finance',
-  incentives: 'finance',
+  zatca: '__owner_only__', // ZATCA status/reporting; onboarding + seller-detail controls inside also need 'integrations' (gated separately)
+  'zatca-pending': '__owner_only__',
+  invoices: '__owner_only__',
+  incentives: '__owner_only__', // rates/entries/payouts/balances — admin/incentives.js (no server API yet, pure client RLS)
   installers: 'team',
   passwords: 'team',
   activity: 'team'
@@ -4938,9 +4944,10 @@ function applyPermissionUI() {
 // showPanel() itself so topnavGo() (which just re-clicks the sidebar item)
 // and restorePanelFromURL() (which calls showPanel() directly) are both
 // covered by this one check.
-// ZATCA status/reporting needs 'finance' (gated via PANEL_PERM above); editing
-// the seller's legal identity and onboarding the signing service are a
-// separate, 'integrations'-only concern within that same page.
+// ZATCA status/reporting is Master-Admin-only (gated via PANEL_PERM above);
+// editing the seller's legal identity and onboarding the signing service are
+// a separate, 'integrations'-only concern within that same page (unrelated
+// to money, so left open to any admin holding 'integrations').
 function toggleZatcaIntegrationControls() {
   const allowed = can('integrations');
   const seller = document.getElementById('zatca-seller');
@@ -5748,6 +5755,21 @@ async function loadBookings() {
 
   const { data, error } = await q;
   if (error) { container.innerHTML = '<div class="empty-state">⚠️ Failed to load bookings</div>'; return; }
+  // Non-owner: strip money the instant it arrives, before filtering/caching/
+  // rendering ever touches it. This select() still used '*' (the full row
+  // shape has too many render-dependent fields across this file to safely
+  // hand-enumerate a reduced column list without risking a different,
+  // unrelated field silently going missing) — stripping here, not a select-
+  // list change, is the deliberate choice for this one query; it's listed as
+  // a remaining UI/browser-level item in the report (the bytes still cross
+  // the wire once before being deleted, unlike the viewBooking()/AMC/CSV
+  // paths, which do narrow their own select() lists).
+  if (!window.ACCESS.owner) {
+    (data || []).forEach(b => {
+      delete b.order_total; delete b.discount_amount;
+      (b.booking_items || []).forEach(it => { delete it.unit_price; });
+    });
+  }
 
   // Update stats. A booking with no booking_type (legacy rows from before that
   // column existed) counts as an installation, matching bookingTypeLabel's
@@ -6207,7 +6229,9 @@ async function adminMarkComplete(bookingId) {
   const amcBanner = document.getElementById('pay-amc-banner');
   if (amc) {
     amcBanner.style.display = 'block';
-    amcBanner.textContent = `✅ AMC active — prepaid ${Number(amc.amount_paid).toFixed(0)} SAR, covers through ${formatDateShort(amc.end_date)}. Consider marking this Free of Charge.`;
+    amcBanner.textContent = window.ACCESS.owner
+      ? `✅ AMC active — prepaid ${Number(amc.amount_paid).toFixed(0)} SAR, covers through ${formatDateShort(amc.end_date)}. Consider marking this Free of Charge.`
+      : `✅ AMC active — covers through ${formatDateShort(amc.end_date)}. Consider marking this Free of Charge.`;
   } else {
     amcBanner.style.display = 'none';
   }
@@ -6219,6 +6243,11 @@ async function adminMarkComplete(bookingId) {
   const baseAmount = net > 0 ? net : (SERVICE_VISIT_PRICES[b.booking_type] || 0);
   paymentBaseAmount = baseAmount || null;
   document.getElementById('pay-amount').value = baseAmount || '';
+  // Non-owner: amount stays auto-calculated exactly as above and is still
+  // submitted with the booking on save (submitPayment() reads this same
+  // field) — only the figure itself is not shown or typeable, same
+  // treatment as the AMC renewal amount.
+  document.getElementById('pay-amount-group').style.display = window.ACCESS.owner ? '' : 'none';
   document.getElementById('pay-method').value = b.payment_method || (amc ? 'foc' : '');
   document.getElementById('pay-invoice-no').value = b.invoice_number || '';
   document.getElementById('pay-invoice-file').value = '';
@@ -6280,7 +6309,9 @@ async function applyServicePromo(fromRemembered = false) {
   document.getElementById('pay-amount').value = finalAmount;
   appliedServicePromo = { code: promo.code, discount_amount: discount };
   resultEl.style.color = '#166534';
-  resultEl.textContent = `✅ ${promo.code} applied — ${discount.toFixed(2)} SAR off (was ${base.toFixed(2)} SAR).`;
+  resultEl.textContent = window.ACCESS.owner
+    ? `✅ ${promo.code} applied — ${discount.toFixed(2)} SAR off (was ${base.toFixed(2)} SAR).`
+    : `✅ ${promo.code} applied.`;
 }
 
 async function submitPayment() {
@@ -6463,6 +6494,12 @@ async function openServiceBookingModal() {
   document.getElementById('sb-address-new').value = '';
   document.getElementById('sb-notes').value = '';
   document.getElementById('sb-charge').value = '';
+  // This charge has no automatic calculation anywhere in the app (it's a
+  // free-typed flat visit fee) — unlike order_total/AMC, there is no
+  // existing logic to fall back on, so for non-owners it's simply hidden
+  // and left unset (the visit is recorded as free/under-warranty). A
+  // flagged, real workflow limitation — see the task report.
+  document.getElementById('sb-charge-group').style.display = window.ACCESS.owner ? '' : 'none';
   document.getElementById('sb-newcust-form').style.display = 'none';
   document.getElementById('sb-new-name').value = '';
   document.getElementById('sb-new-region').innerHTML = '<option value="">Select region…</option>';
@@ -6758,7 +6795,9 @@ function sbUnitChanged() {
   const c = unit ? sbUnitAmc[unit.id] : null;
   if (c) {
     banner.style.display = 'block';
-    banner.textContent = `✅ AMC active — prepaid ${Number(c.amount_paid).toFixed(0)} SAR, covers through ${formatDateShort(c.end_date)}. No charge needed.`;
+    banner.textContent = window.ACCESS.owner
+      ? `✅ AMC active — prepaid ${Number(c.amount_paid).toFixed(0)} SAR, covers through ${formatDateShort(c.end_date)}. No charge needed.`
+      : `✅ AMC active — covers through ${formatDateShort(c.end_date)}. No charge needed.`;
   } else {
     banner.style.display = 'none';
   }
@@ -6798,7 +6837,9 @@ async function sbCheckServicePromo(unit) {
 
   const off = promo.discount_type === 'percent' ? `${promo.discount_value}% off` : `SAR ${promo.discount_value} off`;
   banner.style.background = '#EFF6FF'; banner.style.border = '1px solid #BFDBFE'; banner.style.color = '#1E40AF';
-  banner.textContent = `🎉 ${promo.code} applies to this visit — ${off}, applied automatically when it's marked complete.`;
+  banner.textContent = window.ACCESS.owner
+    ? `🎉 ${promo.code} applies to this visit — ${off}, applied automatically when it's marked complete.`
+    : `🎉 ${promo.code} applies to this visit — applied automatically when it's marked complete.`;
   banner.style.display = 'block';
 }
 
@@ -7036,7 +7077,15 @@ async function loadAmc() {
     el.innerHTML = '<div style="text-align:center;padding:30px;color:var(--muted);">Could not load AMC contracts.</div>';
     return;
   }
+  // Non-owner: strip money the instant it arrives (same reasoning/trade-off
+  // as loadBookings() above — select('*') kept as-is since amc_contracts'
+  // full row shape is used by openAmcModal()/renewAmcContract() too).
+  if (!window.ACCESS.owner) {
+    (data || []).forEach(c => { delete c.amount_paid; delete c.standard_price; });
+  }
   allAmcContracts = data || [];
+  const newBtn = document.getElementById('amc-new-btn');
+  if (newBtn) newBtn.style.display = window.ACCESS.owner ? '' : 'none';
   renderAmcStats();
   renderAmcTable();
 }
@@ -7063,7 +7112,7 @@ function renderAmcStats() {
     card('active', 'Active', active, '#16A34A', 'Covered right now') +
     card('expiring', 'Expiring Soon', expiring, expiring ? '#D97706' : 'var(--muted)', `Within ${AMC_RENEWAL_SOON_DAYS} days`) +
     card('expired', 'Needs Renewal', expired, expired ? '#DC2626' : 'var(--muted)', 'Past end date') +
-    card('', 'Prepaid Collected', `SAR ${collected.toLocaleString('en-US')}`, 'var(--water)', 'All non-cancelled contracts');
+    (window.ACCESS.owner ? card('', 'Prepaid Collected', `SAR ${collected.toLocaleString('en-US')}`, 'var(--water)', 'All non-cancelled contracts') : '');
 }
 
 function setAmcFilter(key) {
@@ -7108,7 +7157,7 @@ function renderAmcTable() {
         ${rows.map((c, i) => {
           const st = amcClassify(c);
           const [label, color] = AMC_STATUS_META[st];
-          const savings = (c.standard_price && c.standard_price > c.amount_paid)
+          const savings = (window.ACCESS.owner && c.standard_price && c.standard_price > c.amount_paid)
             ? `<div style="font-size:11px;color:var(--muted);">saved ${(c.standard_price - c.amount_paid).toFixed(0)}</div>` : '';
           return `
           <tr>
@@ -7122,11 +7171,11 @@ function renderAmcTable() {
               <div style="font-size:11px;color:var(--muted);">${escB(displayPhoneAdmin(c.customers?.phone || ''))}</div>
             </td>
             <td style="font-size:12px;">${formatDateShort(c.start_date)} → ${formatDateShort(c.end_date)}</td>
-            <td>SAR ${Number(c.amount_paid).toFixed(0)}${savings}</td>
+            <td>${window.ACCESS.owner ? 'SAR ' + Number(c.amount_paid).toFixed(0) : '—'}${savings}</td>
             <td><span style="background:${color}1A;color:${color};font-size:11px;font-weight:700;padding:3px 8px;border-radius:9px;">${label}</span></td>
             <td style="white-space:nowrap;">
-              <button class="btn btn-ghost btn-sm" onclick="openAmcModal('${c.id}')" title="Edit">${ICON_PENCIL}</button>
-              ${st !== 'cancelled' ? `<button class="btn btn-ghost btn-sm" onclick="renewAmcContract('${c.id}')" title="Renew">${ICON_UNDO}</button>` : ''}
+              ${window.ACCESS.owner ? `<button class="btn btn-ghost btn-sm" onclick="openAmcModal('${c.id}')" title="Edit">${ICON_PENCIL}</button>` : ''}
+              ${(st !== 'cancelled' && window.ACCESS.owner) ? `<button class="btn btn-ghost btn-sm" onclick="renewAmcContract('${c.id}')" title="Renew">${ICON_UNDO}</button>` : ''}
               ${st !== 'cancelled' ? `<button class="btn btn-ghost btn-sm" onclick="cancelAmcContract('${c.id}')" title="Cancel">${ICON_TRASH}</button>` : ''}
             </td>
           </tr>`;
@@ -7175,7 +7224,23 @@ function amcShowCustomerCard(customer, warranty) {
     <div style="font-size:12px;color:var(--muted);margin-top:6px;">${escB(warranty?.product_type || 'Unit')}${warranty?.qr_code ? ' · ' + escB(warranty.qr_code) : ''}</div>`;
 }
 
+// AMC amount_paid/standard_price have no auto-calculation in this codebase
+// (renewAmcContract() below deliberately leaves them blank "since prices can
+// change between renewals" — a human always types them). Unlike bookings/
+// invoices there is no existing automatic total to fall back on for non-
+// owners, so — rather than inventing new pricing logic out of scope, or
+// letting a required money field go in blank/wrong — creating, editing or
+// renewing an AMC contract is owner-only. Non-owners keep read access to the
+// AMC list/table (money hidden there, above) and to Mark Complete, which
+// still reads amount_paid for its own FOC-suggestion banner (also hidden
+// below) via fetchActiveAmcContract(), a separate, unrestricted query.
+function amcRequireOwner() {
+  if (window.ACCESS.owner) return true;
+  showToast('Only a Master Admin can create, edit or renew an AMC contract.', 'error');
+  return false;
+}
 async function openAmcModal(contractId) {
+  if (!amcRequireOwner()) return;
   amcResetModal();
   document.getElementById('amc-modal-title').textContent = contractId ? 'Edit AMC Contract' : 'New AMC Contract';
   if (contractId) {
@@ -7211,6 +7276,7 @@ async function openAmcModal(contractId) {
 // whichever is later), with amount fields left blank for re-entry since
 // prices can change between renewals.
 async function renewAmcContract(contractId) {
+  if (!amcRequireOwner()) return;
   const c = allAmcContracts.find(x => x.id === contractId);
   if (!c) { showToast('Contract not found', 'error'); return; }
   amcResetModal();
@@ -7271,6 +7337,7 @@ async function amcLookupPhone() {
 
 async function saveAmcContract() {
   if (!(await ensureSession())) return;
+  if (!amcRequireOwner()) return;
   const errEl = document.getElementById('amc-error');
   const fail = (m) => { errEl.style.display = 'block'; errEl.textContent = m; };
   errEl.style.display = 'none';
@@ -7355,7 +7422,7 @@ async function openAdminBookingModal() {
   const cat = await getCatalogue();
   const sellable = cat.filter(p=>p.is_catalogue);
   document.getElementById('ab-add-select').innerHTML = (sellable.length?sellable:cat).map(p =>
-    `<option value="${escB(p.model_name)}">${escB(p.model_name)}${p.price_sar?` — SAR ${Number(p.price_sar).toLocaleString('en-US')}`:''}</option>`).join('');
+    `<option value="${escB(p.model_name)}">${escB(p.model_name)}${(window.ACCESS.owner && p.price_sar)?` — SAR ${Number(p.price_sar).toLocaleString('en-US')}`:''}</option>`).join('');
   abRenderBasket();
   ['ab-name','ab-phone','ab-address','ab-floor','ab-flat'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('ab-status').value = 'upcoming';
@@ -7433,7 +7500,7 @@ function abRenderBasket() {
       <div style="display:flex;align-items:center;gap:8px;">
         <div style="flex:1;">
           <div style="font-weight:600;font-size:13px;">${escB(l.model)}${isDisp && l.color ? ` · ${l.color}` : ''}</div>
-          <div style="font-size:11px;color:var(--muted);">${l.unit_price!=null?'SAR '+Number(l.unit_price).toLocaleString('en-US')+' each':'price n/a'}${l.is_serialized?'':' · no warranty'}</div>
+          <div style="font-size:11px;color:var(--muted);">${(window.ACCESS.owner && l.unit_price!=null)?'SAR '+Number(l.unit_price).toLocaleString('en-US')+' each':''}${l.is_serialized?'':' · no warranty'}</div>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" onclick="abBasketQty(${i},-1)" style="width:28px;">−</button>
         <span style="min-width:20px;text-align:center;font-weight:700;">${l.qty}</span>
@@ -7449,7 +7516,12 @@ function abRenderBasket() {
   const total = abBasket.reduce((s,l)=>s+(l.unit_price||0)*l.qty,0);
   const units = abBasket.reduce((s,l)=>s+l.qty,0);
   const discount = abPromo ? abPromoDiscountFor(abBasket, abPromo) : 0;
-  document.getElementById('ab-basket-total').innerHTML = discount > 0
+  // Non-owner: the subtotal/discount/total is still computed and still
+  // saved automatically on submit (submitAdminBooking() below) — just not
+  // displayed here, same treatment as every other booking amount.
+  document.getElementById('ab-basket-total').innerHTML = !window.ACCESS.owner
+    ? `${units} unit${units!==1?'s':''}${abPromo ? ' · promo ' + escB(abPromo.code) + ' applied' : ''}`
+    : discount > 0
     ? `Subtotal: SAR ${total.toLocaleString('en-US')} (${units} unit${units!==1?'s':''})<br>`
       + `<span style="color:#0d7a63;">Discount (${escB(abPromo.code)}): − SAR ${discount.toLocaleString('en-US')}</span><br>`
       + `Total: SAR ${Math.max(0, total-discount).toLocaleString('en-US')}`
@@ -7501,7 +7573,7 @@ async function abApplyPromo() {
       show(`Code applied, but it doesn’t cover any product in this basket.`, false);
     }
   } else {
-    show(`✓ Code applied — ${off}!`, true);
+    show(window.ACCESS.owner ? `✓ Code applied — ${off}!` : `✓ Code applied.`, true);
   }
 }
 
@@ -7946,9 +8018,19 @@ function bookingTypeLabel(t) {
 // ============================================================
 // VIEW BOOKING DETAIL
 // ============================================================
+// Non-owner select list omits order_total/discount_amount entirely — every
+// other field this detail view (and renderBookingWarrantyBlock/the name·
+// city·type·address·floor-flat edit helpers that read window.__lastViewedBooking
+// afterwards) actually uses is listed explicitly, verified against this file.
+const BOOKING_DETAIL_COLS_NO_MONEY = 'id, booking_reference, booking_type, city_name, completed_at, completed_by, ' +
+  'created_at, created_by, created_by_name, customer_name, customer_phone, flat_no, floor_no, installed_at, ' +
+  'invoice_number, invoice_url, invoiced_at, location_address, location_updated_by, notes, payment_method, ' +
+  'promo_code, proof_photo_url, proof_qr_code, proof_qr_url, referral_source, rescheduled_at, service_region_id, ' +
+  'slot_date, slot_hour, status, installers(name)';
 async function viewBooking(bookingId) {
   const W = window.SADA.Warranty;
-  const { data: b } = await dbAdmin.from('bookings').select('*, installers(name)').eq('id', bookingId).maybeSingle();
+  const detailCols = window.ACCESS.owner ? '*, installers(name)' : BOOKING_DETAIL_COLS_NO_MONEY;
+  const { data: b } = await dbAdmin.from('bookings').select(detailCols).eq('id', bookingId).maybeSingle();
   if (!b) return;
   window.__lastViewedBooking = b;
 
@@ -8077,12 +8159,12 @@ async function viewBooking(bookingId) {
           <div><span style="color:var(--muted);">Invoiced: </span><strong>${b.invoiced_at ? sdDate(b.invoiced_at) : '—'}</strong></div>
         </div>
       </div>
-      ${(b.promo_code || b.payment_method || b.invoice_number || b.order_total != null) ? `
+      ${(b.promo_code || b.payment_method || b.invoice_number || (window.ACCESS.owner && b.order_total != null)) ? `
       <div class="sd-bk-block">
         <div class="sd-bk-title">Payment & Invoice</div>
         <div style="display:grid; gap:8px; font-size:14px;">
-          ${b.order_total != null ? `<div><span style="color:var(--muted);">Order total: </span><strong>SAR ${Number(b.order_total).toLocaleString('en-US')}</strong></div>` : ''}
-          ${b.promo_code ? `<div><span style="color:var(--muted);">Promo: </span><strong>${W.esc(b.promo_code)}</strong>${b.discount_amount ? ` <span style="color:#0d7a63;">(− SAR ${Number(b.discount_amount).toLocaleString('en-US')})</span>` : ''}</div>` : ''}
+          ${(window.ACCESS.owner && b.order_total != null) ? `<div><span style="color:var(--muted);">Order total: </span><strong>SAR ${Number(b.order_total).toLocaleString('en-US')}</strong></div>` : ''}
+          ${b.promo_code ? `<div><span style="color:var(--muted);">Promo: </span><strong>${W.esc(b.promo_code)}</strong>${(window.ACCESS.owner && b.discount_amount) ? ` <span style="color:#0d7a63;">(− SAR ${Number(b.discount_amount).toLocaleString('en-US')})</span>` : ''}</div>` : ''}
           ${b.payment_method ? `<div><span style="color:var(--muted);">Paid via: </span><strong>${W.esc(prettyMethod(b.payment_method))}</strong></div>` : ''}
           ${b.invoice_number ? `<div><span style="color:var(--muted);">Invoice #: </span><strong>${W.esc(b.invoice_number)}</strong></div>` : ''}
           ${b.invoice_url ? `<div><a href="${b.invoice_url}" target="_blank" style="color:var(--water);">View invoice file</a></div>` : ''}
@@ -8389,7 +8471,7 @@ async function pickProduct(currentModel, currentQty) {
   const sellable = cat.filter(p => p.is_catalogue);
   const list = (sellable.length ? sellable : cat);
   const menu = list.map((p, i) =>
-    `${i+1}. ${p.model_name}${p.price_sar ? ` — SAR ${Number(p.price_sar).toLocaleString('en-US')}` : ''}`).join('\n');
+    `${i+1}. ${p.model_name}${(window.ACCESS.owner && p.price_sar) ? ` — SAR ${Number(p.price_sar).toLocaleString('en-US')}` : ''}`).join('\n');
   const pick = prompt(
     `Choose the product:\n\n${menu}\n\nType a number (1-${list.length}), or type a custom model name.\nCurrent: ${currentModel || 'none'}`,
     currentModel || '');
@@ -8458,7 +8540,7 @@ async function applyBasketPromo() {
       show(`Code applied, but it doesn’t cover any product in this basket.`, false);
     }
   } else {
-    show(`✓ Code applied — ${off}!`, true);
+    show(window.ACCESS.owner ? `✓ Code applied — ${off}!` : `✓ Code applied.`, true);
   }
 }
 
@@ -8519,7 +8601,7 @@ async function editBookingProduct(bookingId) {
   const sel = document.getElementById('basket-add-select');
   const sellable = cat.filter(p => p.is_catalogue);
   sel.innerHTML = (sellable.length ? sellable : cat)
-    .map(p => `<option value="${escB(p.model_name)}">${escB(p.model_name)}${p.price_sar ? ` — SAR ${Number(p.price_sar).toLocaleString('en-US')}` : ''}</option>`).join('');
+    .map(p => `<option value="${escB(p.model_name)}">${escB(p.model_name)}${(window.ACCESS.owner && p.price_sar) ? ` — SAR ${Number(p.price_sar).toLocaleString('en-US')}` : ''}</option>`).join('');
 
   document.getElementById('basket-error').style.display = 'none';
   renderBasketLines();
@@ -8539,7 +8621,7 @@ function renderBasketLines() {
         <div style="display:flex;align-items:center;gap:10px;">
           <div style="flex:1;">
             <div style="font-weight:600;font-size:13px;">${escB(l.model)}</div>
-            <div style="font-size:11px;color:var(--muted);">${l.unit_price != null ? 'SAR ' + Number(l.unit_price).toLocaleString('en-US') + ' each' : 'price n/a'}${l.is_serialized ? '' : ' · no warranty'}</div>
+            <div style="font-size:11px;color:var(--muted);">${(window.ACCESS.owner && l.unit_price != null) ? 'SAR ' + Number(l.unit_price).toLocaleString('en-US') + ' each' : ''}${l.is_serialized ? '' : ' · no warranty'}</div>
           </div>
           <button class="btn btn-ghost btn-sm" onclick="basketLineQty(${i},-1)" style="width:30px;">−</button>
           <span style="min-width:22px;text-align:center;font-weight:700;">${l.qty}</span>
@@ -8557,7 +8639,9 @@ function renderBasketLines() {
   const units = basketEditState.lines.reduce((s, l) => s + l.qty, 0);
   const promo = basketEditState.promo;
   const discount = promo ? basketPromoDiscountFor(basketEditState.lines, promo) : 0;
-  document.getElementById('basket-total-row').innerHTML = discount > 0
+  document.getElementById('basket-total-row').innerHTML = !window.ACCESS.owner
+    ? `${units} unit${units !== 1 ? 's' : ''}${promo ? ' · promo ' + escB(promo.code) + ' applied' : ''}`
+    : discount > 0
     ? `Subtotal: SAR ${total.toLocaleString('en-US')} (${units} unit${units !== 1 ? 's' : ''})<br>`
       + `<span style="color:#0d7a63;">Discount (${escB(promo.code)}): − SAR ${discount.toLocaleString('en-US')}</span><br>`
       + `Total: SAR ${Math.max(0, total-discount).toLocaleString('en-US')}`
@@ -11489,8 +11573,12 @@ const ADMIN_PERM_KEYS = [
   { key: 'analytics',     label: 'Analytics — business performance dashboard' },
   { key: 'reports',       label: 'Reports — Sales Report' },
   { key: 'team',          label: 'Team — User Management, Manage Access, Activity Log' },
-  { key: 'settings',      label: 'Settings — Availability Slots, Products, Promo Codes, SMS Settings' },
-  { key: 'finance',       label: 'Finance — Invoices, Incentives, Incentive Report, ZATCA status/reporting' },
+  // Products, Promo Codes, Invoices, Incentives, Incentive Report and ZATCA are
+  // now Master-Admin-only regardless of these two toggles (money is hidden
+  // from every non-owner admin) — their labels say so rather than silently
+  // becoming no-ops the owner wouldn't notice while granting them.
+  { key: 'settings',      label: 'Settings — Availability Slots, SMS Settings (Products/Promo Codes are Master Admin only)' },
+  { key: 'finance',       label: 'Finance — currently grants nothing: Invoices, Incentives, Incentive Report and ZATCA are Master Admin only' },
   { key: 'integrations',  label: 'Integrations — ZATCA onboarding/seller details, WhatsApp automation & templates' }
 ];
 let adminPermModalEmail = null;
@@ -14570,12 +14658,11 @@ async function loadOverview() {
   const bodyEl = document.getElementById('overview-body');
   const todayISO = W ? W.localDateISO(new Date()) : new Date().toISOString().slice(0,10);
   const monthKey = todayISO.slice(0, 7);
-  const canFinance = can('finance');
-
-  // Pull in parallel — each is independent. Revenue is finance-gated (RLS
-  // would 403 an unpermissioned admin anyway) so it's only fetched when the
-  // signed-in admin actually has 'finance', matching the rest of the app's
-  // can()-gated-data convention rather than fetching then hiding.
+  // Revenue is owner-only (not just 'finance' — a non-owner admin can hold
+  // 'finance' purely to use Invoices/Incentives operationally, which no
+  // longer implies seeing money anywhere). Only fetched at all when owner,
+  // so invoices.total never reaches a non-owner's browser in the first place.
+  const canFinance = window.ACCESS.owner;
   const [bk, wr, fu, lfu, inv, inst] = await Promise.all([
     dbAdmin.from('bookings').select('id, customer_name, customer_phone, status, booking_type, slot_date, slot_hour, city_name, installer_id, slot_id, installers(name)'),
     dbAdmin.from('warranties').select('id, qr_code, product_type, filter_expiry, service_expiry, warranty_expiry, status, service_opted_out, customers(name, phone)'),
@@ -14709,11 +14796,15 @@ async function loadOverview() {
   // Quick links — one per permission area the signed-in admin actually has,
   // reusing PANEL_PERM's own keys rather than a parallel permission list.
   const quickLinks = [
-    { perm: 'analytics', label: 'Analytics', panel: 'analytics' },
-    { perm: 'reports', label: 'Reports', panel: 'salesreport' },
-    { perm: 'team', label: 'Team', panel: 'installers' },
-    { perm: 'settings', label: 'Settings', panel: 'products' }
-  ].filter(l => can(l.perm));
+    { label: 'Analytics', panel: 'analytics' },
+    { label: 'Reports', panel: 'salesreport' },
+    { label: 'Team', panel: 'installers' },
+    { label: 'Settings', panel: 'products' }
+  // Gate on the target PANEL_PERM, not a raw permission string — 'products'
+  // is now '__owner_only__' (see PANEL_PERM above), so this must agree with
+  // showPanel()'s own guardPanelPermission() check, not just the 'settings'
+  // key a non-owner admin might still hold for slots/sms-settings.
+  ].filter(l => can(PANEL_PERM[l.panel]));
   const quickLinksHtml = quickLinks.length ? `
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
       ${quickLinks.map(l => `<button class="btn btn-ghost btn-sm" onclick="showPanel('${l.panel}', navElFor('${l.panel}'))">${esc(l.label)} →</button>`).join('')}
