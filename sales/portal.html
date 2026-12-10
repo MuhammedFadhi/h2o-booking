@@ -695,6 +695,7 @@
         <button type="button" data-an-period="last6m">6 months</button>
         <button type="button" data-an-period="ytd">This year</button>
       </div>
+      <button class="btn btn-ghost" id="an-export-btn" type="button" style="margin-top:10px;">Export CSV</button>
     </div>
     <div class="stats-row" id="an-kpis"></div>
     <div class="card"><h2>Bookings by status</h2><div id="an-status"></div></div>
@@ -870,6 +871,56 @@
   }
 
   let anPeriod = 'last30';
+  let anLastData = null;
+
+  // CSV export of the sales user's own analytics (counts only — the server
+  // never computes/returns any money field for this endpoint, see
+  // api/sales/analytics.js, so there is nothing money-shaped to strip here).
+  function csvEscape(v) {
+    const s = String(v == null ? '' : v);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function exportAnalyticsCSV() {
+    if (!anLastData) return;
+    const d = anLastData;
+    const lines = [['Section', 'Label', 'Value'].join(',')];
+    const add = (section, label, value) => lines.push([csvEscape(section), csvEscape(label), csvEscape(value)].join(','));
+    add('Summary', 'Period', d.periodLabel || anPeriod);
+    add('Summary', 'Total bookings', d.totalBookings ?? 0);
+    add('Summary', 'Installed', d.installed ?? 0);
+    add('Summary', 'Cancelled', d.cancelled ?? 0);
+    add('Summary', 'Active warranties', d.activeWarr ?? 0);
+    add('Summary', 'Due soon', d.dueSoon ?? 0);
+    add('Summary', 'Completion rate %', d.completionRate ?? '');
+    add('Summary', 'Cancellation rate %', d.cancellationRate ?? '');
+    add('Summary', 'Avg days to convert', d.avgDaysToConvert ?? '');
+    Object.entries(d.statusBreakdown || {}).forEach(([k, v]) => add('Bookings by status', k, v));
+    Object.entries(d.paymentMethods || {}).forEach(([k, v]) => add('Payment methods', k, v));
+    Object.entries(d.referralSources || {}).forEach(([k, v]) => add('Booking sources', k, v));
+    Object.entries(d.citiesBreakdown || {}).forEach(([k, v]) => add('Top cities', k, v));
+    Object.entries(d.topProducts || {}).forEach(([k, v]) => add('Top products', k, v));
+    Object.entries(d.lostReasons || {}).forEach(([k, v]) => add('Top lost reasons', k, v));
+    (d.conversionBySource || []).forEach((s) => add('Conversion by source', s.source, s.converted));
+    (d.installerWorkload || []).forEach((w) => add('Installer workload', w.name, w.completed));
+    const f = d.leadFunnel || {};
+    add('Lead funnel', 'Leads', f.leads ?? 0); add('Lead funnel', 'In progress', f.inProgress ?? 0);
+    add('Lead funnel', 'Converted', f.converted ?? 0); add('Lead funnel', 'Installed', f.installed ?? 0);
+    if (d.leadConversion?.rate != null) add('Lead funnel', 'Conversion rate %', d.leadConversion.rate);
+    const exp = d.warrantyExpiring || {};
+    add('Warranties expiring', 'Overdue', exp.overdue ?? 0); add('Warranties expiring', 'Due in 30 days', exp.d30 ?? 0);
+    add('Warranties expiring', 'Due in 60 days', exp.d60 ?? 0); add('Warranties expiring', 'Due in 90 days', exp.d90 ?? 0);
+    const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    (d.heatmap || []).forEach((h) => add('Booking demand', `${WD[h.weekday] || h.weekday} ${h.hour}:00`, h.count));
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `my-analytics-${anPeriod}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  }
+  $('an-export-btn').addEventListener('click', exportAnalyticsCSV);
+
   function anCountRowsHtml(obj, emptyText) {
     const entries = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]);
     if (!entries.length) return `<div class="an-empty">${esc(emptyText)}</div>`;
@@ -889,6 +940,7 @@
       $('an-status').innerHTML = `<div class="an-empty">${esc(e.message || 'Could not load analytics.')}</div>`;
       return;
     }
+    anLastData = data;
 
     $('an-kpis').innerHTML = `
       <div class="stat-tile"><span class="stat-num">${data.totalBookings ?? 0}</span><span class="stat-label">Bookings</span></div>

@@ -5972,7 +5972,12 @@ function renderBookingsTable() {
     // Same text as before (ref + who created it), just relocated onto the
     // Booking cell's own second line instead of a separate column — no
     // "-" placeholder when there's no NB number, per the "by …" only case.
-    const bookingLine2 = ref2 ? `${escB(ref2)} · by ${escB(createdByText)}` : `by ${escB(createdByText)}`;
+    // ref2 is sometimes just the "-" separator from the dual-sequence
+    // reference format ("SW-123 - AMC 4") with no real second token — for
+    // non-owners this used to show as a stray "-" before "by …"; owners'
+    // text is left exactly as before.
+    const ref2Clean = window.ACCESS.owner ? ref2 : (ref2 && ref2 !== '-' ? ref2 : '');
+    const bookingLine2 = ref2Clean ? `${escB(ref2Clean)} · by ${escB(createdByText)}` : `by ${escB(createdByText)}`;
     const statusHtml = `<span class="sd-status ${statusTone}">${statusTone === 'done' ? ICON_CHECK : ''}${getStatusLabel(b.status, b.booking_type)}</span>`;
     const actionsHtml = `
           <button class="sd-icon-btn" onclick="viewBooking('${b.id}')" title="View booking" aria-label="View booking">${ICON_EYE}</button>
@@ -6016,6 +6021,7 @@ function renderBookingsTable() {
           <button class="sd-icon-btn" onclick="editBookingProduct('${b.id}')" title="Edit product" aria-label="Edit product">${ICON_PENCIL}</button>
         </div>
         ${b.promo_code ? (() => { const pc = W.colorForCode(b.promo_code); return `<span class="sd-pill" style="color:${pc.fg};background:${pc.bg};margin-top:2px;" title="${b.discount_amount ? `− SAR ${Number(b.discount_amount).toLocaleString('en-US')}` : 'Promo applied'}">${escB(b.promo_code)}</span>`; })() : ''}
+        ${(window.ACCESS.owner && b.order_total == null && b.status !== 'cancelled') ? `<span class="sd-pill" style="color:#92400E;background:#FEF3C7;margin-top:2px;" title="No charge set yet for this visit">Charge pending</span>` : ''}
       </td>
       <td data-label="City"><span class="sd-clamp2">${escB(b.city_name || '—')}</span></td>
       <td data-label="Sales agent">${salesAgentDropdown(b)}</td>
@@ -7151,7 +7157,7 @@ function renderAmcTable() {
     <div style="overflow-x:auto;">
     <table class="data-table">
       <thead><tr>
-        <th>#</th><th>Unit</th><th>Customer</th><th>Period</th><th>Amount Paid</th><th>Status</th><th>Actions</th>
+        <th>#</th><th>Unit</th><th>Customer</th><th>Period</th>${window.ACCESS.owner ? '<th>Amount Paid</th>' : ''}<th>Status</th><th>Actions</th>
       </tr></thead>
       <tbody>
         ${rows.map((c, i) => {
@@ -7171,7 +7177,7 @@ function renderAmcTable() {
               <div style="font-size:11px;color:var(--muted);">${escB(displayPhoneAdmin(c.customers?.phone || ''))}</div>
             </td>
             <td style="font-size:12px;">${formatDateShort(c.start_date)} → ${formatDateShort(c.end_date)}</td>
-            <td>${window.ACCESS.owner ? 'SAR ' + Number(c.amount_paid).toFixed(0) : '—'}${savings}</td>
+            ${window.ACCESS.owner ? `<td>SAR ${Number(c.amount_paid).toFixed(0)}${savings}</td>` : ''}
             <td><span style="background:${color}1A;color:${color};font-size:11px;font-weight:700;padding:3px 8px;border-radius:9px;">${label}</span></td>
             <td style="white-space:nowrap;">
               ${window.ACCESS.owner ? `<button class="btn btn-ghost btn-sm" onclick="openAmcModal('${c.id}')" title="Edit">${ICON_PENCIL}</button>` : ''}
@@ -8159,11 +8165,12 @@ async function viewBooking(bookingId) {
           <div><span style="color:var(--muted);">Invoiced: </span><strong>${b.invoiced_at ? sdDate(b.invoiced_at) : '—'}</strong></div>
         </div>
       </div>
-      ${(b.promo_code || b.payment_method || b.invoice_number || (window.ACCESS.owner && b.order_total != null)) ? `
+      ${(b.promo_code || b.payment_method || b.invoice_number || window.ACCESS.owner) ? `
       <div class="sd-bk-block">
         <div class="sd-bk-title">Payment & Invoice</div>
         <div style="display:grid; gap:8px; font-size:14px;">
           ${(window.ACCESS.owner && b.order_total != null) ? `<div><span style="color:var(--muted);">Order total: </span><strong>SAR ${Number(b.order_total).toLocaleString('en-US')}</strong></div>` : ''}
+          ${(window.ACCESS.owner && b.order_total == null && b.status !== 'cancelled') ? `<div><span style="font-size:11px;color:#92400E;background:#FEF3C7;padding:2px 9px;border-radius:20px;font-weight:700;">Charge pending</span></div>` : ''}
           ${b.promo_code ? `<div><span style="color:var(--muted);">Promo: </span><strong>${W.esc(b.promo_code)}</strong>${(window.ACCESS.owner && b.discount_amount) ? ` <span style="color:#0d7a63;">(− SAR ${Number(b.discount_amount).toLocaleString('en-US')})</span>` : ''}</div>` : ''}
           ${b.payment_method ? `<div><span style="color:var(--muted);">Paid via: </span><strong>${W.esc(prettyMethod(b.payment_method))}</strong></div>` : ''}
           ${b.invoice_number ? `<div><span style="color:var(--muted);">Invoice #: </span><strong>${W.esc(b.invoice_number)}</strong></div>` : ''}
@@ -15649,7 +15656,7 @@ async function loadAnalytics() {
           { panel: 'warranties', tooltip: `View ${ldNf.format(data.activeWarr)} active units`, fn: () => anGoto('warranties', () => setWarrantyFilter('an_active')) })}
 
         <article class="rf-card rf-s8 rf-h-chart" aria-labelledby="an-trend">
-          <div class="rf-card-h"><div><div class="rf-card-t" id="an-trend">Installs &amp; revenue trend</div><div class="rf-card-s">hover a bar for revenue, click to view that period's bookings</div></div>
+          <div class="rf-card-h"><div><div class="rf-card-t" id="an-trend">${window.ACCESS.owner ? 'Installs &amp; revenue trend' : 'Installs trend'}</div><div class="rf-card-s">${window.ACCESS.owner ? "hover a bar for revenue, click to view that period's bookings" : "click to view that period's bookings"}</div></div>
             ${anViewAll('bookings', 'Bookings', () => anGoto('bookings', () => { window.__anBkExtra = { statusIn: ['installed', 'completed'], createdFrom: pr.from, createdTo: pr.to }; }))}</div>
           <div class="rf-chart" id="an-trend-chart"></div>
         </article>
