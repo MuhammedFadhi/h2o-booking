@@ -2556,7 +2556,11 @@
     renderBasket();
     await Promise.all([loadCatalogue(), loadRegions(), fetchMine(), fetchLeads()]);
     Wallet.load().then(showWalletDue).catch(() => {});
+    // Analytics must load here too: My Dashboard is the landing pane and
+    // this init() renders it directly (no showView('dashboard') call, which
+    // is the only other place that triggers loadAnalyticsView()).
     loadDashboard();
+    loadAnalyticsView();
   })();
 </script>
 </body>

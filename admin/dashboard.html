@@ -5045,8 +5045,12 @@ window.addEventListener('DOMContentLoaded', async () => {
     restorePanelFromURL();
     if (savedPanel !== 'bookings') loadBookings(); // still needed in the background (KPI cards, global search)
   } else {
-    // Overview and Bookings don't depend on each other — load together.
-    await Promise.all([loadOverview(), loadBookings()]);
+    // Overview, Analytics and Bookings don't depend on each other — load
+    // together. Analytics must run here too: this branch renders Overview
+    // directly (no showPanel('overview') call, which is the only other
+    // place that triggers loadAnalytics()) on first login and on any reload
+    // that lands back on the Dashboard.
+    await Promise.all([loadOverview(), loadAnalytics(), loadBookings()]);
   }
   setDefaultDate();
 });
