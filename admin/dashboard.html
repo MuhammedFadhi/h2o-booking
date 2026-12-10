@@ -4891,7 +4891,7 @@ const PANEL_PERM = {
   amc: null,
   customers: null,
   reports: null,
-  analytics: 'analytics',
+  analytics: null, // open to every signed-in admin; money fields are redacted server-side for non-owners instead (see api/admin/insights.js)
   salesreport: 'reports',
   increport: 'reports', // reads incentive_earnings, which v131 SQL allows for 'reports' OR 'finance'
   products: 'settings',
@@ -15222,6 +15222,7 @@ function anEmptyBox(icon, title, sub) {
 }
 
 function anHero(data) {
+  if (data.revenue === undefined) return ''; // money redacted server-side (non-owner) — hide the card cleanly, don't render a blank/zero one
   const revV = anDrill('invoices', `View ${ldNf.format(data.invoiceCount || 0)} invoices`, () => anGotoInvoices(''), `<span class="rf-hero-v num">${escB(fmtSAR(data.revenue))}</span>`);
   return `<article class="rf-card rf-hero rf-s4" aria-label="Revenue including VAT">
     <div class="rf-hero-top"><span class="rf-hero-ic">${ldIcon('chart')}</span>Revenue incl. VAT<span class="rf-hero-since">${escB(data.periodLabel || '')}</span></div>
@@ -15353,8 +15354,18 @@ function anSalesLeaderboardHtml(rows) {
   if (!rows.length) return `<div class="rf-sched-empty">${ldIcon('user')}<b>No sales activity yet</b><span>Bookings with a sales agent appear here.</span></div>`;
   const canOpen = can(PANEL_PERM.salesreport);
   const { from, to } = anPeriodRange();
+  // Money redacted server-side (non-owner): rows then carry only
+  // name/bookings/installed — show a 2-column, counts-only table instead of
+  // the Revenue/Avg order/Share columns, via an inline grid override scoped
+  // to just these rows (the shared .rf-sch-row CSS class is used elsewhere
+  // and must not change).
+  const showMoney = rows[0].revenue !== undefined;
+  const rowStyle = showMoney ? '' : ' style="grid-template-columns:96px minmax(120px,1fr);"';
+  const head = showMoney
+    ? '<div>Bookings</div><div>Agent</div><div>Revenue</div><div>Avg order</div><div>Share</div>'
+    : '<div>Bookings</div><div>Agent</div>';
   return `<div class="rf-sched" role="table" aria-label="Sales leaderboard">
-    <div class="rf-sch-row rf-sch-head" role="row"><div>Bookings</div><div>Agent</div><div>Revenue</div><div>Avg order</div><div>Share</div></div>
+    <div class="rf-sch-row rf-sch-head" role="row"${rowStyle}>${head}</div>
     ${rows.map((r) => {
       const isDirect = r.name === 'Direct (no agent)';
       // ldInitials() reads "Direct (no agent)" as two words and returns "D("
@@ -15362,14 +15373,15 @@ function anSalesLeaderboardHtml(rows) {
       const avatar = isDirect ? '—' : escB(ldInitials(r.name));
       const rowContent = `
       <div class="c-time"><b class="num">${ldNf.format(r.bookings)}</b><small>${r.installed} installed</small></div>
-      <div class="rf-person"><span class="rf-av">${avatar}</span><div><div class="rf-p-name" title="${escB(r.name)}">${escB(r.name)}</div></div></div>
+      <div class="rf-person"><span class="rf-av">${avatar}</span><div><div class="rf-p-name" title="${escB(r.name)}">${escB(r.name)}</div></div></div>` +
+      (showMoney ? `
       <div><b class="num">${escB(fmtSAR(r.revenue))}</b></div>
       <div><b class="num">${escB(fmtSAR(r.avgOrder))}</b></div>
-      <div><b class="num">${fmtPct(r.share)}</b></div>`;
-      if (!canOpen) return `<div role="row" class="rf-sch-row">${rowContent}</div>`;
+      <div><b class="num">${fmtPct(r.share)}</b></div>` : '');
+      if (!canOpen) return `<div role="row" class="rf-sch-row"${rowStyle}>${rowContent}</div>`;
       const agentVal = isDirect ? '__direct__' : r.name;
       const key = anRegisterDrill(() => anGoto('salesreport', () => { window.__anSrExtra = { agent: agentVal, from: from ? zatcaDay(from) : '', to: to ? zatcaDay(to) : '' }; }));
-      return `<div role="row" class="rf-sch-row an-drill" tabindex="0" title="View ${escB(r.name)} in Sales Report" data-an-drill="${key}">${rowContent}</div>`;
+      return `<div role="row" class="rf-sch-row an-drill" tabindex="0" title="View ${escB(r.name)} in Sales Report" data-an-drill="${key}"${rowStyle}>${rowContent}</div>`;
     }).join('')}</div>`;
 }
 
@@ -15434,7 +15446,7 @@ function analyticsSkeletonHTML() {
 // chart primitives second, once their containers exist and have a size.
 function anDrawCharts(data) {
   const trend = data.trend || [];
-  const heroEl = document.getElementById('an-hero-spark');
+  const heroEl = document.getElementById('an-hero-spark'); // absent when anHero() hid the card (money redacted) — no-op below
   if (heroEl) ldSparkArea(heroEl, trend.length ? trend.map((t) => t.rev) : [0, 0]);
   const trendEl = document.getElementById('an-trend-chart');
   if (trendEl) {
@@ -15443,7 +15455,7 @@ function anDrawCharts(data) {
       aria: 'Installs per period', empty: 'No bookings in this period',
       tip: (i) => ({ title: trend[i].label, rows: [
         { color: '#1D3566', label: 'Installed', value: ldNf.format(trend[i].count) },
-        { color: '#0F766E', label: 'Revenue', value: fmtSAR(trend[i].rev) }
+        ...(trend[i].rev === undefined ? [] : [{ color: '#0F766E', label: 'Revenue', value: fmtSAR(trend[i].rev) }])
       ] })
     });
     anWireTrendDrill(trendEl, trend);
@@ -15540,7 +15552,7 @@ async function loadAnalytics() {
           { panel: 'bookings', tooltip: `View ${ldNf.format(data.totalBookings)} bookings`, fn: () => anGoto('bookings', () => { window.__anBkExtra = { createdFrom: pr.from, createdTo: pr.to }; }) })}
         ${anKpiTile('check', 'Installed', ldNf.format(data.installed), data.totalBookings ? `${fmtPct((data.installed / data.totalBookings) * 100)} of bookings` : 'No bookings yet', data.kpiChange?.totalBookings, trend.map((t) => t.count),
           { panel: 'bookings', tooltip: `View ${ldNf.format(data.installed)} bookings`, fn: () => anGoto('bookings', () => { window.__anBkExtra = { statusIn: ['installed', 'completed'], createdFrom: pr.from, createdTo: pr.to }; }) })}
-        ${anKpiTile('chart', 'Avg order', fmtSAR(data.avgOrder), `${ldNf.format(data.invoiceCount || 0)} invoices`, data.kpiChange?.avgOrder, trend.map((t) => t.rev),
+        ${data.avgOrder === undefined ? '' : anKpiTile('chart', 'Avg order', fmtSAR(data.avgOrder), `${ldNf.format(data.invoiceCount || 0)} invoices`, data.kpiChange?.avgOrder, trend.map((t) => t.rev),
           { panel: 'invoices', tooltip: `View ${ldNf.format(data.invoiceCount || 0)} invoices`, fn: () => anGotoInvoices('') })}
         ${anKpiTile('shield', 'Warranties', ldNf.format(data.activeWarr), `${ldNf.format(data.dueSoon)} due soon / overdue`, null, [],
           { panel: 'warranties', tooltip: `View ${ldNf.format(data.activeWarr)} active units`, fn: () => anGoto('warranties', () => setWarrantyFilter('an_active')) })}
@@ -15595,7 +15607,7 @@ async function loadAnalytics() {
         </article>
 
         <article class="rf-card rf-s8 rf-h-table rf-sched-card" aria-labelledby="an-sales">
-          <div class="rf-card-h"><div><div class="rf-card-t" id="an-sales">Sales team leaderboard</div><div class="rf-card-s">by revenue, % of period revenue</div></div>
+          <div class="rf-card-h"><div><div class="rf-card-t" id="an-sales">Sales team leaderboard</div><div class="rf-card-s">${(data.salesLeaderboard || [])[0]?.revenue !== undefined ? 'by revenue, % of period revenue' : 'bookings per agent, this period'}</div></div>
             ${anViewAll('salesreport', 'Sales Report', () => anGoto('salesreport', () => { window.__anSrExtra = { agent: '', from: pr.from ? zatcaDay(pr.from) : '', to: pr.to ? zatcaDay(pr.to) : '' }; }))}</div>
           ${anSalesLeaderboardHtml(data.salesLeaderboard || [])}
         </article>
@@ -15698,14 +15710,19 @@ async function downloadMonthlyReport() {
   const now = new Date();
   const monthKey = now.toISOString().slice(0,7);
   const label = now.toLocaleString('en-US',{month:'long', year:'numeric'});
+  // Admin (non-owner) CSV: no money columns at all, same as the Analytics
+  // cards above — the .select() itself omits order_total/total/amount/
+  // vat_amount for non-owners, so those columns never reach the browser at
+  // all (not just hidden from the CSV text after being fetched).
+  const showMoney = window.ACCESS.owner;
   const [{ data: bks }, { data: invs }] = await Promise.all([
-    dbAdmin.from('bookings').select('booking_reference, customer_name, customer_phone, city_name, product_model, status, order_total, installed_at, created_at, created_by, referral_source'),
-    dbAdmin.from('invoices').select('invoice_number, total, amount, vat_amount, payment_method, created_at')
+    dbAdmin.from('bookings').select('booking_reference, customer_name, customer_phone, city_name, product_model, status,' + (showMoney ? ' order_total,' : '') + ' installed_at, created_at, created_by, referral_source'),
+    dbAdmin.from('invoices').select('invoice_number,' + (showMoney ? ' total, amount, vat_amount,' : '') + ' payment_method, created_at')
   ]);
   const monthBookings = (bks||[]).filter(b => (b.installed_at||b.created_at||'').slice(0,7) === monthKey);
   const monthInvoices = (invs||[]).filter(i => (i.created_at||'').slice(0,7) === monthKey);
-  const revenue = monthInvoices.reduce((s,i)=>s+(Number(i.total)||0),0);
-  const vat = monthInvoices.reduce((s,i)=>s+(Number(i.vat_amount)||0),0);
+  const revenue = showMoney ? monthInvoices.reduce((s,i)=>s+(Number(i.total)||0),0) : 0;
+  const vat = showMoney ? monthInvoices.reduce((s,i)=>s+(Number(i.vat_amount)||0),0) : 0;
 
   const esc = (v) => { v = v==null?'':String(v); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
   let csv = `SA'DA H2O — Monthly Report — ${label}\n\n`;
@@ -15713,12 +15730,24 @@ async function downloadMonthlyReport() {
   csv += `Total bookings this month,${monthBookings.length}\n`;
   csv += `Installed/Completed,${monthBookings.filter(b=>['installed','completed'].includes(b.status)).length}\n`;
   csv += `Invoices,${monthInvoices.length}\n`;
-  csv += `Revenue (incl VAT),SAR ${revenue.toLocaleString('en-US')}\n`;
-  csv += `VAT collected,SAR ${vat.toLocaleString('en-US')}\n\n`;
-  csv += `BOOKINGS\nReference,Customer,Phone,City,Product,Status,Total,Installed,Source,Booked by\n`;
-  monthBookings.forEach(b => { csv += [b.booking_reference,b.customer_name,b.customer_phone,b.city_name,b.product_model,b.status,b.order_total,(b.installed_at||'').slice(0,10),b.referral_source,b.created_by].map(esc).join(',')+'\n'; });
-  csv += `\nINVOICES\nInvoice #,Total,Net,VAT,Method,Date\n`;
-  monthInvoices.forEach(i => { csv += [i.invoice_number,i.total,i.amount,i.vat_amount,prettyMethod(i.payment_method),(i.created_at||'').slice(0,10)].map(esc).join(',')+'\n'; });
+  if (showMoney) {
+    csv += `Revenue (incl VAT),SAR ${revenue.toLocaleString('en-US')}\n`;
+    csv += `VAT collected,SAR ${vat.toLocaleString('en-US')}\n`;
+  }
+  csv += `\n`;
+  csv += showMoney ? `BOOKINGS\nReference,Customer,Phone,City,Product,Status,Total,Installed,Source,Booked by\n` : `BOOKINGS\nReference,Customer,Phone,City,Product,Status,Installed,Source,Booked by\n`;
+  monthBookings.forEach(b => {
+    const row = showMoney
+      ? [b.booking_reference,b.customer_name,b.customer_phone,b.city_name,b.product_model,b.status,b.order_total,(b.installed_at||'').slice(0,10),b.referral_source,b.created_by]
+      : [b.booking_reference,b.customer_name,b.customer_phone,b.city_name,b.product_model,b.status,(b.installed_at||'').slice(0,10),b.referral_source,b.created_by];
+    csv += row.map(esc).join(',')+'\n';
+  });
+  csv += showMoney ? `\nINVOICES\nInvoice #,Total,Net,VAT,Method,Date\n` : `\nINVOICES\nInvoice #,Method,Date\n`;
+  monthInvoices.forEach(i => {
+    const row = showMoney ? [i.invoice_number,i.total,i.amount,i.vat_amount,prettyMethod(i.payment_method),(i.created_at||'').slice(0,10)]
+      : [i.invoice_number,prettyMethod(i.payment_method),(i.created_at||'').slice(0,10)];
+    csv += row.map(esc).join(',')+'\n';
+  });
 
   const blob = new Blob([csv], { type:'text/csv' });
   const url = URL.createObjectURL(blob);

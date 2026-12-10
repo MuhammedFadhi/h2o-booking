@@ -196,6 +196,14 @@
     .lead-filter button { border: 0; background: none; color: var(--sp-text-2); font-size: 12px; font-weight: 600; height: 30px; padding: 0 14px; border-radius: 8px; cursor: pointer; white-space: nowrap; flex: none; }
     .lead-filter button.active { background: #fff; border-color: transparent; color: var(--sp-text); box-shadow: 0 1px 2px rgb(15 22 19/.08); }
 
+    /* Analytics — simple label/count rows (counts only, never money) */
+    .an-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--sp-border); font-size: 13px; }
+    .an-row:last-child { border-bottom: 0; }
+    .an-row .an-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--sp-bg); margin: 0 10px; overflow: hidden; }
+    .an-row .an-bar > span { display: block; height: 100%; background: var(--sp-brand-500); border-radius: 3px; }
+    .an-row b { color: var(--sp-text); }
+    .an-empty { color: var(--sp-muted); font-size: 13px; padding: 6px 0; }
+
     .bk-head { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
     .bk-head input { flex: 1; }
     .count { font-size: 12px; color: var(--sp-muted); margin: 0 4px 10px; }
@@ -464,6 +472,7 @@
   <button class="side-link" id="side-mine" type="button" data-view="mine">My Booking <span class="side-badge" id="side-count-mine"></span></button>
   <div class="side-group-title"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-6M22 20H2"/></g></svg> Report</div>
   <button class="side-link" id="side-report" type="button" data-view="report">My Report</button>
+  <button class="side-link" id="side-analytics" type="button" data-view="analytics">Analytics</button>
   <div class="side-group-title"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4z"/></g></svg> Wallet</div>
   <button class="side-link" id="side-wallet" type="button" data-view="wallet">My Wallet <span class="side-badge" id="side-wallet-due"></span></button>
 </aside>
@@ -675,6 +684,32 @@
     <div id="rp-list"></div>
   </section>
 
+  <!-- ═════════ ANALYTICS (own leads/bookings only — counts only, never
+       money; see api/sales/analytics.js) ═════════ -->
+  <section id="pane-analytics" hidden>
+    <div class="card">
+      <h2>Analytics</h2>
+      <div class="lead-filter" id="an-period-ctl" role="group" aria-label="Period">
+        <button type="button" data-an-period="last30" class="active">30 days</button>
+        <button type="button" data-an-period="last90">90 days</button>
+        <button type="button" data-an-period="last6m">6 months</button>
+        <button type="button" data-an-period="ytd">This year</button>
+      </div>
+    </div>
+    <div class="stats-row" id="an-kpis"></div>
+    <div class="card"><h2>Bookings by status</h2><div id="an-status"></div></div>
+    <div class="card"><h2>Lead funnel</h2><div id="an-funnel"></div></div>
+    <div class="card"><h2>Conversion by source</h2><div id="an-convsrc"></div></div>
+    <div class="card"><h2>Top lost reasons</h2><div id="an-lost"></div></div>
+    <div class="card"><h2>Booking demand — weekday × hour (top slots)</h2><div id="an-heat"></div></div>
+    <div class="card"><h2>Installer workload (own bookings)</h2><div id="an-installers"></div></div>
+    <div class="card"><h2>Warranties expiring</h2><div id="an-warr"></div></div>
+    <div class="card"><h2>Top cities</h2><div id="an-cities"></div></div>
+    <div class="card"><h2>Booking sources</h2><div id="an-srcs"></div></div>
+    <div class="card"><h2>Top products</h2><div id="an-prods"></div></div>
+    <div class="card"><h2>Payment methods</h2><div id="an-pay"></div></div>
+  </section>
+
   <!-- ═════════ MY WALLET (shared/wallet.js) ═════════ -->
   <section id="pane-wallet" hidden></section>
 
@@ -814,6 +849,84 @@
     if (!r.ok) { const e = new Error(body.error || 'Something went wrong. Please try again.'); e.status = r.status; throw e; }
     return body;
   }
+
+  // ── Analytics (own leads/bookings only — counts only, never money) ─────────
+  // /api/sales/analytics is a separate endpoint (see api/sales/analytics.js),
+  // same session-token pattern as api()/waApi() above. The server never
+  // computes or returns revenue/avg-order/leaderboard fields at all, so there
+  // is nothing money-shaped to hide here — every render below is counts only.
+  async function anApi(action, extra) {
+    const { data: { session } } = await db.auth.getSession();
+    if (!session) { window.location.href = '../admin/login.html'; throw new Error('Please sign in.'); }
+    const r = await fetch('/api/sales/analytics', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token },
+      body: JSON.stringify({ action, ...(extra || {}) })
+    });
+    const body = await r.json().catch(() => ({}));
+    if (r.status === 401) { await db.auth.signOut(); window.location.href = '../admin/login.html'; throw new Error(body.error || 'Please sign in.'); }
+    if (!r.ok) { const e = new Error(body.error || 'Something went wrong. Please try again.'); e.status = r.status; throw e; }
+    return body;
+  }
+
+  let anPeriod = 'last30';
+  function anCountRowsHtml(obj, emptyText) {
+    const entries = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]);
+    if (!entries.length) return `<div class="an-empty">${esc(emptyText)}</div>`;
+    const max = Math.max(1, ...entries.map((e) => e[1]));
+    return entries.map(([label, count]) => `
+      <div class="an-row"><span>${esc(label)}</span><span class="an-bar"><span style="width:${Math.round((count / max) * 100)}%"></span></span><b>${count}</b></div>`).join('');
+  }
+
+  async function loadAnalyticsView() {
+    ['an-status','an-funnel','an-convsrc','an-lost','an-heat','an-installers','an-warr','an-cities','an-srcs','an-prods','an-pay'].forEach((id) => {
+      $(id).innerHTML = '<div class="an-empty">Loading…</div>';
+    });
+    $('an-kpis').innerHTML = '';
+    let data;
+    try { data = await anApi('analytics', { period: anPeriod }); }
+    catch (e) {
+      $('an-status').innerHTML = `<div class="an-empty">${esc(e.message || 'Could not load analytics.')}</div>`;
+      return;
+    }
+
+    $('an-kpis').innerHTML = `
+      <div class="stat-tile"><span class="stat-num">${data.totalBookings ?? 0}</span><span class="stat-label">Bookings</span></div>
+      <div class="stat-tile"><span class="stat-num">${data.installed ?? 0}</span><span class="stat-label">Installed</span></div>
+      <div class="stat-tile"><span class="stat-num">${data.activeWarr ?? 0}</span><span class="stat-label">Active Warranties</span></div>
+      <div class="stat-tile"><span class="stat-num">${data.leadConversion?.rate != null ? data.leadConversion.rate + '%' : '–'}</span><span class="stat-label">Lead Conversion</span></div>`;
+
+    $('an-status').innerHTML = anCountRowsHtml(data.statusBreakdown, 'No bookings in this period.');
+
+    const f = data.leadFunnel || { leads: 0, inProgress: 0, converted: 0, installed: 0 };
+    $('an-funnel').innerHTML = anCountRowsHtml({ Leads: f.leads, 'In progress': f.inProgress, Converted: f.converted, Installed: f.installed }, 'No leads in this period.');
+
+    const convSrc = {}; (data.conversionBySource || []).forEach((s) => { convSrc[s.source] = s.converted; });
+    $('an-convsrc').innerHTML = anCountRowsHtml(convSrc, 'No leads in this period.');
+
+    $('an-lost').innerHTML = anCountRowsHtml(data.lostReasons, 'No lost leads in this period.');
+
+    const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const heat = {}; (data.heatmap || []).forEach((h) => { heat[`${WD[h.weekday] || h.weekday} ${h.hour}:00`] = h.count; });
+    const heatTop = Object.fromEntries(Object.entries(heat).sort((a, b) => b[1] - a[1]).slice(0, 8));
+    $('an-heat').innerHTML = anCountRowsHtml(heatTop, 'No scheduled slots in this period.');
+
+    $('an-installers').innerHTML = anCountRowsHtml(Object.fromEntries((data.installerWorkload || []).map((w) => [w.name, w.completed])), 'No completed jobs in this period.');
+
+    const exp = data.warrantyExpiring || { overdue: 0, d30: 0, d60: 0, d90: 0 };
+    $('an-warr').innerHTML = anCountRowsHtml({ Overdue: exp.overdue, 'Due in 30 days': exp.d30, 'Due in 60 days': exp.d60, 'Due in 90 days': exp.d90 }, 'No active warranties.');
+
+    $('an-cities').innerHTML = anCountRowsHtml(data.citiesBreakdown, 'No bookings in this period.');
+    $('an-srcs').innerHTML = anCountRowsHtml(data.referralSources, 'No bookings in this period.');
+    $('an-prods').innerHTML = anCountRowsHtml(data.topProducts, 'No bookings in this period.');
+    $('an-pay').innerHTML = anCountRowsHtml(data.paymentMethods, 'No invoices in this period.');
+  }
+
+  document.querySelectorAll('#an-period-ctl button').forEach((b) => b.addEventListener('click', () => {
+    anPeriod = b.dataset.anPeriod;
+    document.querySelectorAll('#an-period-ctl button').forEach((x) => x.classList.toggle('active', x === b));
+    loadAnalyticsView();
+  }));
 
   // ── WhatsApp show/hide (browser-only, per sales user id) ────────────────────
   // Wrapped in try/catch: a storage failure (private mode, quota, etc.) must
@@ -965,7 +1078,7 @@
   }
 
   // ── tabs ───────────────────────────────────────────────────────────────────
-  const VIEWS = ['dashboard', 'new', 'mine', 'lead-add', 'lead-mine', 'report', 'wallet', 'whatsapp'];
+  const VIEWS = ['dashboard', 'new', 'mine', 'lead-add', 'lead-mine', 'report', 'wallet', 'whatsapp', 'analytics'];
   function showView(name) {
     if (!VIEWS.includes(name)) name = 'dashboard';
     if (name === 'whatsapp' && !isWaVisible()) name = 'dashboard'; // hidden via the My Profile switch — never land on it directly
@@ -977,6 +1090,7 @@
     $('pane-report').hidden = name !== 'report';
     $('pane-wallet').hidden = name !== 'wallet';
     $('pane-whatsapp').hidden = name !== 'whatsapp';
+    $('pane-analytics').hidden = name !== 'analytics';
     $('side-dashboard').classList.toggle('active', name === 'dashboard');
     $('side-wallet').classList.toggle('active', name === 'wallet');
     $('side-new').classList.toggle('active', name === 'new');
@@ -985,6 +1099,7 @@
     $('side-lead-mine').classList.toggle('active', name === 'lead-mine');
     $('side-report').classList.toggle('active', name === 'report');
     $('side-whatsapp').classList.toggle('active', name === 'whatsapp');
+    $('side-analytics').classList.toggle('active', name === 'analytics');
     $('stats-row').hidden = !(name === 'new' || name === 'mine');   // booking totals only apply on the Add/My Booking views
     if (name === 'dashboard') loadDashboard();
     if (name === 'mine') loadMine();
@@ -992,6 +1107,7 @@
     if (name === 'report') loadReportView();
     if (name === 'wallet') Wallet.render($('pane-wallet')).then(showWalletDue);
     if (name === 'whatsapp') loadWaConversations(); else stopWaPolling();
+    if (name === 'analytics') loadAnalyticsView();
     closeSidebar();
     window.scrollTo(0, 0);
   }

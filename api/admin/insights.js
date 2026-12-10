@@ -380,9 +380,22 @@ module.exports = async function handler(req, res) {
     const { action, period } = req.body || {};
 
     if (action === 'analytics') {
-      requirePerm(ctx, 'analytics');
+      // Open to any signed-in admin or owner (no longer gated on the
+      // 'analytics' permission) — money fields are stripped below for
+      // everyone except Master Admin (owner_emails). The browser never
+      // receives them; this is not a UI-hiding trick.
       const data = await computeAnalytics(ctx.admin, PERIODS[period] ? period : 'last30');
-      return res.status(200).json({ ok: true, ...data });
+      if (!ctx.isOwner) {
+        delete data.revenue;
+        delete data.vatCollected;
+        delete data.avgOrder;
+        if (data.kpiChange) { delete data.kpiChange.revenue; delete data.kpiChange.avgOrder; }
+        if (Array.isArray(data.trend)) data.trend.forEach((t) => { delete t.rev; });
+        if (Array.isArray(data.salesLeaderboard)) {
+          data.salesLeaderboard = data.salesLeaderboard.map((r) => ({ name: r.name, bookings: r.bookings, installed: r.installed }));
+        }
+      }
+      return res.status(200).json({ ok: true, isOwner: ctx.isOwner, ...data });
     }
 
     if (action === 'sales-report') {
