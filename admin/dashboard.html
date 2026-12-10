@@ -2241,10 +2241,8 @@
     <img class="logo-emblem" src="../assets/sada-emblem.png" alt="SA'DA H₂O" width="32" height="32">
   </div>
   <nav class="nav">
-    <div class="nav-item active" tabindex="0" role="button" aria-label="Overview" onclick="showPanel('overview', this)">
-      <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M5 12H3l9-9l9 9h-2M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/><path d="M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6"/></g></svg></span><span class="nav-label">Overview</span></div>
-    <div class="nav-item" tabindex="0" role="button" aria-label="Analytics" id="nav-analytics" onclick="showPanel('analytics', this)" style="display:none;">
-      <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 13a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zm12-4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1zM9 5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1zM4 20h14"/></svg></span><span class="nav-label">Analytics</span></div>
+    <div class="nav-item active" tabindex="0" role="button" aria-label="Dashboard" onclick="showPanel('overview', this)">
+      <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M5 12H3l9-9l9 9h-2M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/><path d="M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6"/></g></svg></span><span class="nav-label">Dashboard</span></div>
 
     <div class="nav-section"><span>CRM</span></div>
     <div class="nav-item" tabindex="0" role="button" aria-label="Overview" onclick="showPanel('crm-overview', this)">
@@ -2328,7 +2326,7 @@
       <div class="topbar-brand-stack"><span class="b1">SA'DA</span><span class="b2">CRM</span></div>
       <div class="topbar-titles">
         <div class="topbar-eyebrow" id="topbar-eyebrow" aria-hidden="true"></div>
-        <div class="topbar-title" id="topbar-title">Overview</div>
+        <div class="topbar-title" id="topbar-title">Dashboard</div>
         <div class="topbar-sub" id="topbar-sub">Everything that needs your attention today</div>
       </div>
       <div class="topbar-welcome" id="topbar-welcome">
@@ -2351,7 +2349,6 @@
         <span class="topnav-label">Reports</span>
         <svg class="topnav-caret" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>
       </button>
-      <button type="button" class="topnav-tab" data-panel="analytics" title="Analytics" aria-label="Analytics"><span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 13a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zm12-4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1zM9 5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1zM4 20h14"/></svg></span><span class="topnav-label">Analytics</span></button>
       <div class="topnav-pop" id="topnav-reports-menu" role="menu" aria-label="Reports" hidden>
         <button type="button" role="menuitem" class="topnav-pop-item" data-panel="salesreport"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2m5 6h-2.5a1.5 1.5 0 0 0 0 3h1a1.5 1.5 0 0 1 0 3H10m2 0v1m0-8v1"/></g></svg><span>Sales Report</span></button>
         <button type="button" role="menuitem" class="topnav-pop-item" data-panel="increport"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16v-4m5 4V8m5 8v-6"/></g></svg><span>Incentive Report</span></button>
@@ -2461,6 +2458,9 @@
         <div class="loading"><div class="spinner"></div> Loading overview...</div>
       </div>
       <div id="overview-body"></div>
+      <div class="rf-dash" id="analytics-body">
+        <div class="loading"><div class="spinner"></div> Loading analytics...</div>
+      </div>
     </div>
 
     <div class="panel crm-overview" id="panel-crm-overview">
@@ -2554,12 +2554,6 @@
             </div>
           </section>
         </div>
-      </div>
-    </div>
-
-    <div class="panel" id="panel-analytics">
-      <div class="rf-dash" id="analytics-body">
-        <div class="loading"><div class="spinner"></div> Loading analytics...</div>
       </div>
     </div>
 
@@ -4891,7 +4885,10 @@ const PANEL_PERM = {
   amc: null,
   customers: null,
   reports: null,
-  analytics: null, // open to every signed-in admin; money fields are redacted server-side for non-owners instead (see api/admin/insights.js)
+  // 'analytics' used to be its own PANEL_PERM entry; it's now merged into the
+  // 'overview' panel (showPanel() redirects any leftover 'analytics' name to
+  // 'overview' before this lookup runs) — money fields stay redacted
+  // server-side for non-owners regardless (see api/admin/insights.js).
   salesreport: 'reports',
   // '__owner_only__' is not a real permission key — it never appears in any
   // admin_emails.permissions array, so can('__owner_only__') reduces to just
@@ -5238,8 +5235,7 @@ window.addEventListener('resize', sizeWaPanelRow);
 // NAVIGATION
 // ============================================================
 const panelTitles = {
-  overview: ['Overview', 'Everything that needs your attention today'],
-  analytics: ['Analytics', 'Business performance at a glance'],
+  overview: ['Dashboard', 'Everything that needs your attention today'],
   'crm-overview': ['CRM Overview', ''],
   bookings: ['All Bookings', 'Manage and assign installation appointments'],
   leads: ['Leads', 'Contacts sales has added, before they become a booking'],
@@ -5300,6 +5296,10 @@ document.addEventListener('click', (e) => {
 });
 
 function showPanel(name, el) {
+  // Analytics was merged into the Dashboard (ex-Overview) panel — any old
+  // link/hash/back-banner that still names 'analytics' lands on 'overview'.
+  if (name === 'analytics') name = 'overview';
+
   // Deep-link/direct-URL guard: a panel the caller lacks permission for never
   // activates, however it was reached (sidebar click, topnav, ?panel= URL).
   if ((name !== 'overview' || window.ACCESS.staff) && !guardPanelPermission(name)) return;
@@ -5338,9 +5338,8 @@ function showPanel(name, el) {
   if (!['bookings', 'warranties', 'followups'].includes(name)) url.searchParams.delete('qf');
   history.replaceState({}, '', url);
 
-  if (name === 'overview') loadOverview();
+  if (name === 'overview') { loadOverview(); loadAnalytics(); }
   if (name === 'crm-overview') loadCrmOverview();
-  if (name === 'analytics') loadAnalytics();
   if (name === 'bulksms') loadBulkSMS();
   if (name === 'slots') populateSlotCities();
   if (name === 'installers') { loadInstallers().then(() => loadInstallerPerformance()).then(() => renderInstallersTable()); loadAdmins(); loadOwners(); loadSales(); if (!document.getElementById('um-staff').hidden) window.StaffAdmin.load(); }
@@ -14803,7 +14802,6 @@ async function loadOverview() {
   // Quick links — one per permission area the signed-in admin actually has,
   // reusing PANEL_PERM's own keys rather than a parallel permission list.
   const quickLinks = [
-    { label: 'Analytics', panel: 'analytics' },
     { label: 'Reports', panel: 'salesreport' },
     { label: 'Team', panel: 'installers' },
     { label: 'Settings', panel: 'products' }
@@ -15151,10 +15149,12 @@ try { applyDensity(localStorage.getItem('sada_admin_density') || 'comfortable');
 
 // ============================================================
 // ANALYTICS — business performance, pure SVG/CSS (no external libs).
-// Figures are computed server-side (/api/admin/insights, action
-// "analytics", gated on the 'analytics' permission — see v131 + Step 3 of
-// the RBAC spec) so a non-analytics admin's browser never even fetches the
-// underlying invoice/booking/warranty rows, not just "sees zero".
+// Merged into the Dashboard (ex-Overview) panel — loadAnalytics() runs
+// alongside loadOverview() whenever showPanel('overview') fires. Figures
+// are computed server-side (/api/admin/insights, action "analytics", open
+// to any signed-in admin) with money fields deleted there for !ctx.isOwner,
+// so a non-owner admin's browser never even fetches the underlying
+// invoice/booking rows behind revenue/avgOrder, not just "sees zero".
 // ============================================================
 async function insightsCall(action, extra) {
   const { data: { session } } = await db.auth.getSession();
@@ -15211,7 +15211,7 @@ function anGoto(panel, applyFn) {
 }
 function anBackBannerHtml() {
   return `<div class="an-back-banner" style="padding:8px 20px;font-size:13px;background:var(--brand-50);border-bottom:1px solid var(--border);">
-    <a data-an-back="analytics" style="cursor:pointer;color:var(--brand-700);font-weight:600;text-decoration:none;">← Back to Analytics</a>
+    <a data-an-back="analytics" style="cursor:pointer;color:var(--brand-700);font-weight:600;text-decoration:none;">← Back to Dashboard</a>
   </div>`;
 }
 function anShowBackBanner(panel) {
@@ -15583,7 +15583,7 @@ function anWireTrendDrill(el, trend) {
 }
 let anResizeTimer = null;
 function anScheduleRedraw() {
-  if (!document.getElementById('panel-analytics')?.classList.contains('active')) return;
+  if (!document.getElementById('panel-overview')?.classList.contains('active')) return;
   clearTimeout(anResizeTimer);
   anResizeTimer = setTimeout(() => { if (window.__anLastData) anDrawCharts(window.__anLastData); }, 100);
 }
