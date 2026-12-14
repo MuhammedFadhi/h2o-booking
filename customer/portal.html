@@ -1082,7 +1082,7 @@ function renderHeroBanner(data) {
   if (!host) return;
   const typeLabel = (t) => ({ installation:'Installation', repair:'Repair', relocation:'Relocation',
     quarterly_service:'Filter Change', maintenance:'Filter Change',
-    annual_service:'Annual Service', general_service:'Service', inspection:'Inspection' })[t] || (t || 'Installation');
+    annual_service:'Annual Service', inspection:'Inspection' })[t] || (t || 'Installation');
   const upcoming = data.find(b => b.status === 'upcoming' || b.status === 'in_progress');
   if (upcoming) {
     host.innerHTML = `
@@ -1180,7 +1180,7 @@ function renderBookingCard(b) {
   // 'maintenance' is a legacy alias — the booking form now saves 'quarterly_service' (matches the admin side).
   const typeLabel = ({ installation:'Installation', repair:'Repair', relocation:'Relocation',
     quarterly_service:'Filter Change', maintenance:'Filter Change',
-    annual_service:'Annual Service', general_service:'Service', inspection:'Inspection' })[b.booking_type] || (b.booking_type || 'Installation');
+    annual_service:'Annual Service', inspection:'Inspection' })[b.booking_type] || (b.booking_type || 'Installation');
 
   return `
     <div class="booking-card">

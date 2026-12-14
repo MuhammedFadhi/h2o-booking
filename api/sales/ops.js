@@ -124,7 +124,6 @@ async function createBooking(user, body) {
   const floorNo = clean(body.floorNo, 20) || null;
   const flatNo = clean(body.flatNo, 20) || null;
   const source = clean(body.source, 40) || null;
-  const paymentMethod = ['cash', 'card', 'pos', 'bank_transfer', 'tabby', 'tamara', 'foc'].includes(body.paymentMethod) ? body.paymentMethod : null;
   const regionId = String(body.regionId || '');
   const slotId = String(body.slotId || '');
   const items = Array.isArray(body.items) ? body.items : [];
@@ -215,7 +214,6 @@ async function createBooking(user, body) {
       created_by_user: user.userId,
       sales_agent: user.name,
       referral_source: source,
-      payment_method: paymentMethod,
       product_model: primary.label,
       product_qty: primary.qty,
       order_total: subtotal,

@@ -210,6 +210,7 @@
   </div>
   <div class="tabs">
     <button class="tab active" onclick="filterTab('upcoming',this)">My Jobs <span class="badge-count" id="badge-upcoming" style="display:none;"></span></button>
+    <button class="tab" onclick="filterTab('next_day',this)">Next Day <span class="badge-count" id="badge-next-day" style="display:none;"></span></button>
     <button class="tab" onclick="filterTab('available',this)">Available <span class="badge-count" id="badge-available" style="display:none;"></span></button>
     <button class="tab" onclick="filterTab('in_progress',this)">In Progress</button>
     <button class="tab" onclick="filterTab('completed',this)">Completed</button>
@@ -303,7 +304,7 @@ function myJobsRows(rows) {
   });
 }
 
-// My visits for tomorrow (shown under Available → Tomorrow), so the installer can plan and load the van.
+// Tomorrow's assigned visits, so the installer can plan and load the van.
 function nextDayRows(rows) {
   const t = new Date(); t.setDate(t.getDate() + 1);
   const tomorrowIso = localDateISO(t);
@@ -418,21 +419,19 @@ async function manualRefresh() {
 }
 
 async function loadAll() {
-  // Available shows today, tomorrow and overdue open slots. Anything later
-  // stays out of the list until it's close enough to plan for.
+  // Available only ever shows today + overdue — a future-dated open slot isn't
+  // actionable yet, so it stays out of the list until it's actually due.
   // Overdue reaches back 3 days: a slot that passed with nobody claiming it
   // shouldn't just vanish — it still needs doing, so it stays visible (flagged
   // "Overdue" by whenBadge) for a few days before it's assumed to need office follow-up.
   const todayIso = localDateISO(new Date());
   const availSince = new Date(); availSince.setDate(availSince.getDate() - 3);
   const availSinceIso = localDateISO(availSince);
-  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowIso = localDateISO(tomorrow);
   const [mine, avail] = await Promise.all([
     db.from('bookings').select('*').eq('installer_id', installerId)
       .order('slot_date', { ascending: true }).order('slot_hour', { ascending: true }),
     db.from('bookings').select('*').is('installer_id', null).eq('status', 'upcoming')
-      .gte('slot_date', availSinceIso).lte('slot_date', tomorrowIso)
+      .gte('slot_date', availSinceIso).lte('slot_date', todayIso)
       .order('slot_date', { ascending: true }).order('slot_hour', { ascending: true })
   ]);
   myBookings = mine.data || [];
@@ -493,6 +492,11 @@ async function loadAll() {
   const upcomingBadge = document.getElementById('badge-upcoming');
   if (upcomingCount) { upcomingBadge.textContent = upcomingCount; upcomingBadge.style.display = 'inline-flex'; }
   else upcomingBadge.style.display = 'none';
+
+  const nextCount = nextDayRows(myBookings).length;
+  const nextBadge = document.getElementById('badge-next-day');
+  if (nextCount) { nextBadge.textContent = nextCount; nextBadge.style.display = 'inline-flex'; }
+  else nextBadge.style.display = 'none';
 
   if (typeof buildLocationFilter === 'function' && serviceRegions.length) buildLocationFilter();
   renderAppointments();
@@ -632,10 +636,6 @@ const JOB_TYPES = {
     label: 'ANNUAL SERVICE', bg: '#CDB4DB', fg: '#6B21A8',
     icon: `<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 28 28"><path d="M0 0h28v28H0z" fill="none"/><path fill="currentColor" d="M6.75 3h14.5C23.304 3 25 4.749 25 6.75v7.75h-.054c-.207-.654-.961-1.271-1.4-1.384L23.5 13.1V9.5h-19v11.75a2.25 2.25 0 0 0 2.25 2.25h6.65A3 3 0 0 0 13 25H6.75A3.75 3.75 0 0 1 3 21.25V6.75C3 4.712 4.72 3 6.75 3M14 25a2 2 0 0 0 3.414 1.413l3.649-3.647a4.5 4.5 0 0 0 5.89-4.92c-.054-.367-.495-.476-.758-.213l-1.78 1.781a2 2 0 1 1-2.83-2.828l1.782-1.781c.262-.263.154-.704-.213-.758a4.5 4.5 0 0 0-4.92 5.89l-3.648 3.648c-.391.39-.586.903-.586 1.415"/></svg>`
   },
-  general_service: {
-    label: 'SERVICE', bg: '#E0F2FE', fg: '#075985',
-    icon: '🔧'
-  },
   relocation: {
     label: 'RELOCATION', bg: '#A2D2FF', fg: '#1E40AF',
     icon: `<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="M20.96 16.45c.01-.15.04-.3.04-.45v.5zM11 16c0 .71.15 1.39.42 2H6v1c0 .55-.45 1-1 1H4c-.55 0-1-.45-1-1v-8l2.08-6c.2-.58.76-1 1.42-1h11c.66 0 1.22.42 1.42 1L21 11v5c0-2.76-2.24-5-5-5s-5 2.24-5 5m-3-2.5c0-.83-.67-1.5-1.5-1.5S5 12.67 5 13.5S5.67 15 6.5 15S8 14.33 8 13.5M19 10l-1.5-4.5h-11L5 10zm3.87 11.19l-4.11-4.11c.41-1.04.18-2.26-.68-3.11c-.9-.91-2.25-1.09-3.34-.59l1.94 1.94l-1.35 1.36l-1.99-1.95c-.54 1.09-.29 2.44.59 3.35a2.91 2.91 0 0 0 3.12.68l4.11 4.1c.18.19.45.19.63 0l1.04-1.03c.22-.18.22-.5.04-.64"/></svg>`
@@ -698,7 +698,7 @@ function equipmentPanel(b) {
     lines = [];
   }
   const type = (b.booking_type || 'installation');
-  const isService = type === 'quarterly_service' || type === 'annual_service' || type === 'repair' || type === 'general_service';
+  const isService = type === 'quarterly_service' || type === 'annual_service' || type === 'repair';
 
   const body = lines.length
     ? lines.map(l => `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed #E2E8F0;">
@@ -737,41 +737,16 @@ function destinationUrl(b) {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr || b.city_name || '')}`;
 }
 
-// View-only money summary on a job card. "To pay" = order total minus discount
-// (FOC = nothing). Once the office records a paid amount, the balance is shown.
-function paymentPanel(b) {
-  const modes = { cash: 'Cash', card: 'Card', pos: 'POS', bank_transfer: 'Bank Transfer', tabby: 'Tabby', tamara: 'Tamara', foc: 'FOC' };
-  const sar = n => 'SAR ' + Number(n).toLocaleString('en-US');
-  const row = (label, value) => `<div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:var(--muted);">${label}</span><strong>${value}</strong></div>`;
-  const rows = [];
-  if (b.order_total != null) {
-    const discount = Number(b.discount_amount || 0);
-    const net = b.payment_method === 'foc' ? 0 : Math.max(0, Number(b.order_total) - discount);
-    const settled = b.status === 'completed' || b.invoice_number;
-    rows.push(row('Order total', sar(b.order_total)));
-    if (discount) rows.push(row('Discount' + (b.promo_code ? ' (' + String(b.promo_code).replace(/[<>&"]/g, '') + ')' : ''), '− ' + sar(discount)));
-    const paid = Number(b.amount_paid || 0);
-    rows.push(row(settled || paid ? 'Total' : 'To pay', sar(net)));
-    if (paid) {
-      rows.push(row('Paid', sar(paid)));
-      rows.push(row('Balance to collect', sar(Math.max(0, net - paid))));
-    }
-  }
-  if (b.payment_method) rows.push(row('Payment mode', modes[b.payment_method] || 'Other'));
-  if (!rows.length) return '';
-  return `<div class="appt-detail-grid" style="grid-template-columns:1fr;margin-top:10px;"><div><div class="detail-label">Payment</div>${rows.join('')}</div></div>`;
-}
-
 function renderAppointments() {
   const list = document.getElementById('appointments-list');
   let filtered;
-  // Available also lists my own jobs for tomorrow, so a claimed job stays visible.
-  if (activeTab === 'available') filtered = availableBookings.concat(nextDayRows(myBookings));
+  if (activeTab === 'available') filtered = availableBookings;
   else if (activeTab === 'completed') filtered = myBookings.filter(b => b.status === 'installed' || b.status === 'completed');
   else if (activeTab === 'upcoming') {
     // My Jobs — today's assigned work, plus anything up to a week overdue.
     filtered = sortTodayThenDue(myJobsRows(myBookings));
   }
+  else if (activeTab === 'next_day') filtered = nextDayRows(myBookings);
   else filtered = sortTodayThenDue(myBookings.filter(b => b.status === activeTab));
   filtered = applyLocationFilter(filtered);
 
@@ -780,12 +755,14 @@ function renderAppointments() {
       ? { icon: '🎯', title: 'No available jobs right now', sub: 'You\'ll be notified when new bookings come in.' }
       : activeTab === 'completed'
       ? { icon: '🎉', title: 'No completed jobs yet', sub: '' }
+      : activeTab === 'next_day'
+      ? { icon: '📅', title: 'No visits for tomorrow', sub: '' }
       : { icon: '📭', title: 'No appointments here', sub: '' };
     list.innerHTML = `<div class="empty-state"><div class="empty-icon">${emptyMsg.icon}</div><div class="empty-title">${emptyMsg.title}</div><div style="font-size:13px;color:var(--muted);margin-top:6px;">${emptyMsg.sub}</div></div>`;
     return;
   }
 
-  const card = b => {
+  list.innerHTML = filtered.map(b => {
     const d = new Date(b.slot_date + 'T00:00:00');
     const dd = String(d.getDate()).padStart(2,'0');
     const mm = String(d.getMonth()+1).padStart(2,'0');
@@ -805,12 +782,12 @@ function renderAppointments() {
 
     // Actions depend on tab
     let actions;
-    if (activeTab === 'available' && !b.installer_id) {
+    if (activeTab === 'available') {
       actions = `
         <a href="${mapsUrl}" target="_blank" class="btn-map">${ICON_DIRECTIONS} Directions</a>
         <button class="btn-claim" style="background:${jobTypeOf(b).fg};" onclick="claimJob('${b.id}')" id="claim-${b.id}">${ICON_CLAIM} Claim this Job</button>`;
-    } else if (activeTab === 'available') {
-      // My job for tomorrow, view only: the report is filled on the day of the visit.
+    } else if (activeTab === 'next_day') {
+      // View only: the report is filled on the day of the visit.
       actions = `<a href="${mapsUrl}" target="_blank" class="btn-map">${ICON_DIRECTIONS} Directions</a>`;
     } else {
       // One button does it all now: the inspection report form (checklist,
@@ -868,34 +845,18 @@ function renderAppointments() {
               ${flatLine(b) ? `<div><strong>${flatLine(b)}</strong></div>` : ''}
             </div>
           </div>
-          ${paymentPanel(b)}
           ${b.notes ? `<div class="appt-detail-grid" style="grid-template-columns:1fr;margin-top:10px;"><div><div class="detail-label">Notes</div><div>${b.notes}</div></div></div>` : ''}
           ${equipmentPanel(b)}
           ${proofSection}
           <div class="appt-footer" style="margin:14px -22px -18px;border-radius:0 0 17px 17px;">
-            <span class="status-badge status-${b.status}">${activeTab === 'available' && !b.installer_id ? `${ICON_OPEN} Open` : getStatusLabel(b.status)}</span>
+            <span class="status-badge status-${b.status}">${activeTab === 'available' ? `${ICON_OPEN} Open` : getStatusLabel(b.status)}</span>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               ${actions}
             </div>
           </div>
         </div>
       </div>`;
-  };
-
-  if (activeTab !== 'available') {
-    list.innerHTML = filtered.map(card).join('');
-    return;
-  }
-
-  // Available is split by day: Today on top, Tomorrow below, then overdue.
-  const todayIso = localDateISO(new Date());
-  const section = (title, rows) => `
-    <div style="font-size:15px;font-weight:700;margin:6px 0 10px;">${title} (${rows.length})</div>
-    ${rows.length ? rows.map(card).join('') : '<div style="font-size:13px;color:var(--muted);margin-bottom:14px;">No jobs</div>'}`;
-  const overdue = filtered.filter(b => b.slot_date < todayIso);
-  list.innerHTML = section('Today', filtered.filter(b => b.slot_date === todayIso))
-    + section('Tomorrow', filtered.filter(b => b.slot_date > todayIso).sort((a, b) => a.slot_hour - b.slot_hour))
-    + (overdue.length ? section('Overdue', overdue) : '');
+  }).join('');
 }
 
 async function claimJob(bookingId) {
