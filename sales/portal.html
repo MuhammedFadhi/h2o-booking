@@ -286,9 +286,11 @@
     .stats-row { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin: 14px 16px 0; align-items: stretch; }
     /* #stats-row sits above <main class="wrap">, not inside it (it's shown
        on the Add/My Booking tabs only), so it needs the same side padding
-       to line up with .wrap's content edges — and the same 1320px cap +
-       centring as .sp-page below, on the pages where both appear together. */
-    #stats-row { margin: 14px 0 0; padding: 0 24px; box-sizing: border-box; max-width: 1368px; margin-left: auto; margin-right: auto; }
+       to line up with .wrap's content edges — and the same cap + centring
+       as whichever page is showing it (.sp-page on My Booking, 1200px;
+       .sp-form-page on Add Booking, 760px — toggled in showView()). */
+    #stats-row { margin: 14px 0 0; padding: 0 24px; box-sizing: border-box; max-width: 1248px; margin-left: auto; margin-right: auto; }
+    #stats-row.sp-form-page { max-width: 808px; }
     @media (max-width: 480px) { #stats-row { padding-left: 16px; padding-right: 16px; } }
     .stat-tile { background: var(--sp-bg); border-radius: 14px; padding: 10px 14px; box-shadow: none; text-align: center; display: flex; flex-direction: column; justify-content: center; }
     .stat-num { display: block; font-family: 'Public Sans', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -.035em; color: var(--sp-text); line-height: 1.15; }
@@ -298,7 +300,18 @@
     /* Leads/Bookings/Reports: one centred, capped-width page instead of
        stretching edge to edge — same ~24px side gutter as the admin
        dashboard's own .content padding (20px 24px). */
-    .sp-page { max-width: 1320px; margin: 0 auto; }
+    .sp-page { max-width: 1200px; margin: 0 auto; }
+    /* Add Lead/Add Booking forms: a narrower centred card, since a single
+       2-column form reads badly stretched to the list-page width. */
+    .sp-form-page { max-width: 760px; margin: 0 auto; }
+    .sp-text-link { display: block; margin: 10px auto 0; border: 0; background: none; color: var(--sp-brand-700); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; padding: 6px; }
+    .sp-text-link:hover { text-decoration: underline; }
+    /* Submit button right-aligned at a normal width on the form pages,
+       without touching .btn-primary itself (used full-width elsewhere —
+       the booking basket, modals, etc.). */
+    .sp-submit-row { display: flex; justify-content: flex-end; }
+    .sp-submit-row .btn-primary { width: auto; min-width: 200px; }
+    @media (max-width: 520px) { .sp-submit-row .btn-primary { width: 100%; } }
 
     /* One filter/action bar style shared by Leads, Bookings and Reports:
        a flexible search box on the left, fixed-width filter controls next
@@ -327,20 +340,65 @@
     .bk-head.sp-filter-bar { margin-bottom: 12px; }
     .bk-head input { flex: 1 1 220px; min-width: 160px; }
     .count { font-size: 12px; color: var(--sp-muted); margin: 0 4px 10px; }
-    /* My Lead / My Booking / My Report entries: same cards, same order,
-       just laid out as a responsive grid instead of one stacked column.
-       Columns are picked by @container queries against .sp-page's own
-       content width (set via container-type on .wrap above), not the raw
-       viewport: 1 column below 1024px, 2 columns from there up — capped at
-       2 (not 3/4) now that the page itself is capped at ~1320px, so a row
-       never has to stretch unevenly-tall cards side by side with a third.
-       .bk keeps its own margin-bottom for the old single-column call
-       sites (none left currently, but harmless) while the grids below
-       zero it out and let `gap` handle spacing instead. */
-    #lead-list, #bk-list, #rp-list { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; align-items: stretch; }
-    @container (min-width: 1024px) { #lead-list, #bk-list, #rp-list { grid-template-columns: repeat(2, minmax(0,1fr)); } }
-    #lead-list .bk, #bk-list .bk, #rp-list .bk { margin-bottom: 0; min-width: 0; }
-    #lead-list .empty, #bk-list .empty, #rp-list .empty { grid-column: 1/-1; }
+    /* My Lead / My Booking / My Report: a compact table (admin-dashboard
+       style) above 768px, each row ~48px, long text truncated with an
+       ellipsis via the fixed per-column max-widths below. Below 768px the
+       table collapses into stacked 2-line cards — see the @media block
+       further down — using the exact same row markup (td[data-label] is
+       only read by that block's ::before, harmless above it). */
+    .sp-table-wrap { background: #fff; border-radius: 16px; box-shadow: var(--sp-shadow-sm); overflow-x: auto; }
+    table.sp-table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+    @media (max-width: 768px) { table.sp-table { table-layout: auto; } }
+    .sp-table th { text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: var(--sp-muted); padding: 10px 14px; border-bottom: 1px solid var(--sp-border); white-space: nowrap; }
+    .sp-table td { padding: 8px 14px; border-bottom: 1px solid var(--sp-border); height: 48px; box-sizing: border-box; vertical-align: middle; color: var(--sp-text); }
+    .sp-table tbody tr:last-child td { border-bottom: 0; }
+    .sp-table tbody tr:hover { background: var(--sp-bg); }
+    .sp-table td.ellip, .sp-table .ellip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 1px; }
+    .sp-table .sp-td-name { font-weight: 600; color: var(--sp-text); }
+    .sp-table .sp-td-name > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sp-table .sp-td-sub { font-weight: 400; color: var(--sp-muted); font-size: 12px; }
+    .sp-table td.sp-td-actions { text-align: right; white-space: nowrap; }
+    .sp-table td.sp-td-actions .btn-sm { margin-left: 6px; width: auto; }
+    .sp-table .empty-row td { height: auto; padding: 32px 14px; text-align: center; color: var(--sp-muted); }
+
+    /* Admin dashboard's own row "⋯" menu, copied in (admin/dashboard.html's
+       rowActionMenu/.rf-row-menu*) — same look, but wired to this file's
+       existing data-attribute + event-delegation click handlers instead of
+       inline onclick, so nothing about how actions fire has to change. */
+    .rf-row-menu { position: relative; display: inline-block; }
+    .rf-row-menu-btn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--sp-border); background: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: var(--sp-muted); }
+    .rf-row-menu-btn:hover { background: var(--sp-bg); }
+    /* position:fixed (set with inline left/top by spRowMenuToggle, JS below)
+       so the menu can escape .sp-table-wrap's own overflow-x:auto clipping
+       box — an absolutely-positioned dropdown inside a scrolling ancestor
+       gets clipped by it otherwise. */
+    .rf-row-menu-list { display: none; position: fixed; z-index: 400; min-width: 170px; background: #fff; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.04); padding: 4px; }
+    .rf-row-menu-list.open { display: block; }
+    .rf-row-menu-list button { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; background: none; border-radius: 6px; font-size: 13px; font-family: inherit; cursor: pointer; color: var(--sp-text); white-space: nowrap; }
+    .rf-row-menu-list button:hover { background: var(--sp-bg); }
+    .rf-row-menu-list button.danger { color: var(--sp-danger-text); }
+    .rf-row-menu-list button.danger:hover { background: var(--sp-danger-soft); }
+
+    @media (max-width: 768px) {
+      /* Collapses to a compact 2-line card: line 1 is the name cell (name +
+         phone, plus the pills, which float right via sp-td-pills' own
+         margin-left:auto), line 2 is the actions cell. The desktop-only
+         middle columns (city/source/product/added/etc.) are dropped from
+         the mobile card entirely rather than squeezed in — same data is
+         still one tap away via the row's own actions/detail flow. */
+      .sp-table-wrap { overflow-x: hidden; border-radius: 0; box-shadow: none; background: none; }
+      table.sp-table, .sp-table tbody, .sp-table tr { display: block; width: 100%; }
+      .sp-table thead { display: none; }
+      .sp-table tr { display: flex; flex-wrap: wrap; align-items: center; background: #fff; border-radius: 14px; box-shadow: var(--sp-shadow-sm); padding: 10px 12px; margin-bottom: 10px; }
+      .sp-table tr.empty-row { box-shadow: none; background: none; display: block; }
+      .sp-table td { display: none; padding: 0; border: 0; height: auto; }
+      .sp-table td.ellip { max-width: none; }
+      .sp-table td.sp-td-name, .sp-table td.sp-td-pills, .sp-table td.sp-td-actions { display: flex; align-items: center; }
+      .sp-table td.sp-td-name { flex: 1 1 auto; min-width: 0; }
+      .sp-table td.sp-td-pills { gap: 6px; margin-left: auto; }
+      .sp-table td.sp-td-actions { width: 100%; justify-content: flex-end; margin-top: 8px; }
+      .sp-table .empty-row td { display: block; }
+    }
     .bk { background: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--sp-shadow-sm); min-width: 0; }
     .bk-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; flex-wrap: wrap; min-width: 0; }
     .bk-top > div:first-child { min-width: 0; max-width: 100%; }
@@ -668,7 +726,7 @@
 
 <main class="wrap">
   <!-- ═════════ NEW BOOKING ═════════ -->
-  <section id="pane-new" hidden>
+  <section id="pane-new" class="sp-form-page" hidden>
     <div id="form-area">
       <div class="card">
 
@@ -727,7 +785,7 @@
       </div>
 
       <div class="err" id="form-err" role="alert"></div>
-      <button class="btn btn-primary" id="submit-btn" type="button">Confirm booking</button>
+      <div class="sp-submit-row"><button class="btn btn-primary" id="submit-btn" type="button">Confirm booking</button></div>
     </div>
 
     <div class="card done" id="done-area" hidden>
@@ -793,7 +851,7 @@
   </section>
 
   <!-- ═════════ ADD LEAD ═════════ -->
-  <section id="pane-lead-add" hidden>
+  <section id="pane-lead-add" class="sp-form-page" hidden>
     <div class="card">
       <h2>Add a lead</h2>
       <div class="row">
@@ -817,9 +875,9 @@
       </div>
       <div class="field" style="margin-bottom:0"><label for="l-notes">Notes <span class="opt">(optional)</span></label><textarea id="l-notes" maxlength="500" placeholder="Anything worth remembering for the follow-up"></textarea></div>
       <div class="err" id="lead-err" role="alert" style="margin-bottom:0"></div>
-      <button class="btn btn-primary" id="lead-submit-btn" type="button" style="margin-top:14px">Add lead</button>
+      <div class="sp-submit-row" style="margin-top:14px"><button class="btn btn-primary" id="lead-submit-btn" type="button">Add lead</button></div>
     </div>
-    <button class="btn btn-ghost" id="view-leads-btn" type="button" style="width:100%">View my leads</button>
+    <button class="sp-text-link" id="view-leads-btn" type="button">View my leads →</button>
   </section>
 
   <!-- ═════════ MY LEAD ═════════ -->
@@ -834,7 +892,10 @@
       </div>
     </div>
     <div class="count" id="lead-count"></div>
-    <div id="lead-list"></div>
+    <div class="sp-table-wrap"><table class="sp-table">
+      <thead><tr><th style="width:20%">Name</th><th style="width:12%">Phone</th><th style="width:10%">City</th><th style="width:11%">Source</th><th style="width:11%">Product</th><th style="width:8%">Added</th><th style="width:16%">Priority / Status</th><th style="width:12%"></th></tr></thead>
+      <tbody id="lead-list"></tbody>
+    </table></div>
   </section>
 
   <!-- ═════════ MY BOOKINGS ═════════ -->
@@ -844,7 +905,10 @@
       <div class="sp-actions"><button class="btn btn-ghost btn-sm" id="refresh-btn" type="button">Refresh</button></div>
     </div>
     <div class="count" id="count"></div>
-    <div id="bk-list"></div>
+    <div class="sp-table-wrap"><table class="sp-table">
+      <thead><tr><th style="width:16%">Customer</th><th style="width:10%">Ref</th><th style="width:10%">Source</th><th style="width:12%">When</th><th style="width:15%">Where</th><th style="width:13%">Products</th><th style="width:8%">Total</th><th style="width:9%">Status</th><th style="width:7%"></th></tr></thead>
+      <tbody id="bk-list"></tbody>
+    </table></div>
   </section>
 
   <!-- ═════════ MY REPORT ═════════ -->
@@ -874,7 +938,10 @@
       <div class="stat-tile"><span class="stat-num" id="rp-installed">–</span><span class="stat-label">Installed</span></div>
     </div>
     <div class="count" style="margin-top:16px;" id="rp-count"></div>
-    <div id="rp-list"></div>
+    <div class="sp-table-wrap"><table class="sp-table">
+      <thead><tr><th style="width:20%">Name</th><th style="width:14%">Phone</th><th style="width:12%">Type</th><th style="width:20%">Added</th><th style="width:16%">Region</th><th style="width:18%">Product</th></tr></thead>
+      <tbody id="rp-list"></tbody>
+    </table></div>
   </section>
 
   <!-- ═════════ MY WALLET (shared/wallet.js) ═════════ -->
@@ -976,6 +1043,39 @@
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const isDispenser = (n) => String(n).toLowerCase().includes('dispenser');
   const money = (n) => 'SAR ' + Number(n || 0).toLocaleString('en-US');
+
+  // Row "⋯" menu — same look as admin/dashboard.html's rowActionMenu, but
+  // items carry a data-* attribute instead of an inline onclick, so the
+  // existing per-list event-delegation click handlers (e.g. #lead-list's,
+  // which already match button[data-followup] etc.) keep working unchanged.
+  const ICON_DOTS_SM = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+  function spRowMenu(items) {
+    const list = items.filter(Boolean);
+    if (!list.length) return '';
+    return `<div class="rf-row-menu">
+      <button type="button" class="rf-row-menu-btn" aria-label="More actions" aria-haspopup="true" onclick="spRowMenuToggle(this, event)">${ICON_DOTS_SM}</button>
+      <div class="rf-row-menu-list" role="menu">
+        ${list.map((it) => `<button type="button" role="menuitem" class="${it.danger ? 'danger' : ''}" ${it.attr}>${esc(it.label)}</button>`).join('')}
+      </div>
+    </div>`;
+  }
+  function spRowMenuToggle(btn, ev) {
+    ev.stopPropagation();
+    const list = btn.nextElementSibling;
+    const wasOpen = list.classList.contains('open');
+    spRowMenuToggle.closeAll();
+    if (!wasOpen) {
+      const r = btn.getBoundingClientRect();
+      list.style.top = (r.bottom + 4) + 'px';
+      list.style.left = Math.max(4, r.right - list.offsetWidth || r.right - 170) + 'px';
+      list.classList.add('open');
+      // re-measure now it's visible, in case the estimate above was off
+      const w = list.offsetWidth;
+      list.style.left = Math.max(4, Math.min(r.right, window.innerWidth - 4) - w) + 'px';
+    }
+  }
+  spRowMenuToggle.closeAll = () => document.querySelectorAll('.rf-row-menu-list.open').forEach((el) => el.classList.remove('open'));
+  document.addEventListener('click', () => spRowMenuToggle.closeAll());
 
   let catalogue = [], basket = [], promo = null, selectedSlot = null, myBookings = null, submitting = false;
   let gpsLat = null, gpsLon = null, leafletMap = null, leafletMarker = null;
@@ -1319,6 +1419,7 @@
     $('side-report').classList.toggle('active', name === 'report');
     $('side-whatsapp').classList.toggle('active', name === 'whatsapp');
     $('stats-row').hidden = !(name === 'new' || name === 'mine');   // booking totals only apply on the Add/My Booking views
+    $('stats-row').classList.toggle('sp-form-page', name === 'new');
     if (name === 'dashboard') { loadDashboard(); loadAnalyticsView(); }
     if (name === 'mine') loadMine();
     if (name === 'lead-mine') loadLeads();
@@ -1734,10 +1835,12 @@
     return myBookings;
   }
 
+  function spEmptyRow(colspan, msg) { return `<tr class="empty-row"><td colspan="${colspan}">${esc(msg)}</td></tr>`; }
+
   async function loadMine(force) {
-    $('bk-list').innerHTML = '<div class="empty">Loading…</div>'; $('count').textContent = '';
+    $('bk-list').innerHTML = spEmptyRow(9, 'Loading…'); $('count').textContent = '';
     try { await fetchMine(force); renderMine(); }
-    catch (e) { $('bk-list').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+    catch (e) { $('bk-list').innerHTML = spEmptyRow(9, e.message); }
   }
 
   // Booking totals for today and this month, in Saudi time (matches every other
@@ -1767,25 +1870,25 @@
     const rows = (myBookings || []).filter((b) => !q ||
       [b.customer_name, b.customer_phone, b.booking_reference, b.city_name].some((v) => String(v || '').toLowerCase().includes(q)));
     $('count').textContent = `${rows.length} booking${rows.length === 1 ? '' : 's'}`;
-    if (!rows.length) { $('bk-list').innerHTML = `<div class="empty">${myBookings && myBookings.length ? 'No bookings match your search.' : 'You have not added any bookings yet.'}</div>`; return; }
+    if (!rows.length) { $('bk-list').innerHTML = spEmptyRow(9, myBookings && myBookings.length ? 'No bookings match your search.' : 'You have not added any bookings yet.'); return; }
     $('bk-list').innerHTML = rows.map((b) => {
       const items = (b.booking_items && b.booking_items.length)
-        ? b.booking_items.map((i) => `${esc(i.product_model)} × ${i.qty}`).join('<br>')
+        ? b.booking_items.map((i) => `${esc(i.product_model)} × ${i.qty}`).join(', ')
         : esc(b.product_model || '—');
       const place = [b.location_address, [b.floor_no && 'Floor ' + b.floor_no, b.flat_no && 'Flat ' + b.flat_no].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
-      return `<div class="bk">
-        <div class="bk-top">
-          <div><div class="nm">${esc(b.customer_name)}</div><a href="tel:${esc(b.customer_phone)}">${esc(b.customer_phone)}</a></div>
-          <span class="pill" style="background:${getStatusColor(b.status)}">${esc(getStatusLabel(b.status))}</span>
-        </div>
-        <div class="bk-meta">
-          <div><span class="k">Ref</span> ${esc(b.booking_reference)}${b.referral_source ? ' · ' + esc(b.referral_source) : ''}</div>
-          <div><span class="k">When</span> ${esc(formatDateFull(b.slot_date))}, ${esc(formatHour(b.slot_hour))}</div>
-          <div><span class="k">Where</span> ${esc(b.city_name || '')}${place ? ' — ' + esc(place) : ''}</div>
-          <div><span class="k">Products</span><br>${items}</div>
-          <div><span class="k">Total</span> ${money(b.order_total - (b.discount_amount || 0))}${b.promo_code ? ` <span class="k">(${esc(b.promo_code)}: − ${money(b.discount_amount)})</span>` : ''}${b.installers && b.installers.name ? ' · <span class="k">Installer</span> ' + esc(b.installers.name) : ''}</div>
-        </div>
-      </div>`;
+      const where = [b.city_name || '', place].filter(Boolean).join(' — ');
+      const total = money(b.order_total - (b.discount_amount || 0));
+      return `<tr>
+        <td class="sp-td-name ellip" title="${esc(b.customer_name)}"><div>${esc(b.customer_name)}</div><div class="sp-td-sub">${esc(b.customer_phone)}</div></td>
+        <td class="ellip" title="${esc(b.booking_reference)}">${esc(b.booking_reference)}</td>
+        <td class="ellip">${esc(b.referral_source || '—')}</td>
+        <td class="ellip">${esc(formatDateFull(b.slot_date))}, ${esc(formatHour(b.slot_hour))}</td>
+        <td class="ellip" title="${esc(where)}">${esc(where || '—')}</td>
+        <td class="ellip" title="${esc(items.replace(/, /g, ' · '))}">${items}</td>
+        <td class="ellip" title="${esc(total)}">${esc(total)}</td>
+        <td class="sp-td-pills"><span class="pill" style="background:${getStatusColor(b.status)}">${esc(getStatusLabel(b.status))}</span></td>
+        <td class="sp-td-actions"></td>
+      </tr>`;
     }).join('');
   }
 
@@ -1854,9 +1957,9 @@
   }
 
   async function loadLeads(force) {
-    $('lead-list').innerHTML = '<div class="empty">Loading…</div>'; $('lead-count').textContent = '';
+    $('lead-list').innerHTML = spEmptyRow(8, 'Loading…'); $('lead-count').textContent = '';
     try { await Promise.all([fetchLeads(force), fetchLeadFollowups(force)]); renderLeads(); }
-    catch (e) { $('lead-list').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+    catch (e) { $('lead-list').innerHTML = spEmptyRow(8, e.message); }
   }
 
   function renderLeads() {
@@ -1867,35 +1970,37 @@
     if (q) rows = rows.filter((l) => [l.name, l.phone].some((v) => String(v || '').toLowerCase().includes(q)));
     $('lead-count').textContent = `${rows.length} lead${rows.length === 1 ? '' : 's'}`;
     if (!rows.length) {
-      $('lead-list').innerHTML = `<div class="empty">${leads && leads.length ? (q ? 'No leads match your search.' : 'No leads in this view.') : 'No leads added yet.'}</div>`;
+      $('lead-list').innerHTML = spEmptyRow(8, leads && leads.length ? (q ? 'No leads match your search.' : 'No leads in this view.') : 'No leads added yet.');
       return;
     }
     $('lead-list').innerHTML = rows.map((l) => {
       const st = LEAD_STATUS[l.status] || LEAD_STATUS.open;
       const pr = LEAD_PRIORITY[l.priority] || LEAD_PRIORITY.warm;
       const when = new Date(l.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-      const meta = [l.city_name, l.source, l.product_interest].filter(Boolean);
-      return `<div class="bk">
-        <div class="bk-top">
-          <div><div class="nm">${esc(l.name)}</div><a href="tel:${esc(l.phone)}">${esc(l.phone)}</a></div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
-            <span class="pill" style="background:${pr.color}">${esc(pr.label)}</span>
-            <span class="pill" style="background:${st.color}">${esc(st.label)}</span>
-          </div>
-        </div>
-        <div class="bk-meta">
-          <div><span class="k">Added</span> ${when}${meta.length ? ' · ' + meta.map(esc).join(' · ') : ''}</div>
-          ${l.notes ? `<div><span class="k">Notes</span> ${esc(l.notes)}</div>` : ''}
-          ${l.status === 'not_interested' && l.lost_reason ? `<div><span class="k">Reason</span> ${esc(l.lost_reason)}</div>` : ''}
-        </div>
-        ${(() => { const f = nextFollowupFor(l.id); return f ? followupBadge(f) : ''; })()}
-        <div class="lead-actions">
-          ${LEAD_ACTIVE_STATUSES.includes(l.status) ? `<button class="btn btn-primary btn-sm" data-convert="${esc(l.id)}">Convert to Booking</button>
-          <button class="btn btn-ghost btn-sm" data-lost="${esc(l.id)}">Not Interested</button>` : ''}
-          <button class="btn btn-ghost btn-sm" data-followup="${esc(l.id)}">${FOLLOWUP_ICON_SVG} Follow-up</button>
-          <button class="btn btn-ghost btn-sm" data-edit="${esc(l.id)}">✏️ Edit</button>
-        </div>
-      </div>`;
+      const f = nextFollowupFor(l.id);
+      const title = [l.notes, l.status === 'not_interested' && l.lost_reason, f ? `Follow-up: ${f.note}` : ''].filter(Boolean).join(' · ');
+      const isActive = LEAD_ACTIVE_STATUSES.includes(l.status);
+      const menu = spRowMenu([
+        isActive && { label: 'Not Interested', attr: `data-lost="${esc(l.id)}"` },
+        { label: 'Follow-up', attr: `data-followup="${esc(l.id)}"` },
+        { label: 'Edit', attr: `data-edit="${esc(l.id)}"` }
+      ]);
+      return `<tr title="${esc(title)}">
+        <td class="sp-td-name ellip"><div>${esc(l.name)}</div><div class="sp-td-sub">${esc(l.phone)}</div></td>
+        <td class="ellip">${esc(l.phone)}</td>
+        <td class="ellip">${esc(l.city_name || '—')}</td>
+        <td class="ellip">${esc(l.source || '—')}</td>
+        <td class="ellip">${esc(l.product_interest || '—')}</td>
+        <td>${when}</td>
+        <td class="sp-td-pills">
+          <span class="pill" style="background:${pr.color}">${esc(pr.label)}</span>
+          <span class="pill" style="background:${st.color}">${esc(st.label)}</span>
+        </td>
+        <td class="sp-td-actions">
+          ${isActive ? `<button class="btn btn-primary btn-sm" data-convert="${esc(l.id)}">Convert</button>` : ''}
+          ${menu}
+        </td>
+      </tr>`;
     }).join('');
   }
 
@@ -2304,9 +2409,9 @@
   };
 
   async function loadReportView() {
-    $('rp-list').innerHTML = '<div class="empty">Loading…</div>';
+    $('rp-list').innerHTML = spEmptyRow(6, 'Loading…');
     try { await Promise.all([fetchLeads(), fetchMine()]); }
-    catch (e) { $('rp-list').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+    catch (e) { $('rp-list').innerHTML = spEmptyRow(6, e.message); return; }
     if (!$('rp-from').value && !$('rp-to').value) {
       const today = new Date(), from = new Date(today);
       from.setDate(from.getDate() - 29);
@@ -2375,19 +2480,17 @@
   function reportFmtTimestamp(s) { return new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
 
   function reportListHTML(rows) {
-    if (!rows.length) return '<div class="empty">No leads or bookings in this range.</div>';
+    if (!rows.length) return spEmptyRow(6, 'No leads or bookings in this range.');
     return rows.map((r) => {
       const st = REPORT_STATUS[r.statusKey];
-      return `<div class="bk">
-        <div class="bk-top">
-          <div><div class="nm">${esc(r.name)}</div><a href="tel:${esc(r.phone)}">${esc(r.phone)}</a></div>
-          <span class="pill" style="background:${st.color}">${esc(st.label)}</span>
-        </div>
-        <div class="bk-meta">
-          <div><span class="k">Added</span> ${reportFmtTimestamp(r.createdAt)}</div>
-          <div><span class="k">Region</span> ${esc(r.region)} · <span class="k">Product</span> ${esc(r.product)}</div>
-        </div>
-      </div>`;
+      return `<tr>
+        <td class="sp-td-name ellip"><div>${esc(r.name)}</div><div class="sp-td-sub">${esc(r.phone)}</div></td>
+        <td class="ellip">${esc(r.phone)}</td>
+        <td class="sp-td-pills"><span class="pill" style="background:${st.color}">${esc(st.label)}</span></td>
+        <td class="ellip">${esc(reportFmtTimestamp(r.createdAt))}</td>
+        <td class="ellip">${esc(r.region)}</td>
+        <td class="ellip">${esc(r.product)}</td>
+      </tr>`;
     }).join('');
   }
 
