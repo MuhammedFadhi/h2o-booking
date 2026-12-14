@@ -212,7 +212,8 @@
        same 16px side padding. container-type lets the list grids below
        size their columns off this element's actual content width (which
        already accounts for the sidebar) instead of the raw viewport. */
-    .wrap { margin: 0 auto; padding: 16px 16px calc(40px + env(safe-area-inset-bottom)); container-type: inline-size; }
+    .wrap { margin: 0 auto; padding: 20px 24px calc(40px + env(safe-area-inset-bottom)); container-type: inline-size; }
+    @media (max-width: 480px) { .wrap { padding-left: 16px; padding-right: 16px; } }
     /* The "wrap-dashboard" class is still added by the JS (unchanged, see
        init()) but no longer does anything here — every tab already fills
        the same width, so there is nothing left to toggle. */
@@ -282,19 +283,35 @@
     .done dt { color: var(--sp-muted); font-size: 12px; margin-top: 8px; }
     .done .btns { display: flex; gap: 10px; flex-direction: column; max-width: 340px; margin: 0 auto; }
 
-    .stats-row { display: flex; gap: 10px; margin: 14px 16px 0; flex-wrap: wrap; }
+    .stats-row { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin: 14px 16px 0; align-items: stretch; }
     /* #stats-row sits above <main class="wrap">, not inside it (it's shown
-       on the Add/My Booking tabs only), so it needs the same 16px side
-       padding to line up with .wrap's content edges — no max-width on
-       either, so both simply fill the space next to the sidebar. */
-    #stats-row { margin: 14px 0 0; padding: 0 16px; box-sizing: border-box; }
-    .stat-tile { flex: 1 1 130px; background: var(--sp-bg); border-radius: 14px; padding: 10px 14px; box-shadow: none; text-align: center; }
+       on the Add/My Booking tabs only), so it needs the same side padding
+       to line up with .wrap's content edges — and the same 1320px cap +
+       centring as .sp-page below, on the pages where both appear together. */
+    #stats-row { margin: 14px 0 0; padding: 0 24px; box-sizing: border-box; max-width: 1368px; margin-left: auto; margin-right: auto; }
+    @media (max-width: 480px) { #stats-row { padding-left: 16px; padding-right: 16px; } }
+    .stat-tile { background: var(--sp-bg); border-radius: 14px; padding: 10px 14px; box-shadow: none; text-align: center; display: flex; flex-direction: column; justify-content: center; }
     .stat-num { display: block; font-family: 'Public Sans', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -.035em; color: var(--sp-text); line-height: 1.15; }
     .stat-label { font-size: 10.5px; color: var(--sp-text-2); font-weight: 600; letter-spacing: .3px; text-transform: uppercase; }
-    @media (max-width: 480px) { .stat-tile { flex: 1 1 45%; padding: 9px 10px; } .stat-num { font-size: 19px; } }
+    @media (max-width: 600px) { .stats-row { grid-template-columns: repeat(2, minmax(0,1fr)); } .stat-tile { padding: 9px 10px; } .stat-num { font-size: 19px; } }
 
-    .lead-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-    .lead-filter { display: inline-flex; align-items: center; gap: 0; background: var(--sp-bg); border-radius: 10px; padding: 2px; margin-bottom: 12px; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    /* Leads/Bookings/Reports: one centred, capped-width page instead of
+       stretching edge to edge — same ~24px side gutter as the admin
+       dashboard's own .content padding (20px 24px). */
+    .sp-page { max-width: 1320px; margin: 0 auto; }
+
+    /* One filter/action bar style shared by Leads, Bookings and Reports:
+       a flexible search box on the left, fixed-width filter controls next
+       to it, primary actions pushed to the right, wrapping neatly on
+       narrow screens instead of overflowing. */
+    .sp-filter-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .sp-filter-bar .sp-search { flex: 1 1 220px; min-width: 160px; }
+    .sp-filter-bar select, .sp-filter-bar input[type="date"] { width: auto; min-width: 130px; flex: none; }
+    .sp-filter-bar .sp-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+    @media (max-width: 560px) { .sp-filter-bar .sp-actions { margin-left: 0; width: 100%; } .sp-filter-bar .sp-actions .btn { flex: 1; } }
+
+    .lead-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; justify-content: flex-end; }
+    .lead-filter { display: inline-flex; align-items: center; gap: 0; background: var(--sp-bg); border-radius: 10px; padding: 2px; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; flex: none; }
     .lead-filter::-webkit-scrollbar { display: none; }
     .lead-filter button { border: 0; background: none; color: var(--sp-text-2); font-size: 12px; font-weight: 600; height: 30px; padding: 0 14px; border-radius: 8px; cursor: pointer; white-space: nowrap; flex: none; }
     .lead-filter button.active { background: #fff; border-color: transparent; color: var(--sp-text); box-shadow: 0 1px 2px rgb(15 22 19/.08); }
@@ -307,26 +324,27 @@
     .an-row b { color: var(--sp-text); }
     .an-empty { color: var(--sp-muted); font-size: 13px; padding: 6px 0; }
 
-    .bk-head { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
-    .bk-head input { flex: 1; }
+    .bk-head.sp-filter-bar { margin-bottom: 12px; }
+    .bk-head input { flex: 1 1 220px; min-width: 160px; }
     .count { font-size: 12px; color: var(--sp-muted); margin: 0 4px 10px; }
     /* My Lead / My Booking / My Report entries: same cards, same order,
        just laid out as a responsive grid instead of one stacked column.
-       Columns are picked by @container queries against .wrap's own
-       content width (set via container-type above), not the raw
-       viewport, so the sidebar's 220px is already accounted for:
-       <680px content: 1 · 680–1149px: 2 · 1150–1599px: 3 · >=1600px: 4.
+       Columns are picked by @container queries against .sp-page's own
+       content width (set via container-type on .wrap above), not the raw
+       viewport: 1 column below 1024px, 2 columns from there up — capped at
+       2 (not 3/4) now that the page itself is capped at ~1320px, so a row
+       never has to stretch unevenly-tall cards side by side with a third.
        .bk keeps its own margin-bottom for the old single-column call
        sites (none left currently, but harmless) while the grids below
        zero it out and let `gap` handle spacing instead. */
-    #lead-list, #bk-list, #rp-list { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; align-items: stretch; }
-    @container (min-width: 680px) { #lead-list, #bk-list, #rp-list { grid-template-columns: repeat(2, minmax(0,1fr)); } }
-    @container (min-width: 1150px) { #lead-list, #bk-list, #rp-list { grid-template-columns: repeat(3, minmax(0,1fr)); } }
-    @container (min-width: 1600px) { #lead-list, #bk-list, #rp-list { grid-template-columns: repeat(4, minmax(0,1fr)); } }
+    #lead-list, #bk-list, #rp-list { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; align-items: stretch; }
+    @container (min-width: 1024px) { #lead-list, #bk-list, #rp-list { grid-template-columns: repeat(2, minmax(0,1fr)); } }
     #lead-list .bk, #bk-list .bk, #rp-list .bk { margin-bottom: 0; min-width: 0; }
     #lead-list .empty, #bk-list .empty, #rp-list .empty { grid-column: 1/-1; }
-    .bk { background: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--sp-shadow-sm); }
-    .bk-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+    .bk { background: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--sp-shadow-sm); min-width: 0; }
+    .bk-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; flex-wrap: wrap; min-width: 0; }
+    .bk-top > div:first-child { min-width: 0; max-width: 100%; }
+    .bk-top .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .bk-top > div:first-child { min-width: 0; }
     .bk-top .nm { font-size: 16px; font-weight: 700; color: var(--sp-text); }
     .bk-top a { color: var(--sp-brand-700); text-decoration: none; font-weight: 600; font-size: 14px; }
@@ -805,52 +823,52 @@
   </section>
 
   <!-- ═════════ MY LEAD ═════════ -->
-  <section id="pane-lead-mine" hidden>
-    <div class="bk-head">
-      <input id="lead-search" type="search" placeholder="Search name or phone…" autocomplete="off">
-    </div>
-    <div class="lead-filter" role="tablist" aria-label="Filter leads">
-      <button type="button" class="active" data-lf="open">Open</button>
-      <button type="button" data-lf="converted">Converted</button>
-      <button type="button" data-lf="not_interested">Not interested</button>
-      <button type="button" data-lf="all">All</button>
+  <section id="pane-lead-mine" class="sp-page" hidden>
+    <div class="bk-head sp-filter-bar">
+      <input id="lead-search" class="sp-search" type="search" placeholder="Search name or phone…" autocomplete="off">
+      <div class="lead-filter" role="tablist" aria-label="Filter leads">
+        <button type="button" class="active" data-lf="open">Open</button>
+        <button type="button" data-lf="converted">Converted</button>
+        <button type="button" data-lf="not_interested">Not interested</button>
+        <button type="button" data-lf="all">All</button>
+      </div>
     </div>
     <div class="count" id="lead-count"></div>
     <div id="lead-list"></div>
   </section>
 
   <!-- ═════════ MY BOOKINGS ═════════ -->
-  <section id="pane-mine" hidden>
-    <div class="bk-head">
-      <input id="search" type="search" placeholder="Search name, phone, reference…" autocomplete="off">
-      <button class="btn btn-ghost btn-sm" id="refresh-btn" type="button">Refresh</button>
+  <section id="pane-mine" class="sp-page" hidden>
+    <div class="bk-head sp-filter-bar">
+      <input id="search" class="sp-search" type="search" placeholder="Search name, phone, reference…" autocomplete="off">
+      <div class="sp-actions"><button class="btn btn-ghost btn-sm" id="refresh-btn" type="button">Refresh</button></div>
     </div>
     <div class="count" id="count"></div>
     <div id="bk-list"></div>
   </section>
 
   <!-- ═════════ MY REPORT ═════════ -->
-  <section id="pane-report" hidden>
+  <section id="pane-report" class="sp-page" hidden>
     <div class="card">
       <h2>My Report</h2>
-      <div class="row">
-        <div class="field"><label for="rp-from">From</label><input id="rp-from" type="date"></div>
-        <div class="field"><label for="rp-to">To</label><input id="rp-to" type="date"></div>
+      <div class="sp-filter-bar" style="margin-bottom:0;">
+        <div class="field" style="margin:0;"><label for="rp-from">From</label><input id="rp-from" type="date"></div>
+        <div class="field" style="margin:0;"><label for="rp-to">To</label><input id="rp-to" type="date"></div>
+        <div class="field" style="margin:0;">
+          <label for="rp-status">Status</label>
+          <select id="rp-status">
+            <option value="">All statuses</option>
+            <option value="lead">Lead</option>
+            <option value="booked">Booked</option>
+            <option value="installed">Installed</option>
+            <option value="cancelled">Cancelled</option>
+            <option value="lost">Lost</option>
+          </select>
+        </div>
+        <div class="sp-actions"><button class="btn btn-ghost" id="rp-pdf-btn" type="button">⬇ Download PDF</button></div>
       </div>
-      <div class="field">
-        <label for="rp-status">Status</label>
-        <select id="rp-status">
-          <option value="">All statuses</option>
-          <option value="lead">Lead</option>
-          <option value="booked">Booked</option>
-          <option value="installed">Installed</option>
-          <option value="cancelled">Cancelled</option>
-          <option value="lost">Lost</option>
-        </select>
-      </div>
-      <button class="btn btn-ghost" id="rp-pdf-btn" type="button">⬇ Download PDF</button>
     </div>
-    <div class="stats-row" style="margin:14px 0 0;">
+    <div class="stats-row" style="margin:14px 0 0;grid-template-columns:repeat(3,minmax(0,1fr));">
       <div class="stat-tile"><span class="stat-num" id="rp-total">–</span><span class="stat-label">Total</span></div>
       <div class="stat-tile"><span class="stat-num" id="rp-booked">–</span><span class="stat-label">Booked</span></div>
       <div class="stat-tile"><span class="stat-num" id="rp-installed">–</span><span class="stat-label">Installed</span></div>
