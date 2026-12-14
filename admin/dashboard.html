@@ -3222,10 +3222,23 @@
     </div>
 
     <!-- INSTALLERS PANEL -->
+    <style>
+      /* User Management tab bar — same recipe as the Leads panel's ".ld-tabs"
+         segmented control (scoped there to .leads-ui), kept as its own class
+         here so it can scroll sideways on phone without the page doing so. */
+      .um-tabs{display:inline-flex;align-items:center;gap:0;padding:2px;max-width:100%;overflow-x:auto;scrollbar-width:none;border-radius:10px;background:var(--bg);box-shadow:inset 0 0 0 1px rgba(15,22,19,.03);margin-bottom:16px}
+      .um-tabs::-webkit-scrollbar{display:none}
+      .um-tabs button{flex:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:8px;background:none;font:inherit;font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap;cursor:pointer;transition:color .25s,background-color .25s,box-shadow .25s}
+      .um-tabs button:hover:not(.active){color:var(--text)}
+      .um-tabs button.active{background:#fff;color:var(--text);box-shadow:0 1px 2px rgba(15,22,19,.08),0 0 0 .5px rgba(15,22,19,.06)}
+    </style>
     <div class="panel" id="panel-installers">
-      <div role="tablist" aria-label="User Management sections" style="display:flex;gap:8px;margin-bottom:16px;">
-        <button type="button" role="tab" class="btn btn-primary" data-um-tab="accounts" aria-selected="true">Team accounts</button>
-        <button type="button" role="tab" class="btn btn-ghost" data-um-tab="staff" aria-selected="false">Staff</button>
+      <div class="um-tabs" role="tablist" aria-label="User Management sections" id="um-tabs">
+        <button type="button" role="tab" id="um-tab-installers" class="active" data-um-tab="installers" aria-selected="true">Installers</button>
+        <button type="button" role="tab" id="um-tab-sales" data-um-tab="sales" aria-selected="false">Sales Team</button>
+        <button type="button" role="tab" id="um-tab-admins" data-um-tab="admins" aria-selected="false">Administrators</button>
+        <button type="button" role="tab" id="um-tab-owners" data-um-tab="owners" aria-selected="false" hidden>Master Admins</button>
+        <button type="button" role="tab" id="um-tab-staff" data-um-tab="staff" aria-selected="false">Staff</button>
       </div>
       <div id="um-staff" hidden>
         <div style="display:flex;gap:8px;margin-bottom:16px;">
@@ -3235,7 +3248,7 @@
         </div>
         <div id="staff-view-body"><div class="loading"><div class="spinner"></div></div></div>
       </div>
-      <div id="um-accounts">
+      <div id="um-installers">
       <div class="card">
         <div class="card-header">
           <span class="card-title">Installers</span>
@@ -3245,8 +3258,10 @@
           <div class="loading"><div class="spinner"></div></div>
         </div>
       </div>
+      </div><!-- /um-installers -->
 
-      <div class="card" style="margin-top:20px;">
+      <div id="um-admins" hidden>
+      <div class="card">
         <div class="card-header">
           <span class="card-title">Administrators</span>
           <button class="btn btn-primary" onclick="openAdminModal()">+ Add Admin</button>
@@ -3255,8 +3270,10 @@
           <div class="loading"><div class="spinner"></div></div>
         </div>
       </div>
+      </div><!-- /um-admins -->
 
-      <div class="card" id="owners-card" style="margin-top:20px; display:none;">
+      <div id="um-owners" hidden>
+      <div class="card" id="owners-card">
         <div class="card-header">
           <span class="card-title">Master Admins</span>
           <button class="btn btn-primary" onclick="openOwnerModal()">+ Add Master Admin</button>
@@ -3265,8 +3282,10 @@
           <div class="loading"><div class="spinner"></div></div>
         </div>
       </div>
+      </div><!-- /um-owners -->
 
-      <div class="card" style="margin-top:20px;">
+      <div id="um-sales" hidden>
+      <div class="card">
         <div class="card-header">
           <span class="card-title">Sales Team</span>
           <button class="btn btn-primary" onclick="openSalesModal()">+ Add Sales User</button>
@@ -3275,7 +3294,7 @@
           <div class="loading"><div class="spinner"></div></div>
         </div>
       </div>
-      </div><!-- /um-accounts -->
+      </div><!-- /um-sales -->
     </div>
 
     <!-- PASSWORDS PANEL -->
@@ -5253,7 +5272,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('profile-role-label').textContent = window.ACCESS.owner ? 'Master Admin' : 'Admin';
   document.getElementById('pm-header-role').textContent = window.ACCESS.owner ? 'Master Admin' : 'Admin';
   applyProfileMenuRoleGate(window.ACCESS.owner);
-  if (window.ACCESS.owner) document.getElementById('owners-card').style.display = 'block';
+  if (window.ACCESS.owner) document.getElementById('um-tab-owners').hidden = false;
   applyPermissionUI();
 
   // These five are independent of each other — run them together instead of

@@ -102,11 +102,11 @@ const ready = async (page) => {
   await ready(m.page);
   await m.page.goto(`${BASE}/admin/dashboard.html?panel=installers`);
   await ready(m.page);
-  ok(await m.page.isVisible('#admins-table'), 'Team accounts tab is the default, as before');
+  ok(await m.page.isVisible('#installers-table'), 'Installers tab is the default, as before');
   m.problems.length = 0;
   await m.page.click('[data-um-tab="staff"]');
   await m.page.waitForSelector('#staff-view-body table');
-  ok(!(await m.page.isVisible('#admins-table')), 'Staff tab replaces the account cards');
+  ok(!(await m.page.isVisible('#installers-table')), 'Staff tab replaces the account cards');
   const row = `[data-staff-row="${uiEmail}"]`;
   const toastGone = () => m.page.waitForSelector('#staff-modal .modal', { state: 'detached', timeout: 15000 });
   await m.page.click('[data-staff-act="add"]');

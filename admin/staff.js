@@ -257,13 +257,17 @@
     dialog(title, `<p style="font-size:14px;">${escB(text)}</p>`, button, async () => { await call({ ...payload, userId: id }); return done; }, danger);
   }
 
+  // One section visible at a time: Installers / Sales Team / Administrators /
+  // Master Admins / Staff. Master Admins' own tab button starts `hidden` in
+  // the markup and is unhidden for owners by dashboard.html's auth-check —
+  // this list only needs to know the section-container ids.
+  const UM_SECTIONS = ['installers', 'sales', 'admins', 'owners', 'staff'];
   function showTab(name) {
-    document.getElementById('um-accounts').hidden = name !== 'accounts';
-    document.getElementById('um-staff').hidden = name !== 'staff';
+    UM_SECTIONS.forEach((n) => { const el = document.getElementById('um-' + n); if (el) el.hidden = n !== name; });
     document.querySelectorAll('[data-um-tab]').forEach((b) => {
-      b.classList.toggle('btn-primary', b.dataset.umTab === name);
-      b.classList.toggle('btn-ghost', b.dataset.umTab !== name);
-      b.setAttribute('aria-selected', String(b.dataset.umTab === name));
+      const on = b.dataset.umTab === name;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
     });
     if (name === 'staff') load();
   }
@@ -275,6 +279,20 @@
     if (sub) { view = sub.dataset.staffView; return render(); }
     const button = e.target.closest?.('[data-staff-act]');
     if (button) open(button.dataset.staffAct, button.dataset.id);
+  });
+  // Arrow-key roving between the tab buttons — same pattern as the admin
+  // topnav's .topnav-tab keydown handler (moves focus only; Enter/Space
+  // activates via the button's own native click, so no separate handling).
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const tab = e.target.closest?.('[data-um-tab]');
+    if (!tab) return;
+    e.preventDefault();
+    const tabs = [...document.querySelectorAll('[data-um-tab]')].filter((t) => !t.hidden);
+    const i = tabs.indexOf(tab);
+    if (i === -1) return;
+    const next = e.key === 'ArrowRight' ? tabs[(i + 1) % tabs.length] : tabs[(i - 1 + tabs.length) % tabs.length];
+    next?.focus();
   });
   document.addEventListener('change', (e) => {
     if (e.target.id === 'staff-activity-person') { activityFor = e.target.value; render(); }
