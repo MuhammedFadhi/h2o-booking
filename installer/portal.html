@@ -267,6 +267,7 @@
   </div>
   <div class="tabs">
     <button class="tab active" onclick="filterTab('upcoming',this)">My Jobs <span class="badge-count" id="badge-upcoming" style="display:none;"></span></button>
+    <button class="tab" onclick="filterTab('next_day',this)">Next Day <span class="badge-count" id="badge-next-day" style="display:none;"></span></button>
     <button class="tab" onclick="filterTab('available',this)">Available <span class="badge-count" id="badge-available" style="display:none;"></span></button>
     <button class="tab" onclick="filterTab('in_progress',this)">In Progress</button>
     <button class="tab" onclick="filterTab('completed',this)">Completed</button>
@@ -382,6 +383,13 @@ function myJobsRows(rows) {
     if (b.status === 'installed' && pendingWarrantyBookingIds.has(b.id)) return b.slot_date >= sinceIso;
     return false;
   });
+}
+
+// Tomorrow's assigned visits, so the installer can plan and load the van.
+function nextDayRows(rows) {
+  const t = new Date(); t.setDate(t.getDate() + 1);
+  const tomorrowIso = localDateISO(t);
+  return rows.filter(b => b.status === 'upcoming' && b.slot_date === tomorrowIso);
 }
 
 // Today's jobs first, then everything else oldest-date-first — so overdue
@@ -572,6 +580,11 @@ async function loadAll() {
   const upcomingBadge = document.getElementById('badge-upcoming');
   if (upcomingCount) { upcomingBadge.textContent = upcomingCount; upcomingBadge.style.display = 'inline-flex'; }
   else upcomingBadge.style.display = 'none';
+
+  const nextCount = nextDayRows(myBookings).length;
+  const nextBadge = document.getElementById('badge-next-day');
+  if (nextCount) { nextBadge.textContent = nextCount; nextBadge.style.display = 'inline-flex'; }
+  else nextBadge.style.display = 'none';
 
   if (typeof buildLocationFilter === 'function' && serviceRegions.length) buildLocationFilter();
   renderAppointments();
@@ -862,6 +875,7 @@ function renderAppointments() {
     // My Jobs — today's assigned work, plus anything up to a week overdue.
     filtered = sortTodayThenDue(myJobsRows(myBookings));
   }
+  else if (activeTab === 'next_day') filtered = nextDayRows(myBookings);
   else filtered = sortTodayThenDue(myBookings.filter(b => b.status === activeTab));
   filtered = applyLocationFilter(filtered);
 
@@ -870,6 +884,8 @@ function renderAppointments() {
       ? { icon: '🎯', title: 'No available jobs right now', sub: 'You\'ll be notified when new bookings come in.' }
       : activeTab === 'completed'
       ? { icon: '🎉', title: 'No completed jobs yet', sub: '' }
+      : activeTab === 'next_day'
+      ? { icon: '📅', title: 'No visits for tomorrow', sub: '' }
       : { icon: '📭', title: 'No appointments here', sub: '' };
     list.innerHTML = `<div class="empty-state"><div class="empty-icon">${emptyMsg.icon}</div><div class="empty-title">${emptyMsg.title}</div><div style="font-size:13px;color:var(--muted);margin-top:6px;">${emptyMsg.sub}</div></div>`;
     return;
@@ -899,6 +915,9 @@ function renderAppointments() {
       actions = `
         <a href="${mapsUrl}" target="_blank" class="btn-map">${ICON_DIRECTIONS} Directions</a>
         <button class="btn-claim" style="background:${jobTypeOf(b).fg};" onclick="claimJob('${b.id}')" id="claim-${b.id}">${ICON_CLAIM} Claim this Job</button>`;
+    } else if (activeTab === 'next_day') {
+      // View only: the report is filled on the day of the visit.
+      actions = `<a href="${mapsUrl}" target="_blank" class="btn-map">${ICON_DIRECTIONS} Directions</a>`;
     } else {
       // One button does it all now: the inspection report form (checklist,
       // water analysis, photos, GPS, signatures) finishes the job on submit —
