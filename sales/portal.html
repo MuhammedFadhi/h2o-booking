@@ -61,22 +61,33 @@
     }
     @media (prefers-reduced-motion: reduce) { :root { --motion-dur: 0s; } }
     html.no-anim, html.no-anim * { transition: none !important; }
+    /* Matches admin/dashboard.html's own .topbar: light background, a
+       section-label + page-title pair on the left, Wallet + avatar on the
+       right — same height/padding so the two apps feel like one product. */
     .topbar {
-      background: var(--navy);
-      color: #fff; padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+      background: #fff; border-bottom: 1px solid var(--line);
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
       display: flex; align-items: center; gap: 12px;
     }
-    .topbar img { height: 34px; filter: brightness(0) invert(1); }
+    .topbar img { height: 34px; }
     /* The sidebar now carries its own logo at >=769px (floating card), so
        the topbar's copy would just duplicate it — keep it only on phone,
        where the sidebar itself is replaced by the bottom tab bar. */
     @media (min-width: 769px) { .topbar img { display: none; } }
-    .topbar .who { margin-left: auto; text-align: right; font-size: 12px; line-height: 1.3; opacity: .9; min-width: 0; }
-    .topbar .who b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .signout { background: rgba(255,255,255,.1); color: #fff; border: 0; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .signout:hover { background: rgba(255,255,255,.18); }
+    @media (min-width: 769px) { .topbar { height: 72px; padding: 0 24px; } }
+    .topbar-titles { min-width: 0; }
+    .topbar-eyebrow { font: 600 10.5px/14px 'Public Sans', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-title { font-family: 'Public Sans', sans-serif; font-weight: 700; font-size: 20px; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 480px) { .topbar-title { font-size: 17px; } }
+    .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .sp-wallet-btn {
+      display: flex; align-items: center; gap: 6px; background: var(--sp-bg); color: var(--sp-text);
+      border: 1px solid var(--sp-border); border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .sp-wallet-btn:hover { background: var(--line); }
+    .sp-profile-btn { display: flex; align-items: center; background: none; border: 0; padding: 0; cursor: pointer; }
     .topbar-profile { position: relative; }
-    .topbar-avatar-sm { width: 28px; height: 28px; border-radius: 50%; background: var(--blue); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11.5px; flex-shrink: 0; }
+    .topbar-avatar-sm { width: 30px; height: 30px; border-radius: 50%; background: var(--blue); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; flex-shrink: 0; }
     .topbar-profile-menu { display: none; position: absolute; top: calc(100% + 10px); right: 0; min-width: 230px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px rgba(10,22,40,.25); z-index: 200; padding: 6px; text-align: left; }
     .topbar-profile-menu.show { display: block; }
     .topbar-profile-menu button { width: 100%; text-align: left; background: none; border: none; padding: 9px 10px; border-radius: 8px; font-family: inherit; font-size: 13px; color: var(--ink); cursor: pointer; display: flex; align-items: center; gap: 10px; }
@@ -289,21 +300,26 @@
        to line up with .wrap's content edges — and the same cap + centring
        as whichever page is showing it (.sp-page on My Booking, 1200px;
        .sp-form-page on Add Booking, 760px — toggled in showView()). */
-    #stats-row { margin: 14px 0 0; padding: 0 24px; box-sizing: border-box; max-width: 1248px; margin-left: auto; margin-right: auto; }
+    #stats-row { margin: 14px 0 0; padding: 0 24px; box-sizing: border-box; max-width: 1248px; }
     #stats-row.sp-form-page { max-width: 808px; }
     @media (max-width: 480px) { #stats-row { padding-left: 16px; padding-right: 16px; } }
-    .stat-tile { background: var(--sp-bg); border-radius: 14px; padding: 10px 14px; box-shadow: none; text-align: center; display: flex; flex-direction: column; justify-content: center; }
-    .stat-num { display: block; font-family: 'Public Sans', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -.035em; color: var(--sp-text); line-height: 1.15; }
-    .stat-label { font-size: 10.5px; color: var(--sp-text-2); font-weight: 600; letter-spacing: .3px; text-transform: uppercase; }
-    @media (max-width: 600px) { .stats-row { grid-template-columns: repeat(2, minmax(0,1fr)); } .stat-tile { padding: 9px 10px; } .stat-num { font-size: 19px; } }
+    /* Same compact summary-card proportions as admin/dashboard.html's own
+       #panel-overview .stat-card (padding, min-height, type sizes) — a
+       plain white card (not the old shaded/centred tile) with the value
+       large and bold, the label small and muted below it. */
+    .stat-tile { background: #fff; border-radius: 14px; padding: 16px 18px; box-shadow: var(--sp-shadow-sm); text-align: left; display: flex; flex-direction: column; justify-content: center; min-height: 86px; box-sizing: border-box; }
+    .stat-num { display: block; font-family: 'Public Sans', sans-serif; font-size: 24px; font-weight: 700; letter-spacing: -.02em; color: var(--sp-text); line-height: 1.15; }
+    .stat-label { font-size: 12.5px; color: var(--sp-muted); font-weight: 500; letter-spacing: normal; text-transform: none; margin-top: 4px; }
+    @media (max-width: 600px) { .stats-row { grid-template-columns: repeat(2, minmax(0,1fr)); } .stat-tile { padding: 14px 16px; min-height: 76px; } .stat-num { font-size: 20px; } }
 
-    /* Leads/Bookings/Reports: one centred, capped-width page instead of
-       stretching edge to edge — same ~24px side gutter as the admin
-       dashboard's own .content padding (20px 24px). */
-    .sp-page { max-width: 1200px; margin: 0 auto; }
-    /* Add Lead/Add Booking forms: a narrower centred card, since a single
-       2-column form reads badly stretched to the list-page width. */
-    .sp-form-page { max-width: 760px; margin: 0 auto; }
+    /* Leads/Bookings/Reports: a capped-width page, left-aligned to the same
+       edge as the topbar title (both .wrap and .topbar share the same 24px
+       side padding) instead of stretching edge to edge — not centred, so
+       the content lines up under the title rather than floating. */
+    .sp-page { max-width: 1200px; }
+    /* Add Lead/Add Booking forms: a narrower card, same left edge as the
+       list pages — a single 2-column form reads badly stretched that wide. */
+    .sp-form-page { max-width: 760px; }
     .sp-text-link { display: block; margin: 10px auto 0; border: 0; background: none; color: var(--sp-brand-700); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; padding: 6px; }
     .sp-text-link:hover { text-decoration: underline; }
     /* Submit button right-aligned at a normal width on the form pages,
@@ -319,8 +335,9 @@
        narrow screens instead of overflowing. */
     .sp-filter-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
     .sp-filter-bar .sp-search { flex: 1 1 220px; min-width: 160px; }
-    .sp-filter-bar select, .sp-filter-bar input[type="date"] { width: auto; min-width: 130px; flex: none; }
+    .sp-filter-bar select, .sp-filter-bar input[type="date"] { width: auto; min-width: 130px; flex: none; height: 40px; padding-top: 0; padding-bottom: 0; }
     .sp-filter-bar .sp-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+    .sp-filter-bar .sp-filter-btn { height: 40px; padding: 0 16px; display: inline-flex; align-items: center; }
     @media (max-width: 560px) { .sp-filter-bar .sp-actions { margin-left: 0; width: 100%; } .sp-filter-bar .sp-actions .btn { flex: 1; } }
 
     .lead-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; justify-content: flex-end; }
@@ -357,6 +374,10 @@
     .sp-table .sp-td-name { font-weight: 600; color: var(--sp-text); }
     .sp-table .sp-td-name > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sp-table .sp-td-sub { font-weight: 400; color: var(--sp-muted); font-size: 12px; }
+    /* Leads/Report drop the phone subtext under the name on the desktop
+       table (the Phone column already shows it) but keep it on the mobile
+       card, where that column itself is hidden. */
+    .sp-mobile-only { display: none; }
     .sp-table td.sp-td-actions { text-align: right; white-space: nowrap; }
     .sp-table td.sp-td-actions .btn-sm { margin-left: 6px; width: auto; }
     .sp-table .empty-row td { height: auto; padding: 32px 14px; text-align: center; color: var(--sp-muted); }
@@ -394,6 +415,9 @@
       .sp-table td { display: none; padding: 0; border: 0; height: auto; }
       .sp-table td.ellip { max-width: none; }
       .sp-table td.sp-td-name, .sp-table td.sp-td-pills, .sp-table td.sp-td-actions { display: flex; align-items: center; }
+      .sp-table td.sp-td-name { flex-direction: column; align-items: flex-start; gap: 2px; }
+      .sp-table td.sp-td-name > div { max-width: 100%; }
+      .sp-mobile-only { display: block; }
       .sp-table td.sp-td-name { flex: 1 1 auto; min-width: 0; }
       .sp-table td.sp-td-pills { gap: 6px; margin-left: auto; }
       .sp-table td.sp-td-actions { width: 100%; justify-content: flex-end; margin-top: 8px; }
@@ -692,27 +716,33 @@
 <div class="main-col">
   <header class="topbar">
     <img src="../assets/SADA_h2o_logo.png" alt="SA'DA H₂O">
-    <div class="who" style="margin-left:auto;"><b id="who-name">…</b><span>Sales</span></div>
-    <button class="signout" id="top-wallet-btn" type="button" title="My Wallet" style="display:flex;align-items:center;gap:5px;"><svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4z"/></g></svg><span id="top-wallet-due">Wallet</span></button>
-    <div class="topbar-profile">
-      <button class="signout" id="profile-btn" type="button" aria-haspopup="true" style="display:flex;align-items:center;gap:7px;">
-        <div class="topbar-avatar-sm" id="pm-trigger-avatar">S</div>
-      </button>
-      <div class="topbar-profile-menu" id="topbar-profile-menu">
-        <div class="pm-header">
-          <div class="topbar-avatar-sm" id="pm-header-avatar">S</div>
-          <div class="pm-header-text">
-            <div class="pm-header-name" id="pm-header-name">—</div>
-            <div class="pm-header-email" id="pm-header-email">—</div>
-            <div class="pm-header-role">Sales</div>
+    <b id="who-name" hidden></b>
+    <div class="topbar-titles">
+      <div class="topbar-eyebrow" id="sp-topbar-eyebrow" aria-hidden="true"></div>
+      <div class="topbar-title" id="sp-topbar-title">My Dashboard</div>
+    </div>
+    <div class="topbar-right">
+      <button class="sp-wallet-btn" id="top-wallet-btn" type="button" title="My Wallet"><svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4z"/></g></svg><span id="top-wallet-due">Wallet</span></button>
+      <div class="topbar-profile">
+        <button class="sp-profile-btn" id="profile-btn" type="button" aria-haspopup="true">
+          <div class="topbar-avatar-sm" id="pm-trigger-avatar">S</div>
+        </button>
+        <div class="topbar-profile-menu" id="topbar-profile-menu">
+          <div class="pm-header">
+            <div class="topbar-avatar-sm" id="pm-header-avatar">S</div>
+            <div class="pm-header-text">
+              <div class="pm-header-name" id="pm-header-name">—</div>
+              <div class="pm-header-email" id="pm-header-email">—</div>
+              <div class="pm-header-role">Sales</div>
+            </div>
           </div>
+          <div class="pm-divider"></div>
+          <button id="pm-my-profile-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>My Profile</button>
+          <button id="pm-security-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Security &amp; Sessions</button>
+          <button id="pm-help-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 1 1 5.83 1c0 2-3 2-3 4"/><line x1="12" y1="17" x2="12" y2="17"/></svg>Help &amp; Support</button>
+          <div class="pm-divider"></div>
+          <button class="pm-signout" id="signout-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Sign Out</button>
         </div>
-        <div class="pm-divider"></div>
-        <button id="pm-my-profile-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>My Profile</button>
-        <button id="pm-security-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Security &amp; Sessions</button>
-        <button id="pm-help-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 1 1 5.83 1c0 2-3 2-3 4"/><line x1="12" y1="17" x2="12" y2="17"/></svg>Help &amp; Support</button>
-        <div class="pm-divider"></div>
-        <button class="pm-signout" id="signout-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Sign Out</button>
       </div>
     </div>
   </header>
@@ -862,16 +892,16 @@
         <div class="field"><label for="l-region">Region <span class="opt">(optional)</span></label><select id="l-region"><option value="">— Not sure yet —</option></select></div>
         <div class="field"><label for="l-city">City <span class="opt">(optional)</span></label><select id="l-city"><option value="">— Not sure yet —</option></select></div>
       </div>
+      <div class="field"><label for="l-product">Interested in <span class="opt">(optional)</span></label><select id="l-product"><option value="">— Not sure yet —</option></select></div>
       <div class="row">
-        <div class="field"><label for="l-product">Interested in <span class="opt">(optional)</span></label><select id="l-product"><option value="">— Not sure yet —</option></select></div>
         <div class="field"><label for="l-source">How did they hear about us? <span class="opt">(optional)</span></label><select id="l-source"></select></div>
-      </div>
-      <div class="field"><label for="l-priority">Lead Priority</label>
-        <select id="l-priority">
-          <option value="hot">Hot</option>
-          <option value="warm" selected>Warm</option>
-          <option value="cold">Cold</option>
-        </select>
+        <div class="field"><label for="l-priority">Lead Priority</label>
+          <select id="l-priority">
+            <option value="hot">Hot</option>
+            <option value="warm" selected>Warm</option>
+            <option value="cold">Cold</option>
+          </select>
+        </div>
       </div>
       <div class="field" style="margin-bottom:0"><label for="l-notes">Notes <span class="opt">(optional)</span></label><textarea id="l-notes" maxlength="500" placeholder="Anything worth remembering for the follow-up"></textarea></div>
       <div class="err" id="lead-err" role="alert" style="margin-bottom:0"></div>
@@ -893,7 +923,7 @@
     </div>
     <div class="count" id="lead-count"></div>
     <div class="sp-table-wrap"><table class="sp-table">
-      <thead><tr><th style="width:20%">Name</th><th style="width:12%">Phone</th><th style="width:10%">City</th><th style="width:11%">Source</th><th style="width:11%">Product</th><th style="width:8%">Added</th><th style="width:16%">Priority / Status</th><th style="width:12%"></th></tr></thead>
+      <thead><tr><th style="width:28%">Name</th><th style="width:12%">Phone</th><th style="width:10%">City</th><th style="width:7%">Source</th><th style="width:11%">Product</th><th style="width:4%">Added</th><th style="width:16%">Priority / Status</th><th style="width:12%"></th></tr></thead>
       <tbody id="lead-list"></tbody>
     </table></div>
   </section>
@@ -915,7 +945,7 @@
   <section id="pane-report" class="sp-page" hidden>
     <div class="card">
       <h2>My Report</h2>
-      <div class="sp-filter-bar" style="margin-bottom:0;">
+      <div class="sp-filter-bar" style="margin-bottom:0;align-items:flex-end;">
         <div class="field" style="margin:0;"><label for="rp-from">From</label><input id="rp-from" type="date"></div>
         <div class="field" style="margin:0;"><label for="rp-to">To</label><input id="rp-to" type="date"></div>
         <div class="field" style="margin:0;">
@@ -929,7 +959,7 @@
             <option value="lost">Lost</option>
           </select>
         </div>
-        <div class="sp-actions"><button class="btn btn-ghost" id="rp-pdf-btn" type="button">⬇ Download PDF</button></div>
+        <div class="sp-actions"><button class="btn btn-ghost sp-filter-btn" id="rp-pdf-btn" type="button">⬇ Download PDF</button></div>
       </div>
     </div>
     <div class="stats-row" style="margin:14px 0 0;grid-template-columns:repeat(3,minmax(0,1fr));">
@@ -939,7 +969,7 @@
     </div>
     <div class="count" style="margin-top:16px;" id="rp-count"></div>
     <div class="sp-table-wrap"><table class="sp-table">
-      <thead><tr><th style="width:20%">Name</th><th style="width:14%">Phone</th><th style="width:12%">Type</th><th style="width:20%">Added</th><th style="width:16%">Region</th><th style="width:18%">Product</th></tr></thead>
+      <thead><tr><th style="width:28%">Name</th><th style="width:14%">Phone</th><th style="width:12%">Type</th><th style="width:12%">Added</th><th style="width:16%">Region</th><th style="width:18%">Product</th></tr></thead>
       <tbody id="rp-list"></tbody>
     </table></div>
   </section>
@@ -1399,9 +1429,25 @@
   // 'analytics' was merged into 'dashboard' — any old link/state naming it
   // falls through the VIEWS.includes() check below and lands on 'dashboard'.
   const VIEWS = ['dashboard', 'new', 'mine', 'lead-add', 'lead-mine', 'report', 'wallet', 'whatsapp'];
+  // Mirrors the sidebar's own group/title pairs (its .side-group-title text
+  // and each .side-link's title attribute) — shown in the topbar as
+  // "GROUP / Page title", same pattern as admin/dashboard.html's eyebrow.
+  const VIEW_META = {
+    dashboard: { group: 'Dashboard', title: 'My Dashboard' },
+    'lead-add': { group: 'Lead', title: 'Add Lead' },
+    'lead-mine': { group: 'Lead', title: 'My Lead' },
+    whatsapp: { group: 'Lead', title: 'WhatsApp' },
+    new: { group: 'Booking', title: 'Add Booking' },
+    mine: { group: 'Booking', title: 'My Booking' },
+    report: { group: 'Report', title: 'My Report' },
+    wallet: { group: 'Wallet', title: 'My Wallet' }
+  };
   function showView(name) {
     if (!VIEWS.includes(name)) name = 'dashboard';
     if (name === 'whatsapp' && !isWaVisible()) name = 'dashboard'; // hidden via the My Profile switch — never land on it directly
+    const meta = VIEW_META[name] || VIEW_META.dashboard;
+    $('sp-topbar-eyebrow').textContent = meta.group.toUpperCase();
+    $('sp-topbar-title').textContent = meta.title;
     $('pane-dashboard').hidden = name !== 'dashboard';
     $('pane-new').hidden = name !== 'new';
     $('pane-mine').hidden = name !== 'mine';
@@ -1986,7 +2032,7 @@
         { label: 'Edit', attr: `data-edit="${esc(l.id)}"` }
       ]);
       return `<tr title="${esc(title)}">
-        <td class="sp-td-name ellip"><div>${esc(l.name)}</div><div class="sp-td-sub">${esc(l.phone)}</div></td>
+        <td class="sp-td-name ellip"><div>${esc(l.name)}</div><div class="sp-td-sub sp-mobile-only">${esc(l.phone)}</div></td>
         <td class="ellip">${esc(l.phone)}</td>
         <td class="ellip">${esc(l.city_name || '—')}</td>
         <td class="ellip">${esc(l.source || '—')}</td>
@@ -2484,7 +2530,7 @@
     return rows.map((r) => {
       const st = REPORT_STATUS[r.statusKey];
       return `<tr>
-        <td class="sp-td-name ellip"><div>${esc(r.name)}</div><div class="sp-td-sub">${esc(r.phone)}</div></td>
+        <td class="sp-td-name ellip"><div>${esc(r.name)}</div><div class="sp-td-sub sp-mobile-only">${esc(r.phone)}</div></td>
         <td class="ellip">${esc(r.phone)}</td>
         <td class="sp-td-pills"><span class="pill" style="background:${st.color}">${esc(st.label)}</span></td>
         <td class="ellip">${esc(reportFmtTimestamp(r.createdAt))}</td>
