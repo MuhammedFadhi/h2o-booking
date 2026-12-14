@@ -1384,12 +1384,14 @@
       .leads-ui .ld-lead{max-width:180px}
       .leads-ui .rf-ph h1{font-size:17px} .leads-ui .rf-ph-actions{width:100%} .leads-ui .rf-fstrip{width:100%; grid-template-columns:repeat(2,minmax(0,1fr))} .leads-ui .rf-fstrip a{padding:0 10px;min-width:0} .leads-ui .rf-fstrip small{overflow:hidden;text-overflow:ellipsis;max-width:100%}
     }
-    /* A1 fix: phones only (tablet/desktop keep the rules above). The 2-up
-       strip above still squeezed each "Today's work" card to ~half the
-       screen, cutting its label text off — phones get one full-width card
-       per row instead. */
+    /* A1 fix, revised: phones only (tablet/desktop keep the rules above).
+       The 2-up strip squeezed each "Today's work" card's label — originally
+       "fixed" by going full-width/1-per-row, but that's since been reversed
+       (phones want the compact 2x2 back); allowing the label to wrap
+       instead of forcing nowrap is what actually stops it clipping, so the
+       2-column grid is kept here. */
     @media (max-width:480px){
-      .leads-ui .rf-fstrip{ grid-template-columns:1fr; }
+      .leads-ui .rf-fstrip{ grid-template-columns:repeat(2,minmax(0,1fr)); }
       .leads-ui .rf-fstrip a{ padding:12px 14px; }
       .leads-ui .rf-fstrip small{ white-space:normal; }
     }
@@ -1493,16 +1495,13 @@
     .leads-ui .rf-fstrip .t b{ color:var(--warn); } .leads-ui .rf-fstrip .o b{ color:var(--bad); }
     .leads-ui .rf-fstrip .zero b{ color:var(--faint); }
     .leads-ui .rf-fstrip .zero .rf-fs-ic{ background:var(--gray-bg); color:var(--faint); }
-    /* Bounded below 481px: at that width the A1 fix above (phones get one
-       full-width card per row) must win. It's a viewport @media rule while
-       this is a @container rule, so equal specificity falls back to source
-       order — unbounded, this rule (later in the file) always overrode it,
-       silently reverting phones back to 2-up cards. */
-    @container (min-width:481px) and (max-width:760px){ .leads-ui .rf-fstrip{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
-    /* Same shadowing bug, same fix: this is the A1 fix's actual intent
-       (one full-width card per row on phones) re-declared after the
-       unconditional base rule above so it's finally the one that wins. */
-    @container (max-width:480px){ .leads-ui .rf-fstrip{ grid-template-columns:1fr; } }
+    /* Placed after the unconditional 4-up base rule above (line ~1481) on
+       purpose: a @media/@container rule positioned before an unconditional
+       rule of equal specificity loses the cascade even while its condition
+       is true, so this has to come after it to actually win. 2-up all the
+       way down to the smallest phone — tablet and phone want the same
+       compact grid here, no separate ≤480px tier needed. */
+    @container (max-width:760px){ .leads-ui .rf-fstrip{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
     @container (max-width:660px){
       .leads-ui #ldash-refresh-btn{ width:32px; height:32px; padding:0; justify-content:center; gap:0; }
       .leads-ui #ldash-refresh-btn .rf-btn-label{ display:none; }
@@ -1976,15 +1975,20 @@
        display/truncation class on the <td> itself (that's what broke
        "Created by"'s centring before — see the wrapper spans/divs in
        renderBookingsTable() instead). */
-    .sd-ui .sd-bk-table{ table-layout:fixed; min-width:1252px; }
-    /* Installer/Sales agent buttons below set min-width:110px (to fit the
-       longest name) — the column must be at least that + the cell's 20px
-       padding, or the button visually clips. Booking column was widened
-       24px too: with white-space:nowrap below, a full "SAMPLE-BK-000NNN"
-       reference needs ~139px including padding — 124px clipped it. */
+    .sd-ui .sd-bk-table{ table-layout:fixed; min-width:965px; }
+    /* Installer's button keeps its own 110px min-width (untouched — it's
+       the column this tier exists to stop hiding); Sales agent's button
+       below is shrunk to 44px since its label already ellipsis-truncates
+       (.sales-agent-btn-label) — see toggleSalesAgentDropdown()'s render.
+       Booking column: with white-space:nowrap below, a full
+       "SAMPLE-BK-000NNN" reference needs ~139px including padding —
+       124px clipped it. Padding below was tightened from 10px so the
+       Customer/Schedule/Status/Job/City/Sales-agent columns could shrink
+       enough to fit Installer in at 1280px without horizontal scroll or
+       hiding any column (previously needed ~1600-1920px). */
     #bookings-table table.sd-bk-table td[data-label="Booking"] .sd-name{ white-space:nowrap; }
-    .sd-ui .sd-bk-table th, .sd-ui .sd-bk-table td{ padding:10px; vertical-align:middle; }
-    .sd-ui .sd-bk-table tr > :first-child, .sd-ui .sd-bk-table tr > :last-child{ padding-left:16px; padding-right:16px; }
+    .sd-ui .sd-bk-table th, .sd-ui .sd-bk-table td{ padding:7px; vertical-align:middle; }
+    .sd-ui .sd-bk-table tr > :first-child, .sd-ui .sd-bk-table tr > :last-child{ padding-left:12px; padding-right:12px; }
     .sd-ui .sd-bk-table tbody tr{ height:56px; }
     .sd-ui .sd-bk-table th{ height:34px; font-size:11px; font-weight:500; text-transform:none; letter-spacing:normal; }
     .sd-ui .sd-clamp2{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
@@ -5630,13 +5634,23 @@ function mtabPanelOf(navItem) {
   const m = /showPanel\('([^']+)'/.exec(navItem.getAttribute('onclick') || '');
   return m ? m[1] : null;
 }
-function mtabBtnHtml(navItem, activeName, cls) {
+function mtabBtnHtml(navItem, activeName, cls, labelOverride) {
   const name = mtabPanelOf(navItem);
   const icon = navItem.querySelector('.nav-icon')?.innerHTML || '';
-  const label = navItem.querySelector('.nav-label')?.textContent || '';
+  const label = labelOverride || navItem.querySelector('.nav-label')?.textContent || '';
   return `<button type="button" class="${cls}${name === activeName ? ' active' : ''}" onclick="mtabGo('${name}')">${icon}<span>${escB(label)}</span></button>`;
 }
 const MTAB_MORE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>';
+// Identity, not DOM position: these 4 slots are filled by panel name first
+// (Bookings gets a shorter tab-only label — the sidebar's own "All
+// Bookings" item/label is untouched). Only when a role can't see one of
+// these panels does its slot fall through to the next visible sidebar item.
+const MTAB_PINNED = [
+  { panel: 'overview', label: null },
+  { panel: 'leads', label: null },
+  { panel: 'bookings', label: 'Bookings' },
+  { panel: 'whatsapp', label: null },
+];
 function mtabSync() {
   const bar = document.getElementById('mtabbar');
   const body = document.getElementById('mtab-sheet-body');
@@ -5645,13 +5659,33 @@ function mtabSync() {
   const activeName = document.querySelector('.panel.active')?.id?.replace(/^panel-/, '') || '';
 
   const showMore = items.length > 4;
-  const primaries = showMore ? items.slice(0, 4) : items;
+  let primaries;
+  if (!showMore) {
+    primaries = items.map(it => ({ item: it, label: null }));
+  } else {
+    const used = new Set();
+    const pinned = MTAB_PINNED.map(pin => {
+      const match = items.find(it => !used.has(it) && mtabPanelOf(it) === pin.panel);
+      if (!match) return null;
+      used.add(match);
+      return { item: match, label: pin.label };
+    });
+    // A role that can't see one of the 4 pinned panels gets the next
+    // visible sidebar item in that slot instead, in sidebar order — so
+    // there are always exactly 4 real tabs, never a blank/placeholder one.
+    for (let i = 0; i < pinned.length; i++) {
+      if (pinned[i]) continue;
+      const fallback = items.find(it => !used.has(it));
+      if (fallback) { used.add(fallback); pinned[i] = { item: fallback, label: null }; }
+    }
+    primaries = pinned.filter(Boolean);
+  }
   // When the active panel's own tab isn't one of the 4 pinned to the bar,
   // it only lives inside the "More" sheet (which always holds the full
   // item list) — highlight More itself instead of leaving nothing active.
-  const activeInBar = primaries.some(it => mtabPanelOf(it) === activeName);
+  const activeInBar = primaries.some(p => mtabPanelOf(p.item) === activeName);
   const activeOnlyInSheet = showMore && !activeInBar && items.some(it => mtabPanelOf(it) === activeName);
-  bar.innerHTML = primaries.map(it => mtabBtnHtml(it, activeName, '')).join('')
+  bar.innerHTML = primaries.map(p => mtabBtnHtml(p.item, activeName, '', p.label)).join('')
     + (showMore ? `<button type="button" class="${activeOnlyInSheet ? 'active' : ''}" onclick="openMoreSheet()">${MTAB_MORE_ICON}<span>More</span></button>` : '');
   if (!showMore) { body.innerHTML = ''; return; } // nothing left to put in the sheet
 
@@ -6231,7 +6265,7 @@ function bookingsSkeletonHTML() {
   const cell = (w) => `<td><div class="sd-skel" style="width:${w}"></div></td>`;
   const row = `<tr>${cell('20px')}${cell('70%')}${cell('85%')}${cell('60%')}${cell('50%')}${cell('65%')}${cell('50%')}${cell('70%')}${cell('70%')}${cell('60%')}</tr>`;
   return `<div class="sd-card flush"><div class="sd-scroll"><table class="sd-table sd-bk-table">
-    <colgroup><col style="width:32px"><col style="width:148px"><col style="width:176px"><col style="width:128px"><col style="width:108px"><col style="width:136px"><col style="width:92px"><col style="width:140px"><col style="width:140px"><col style="width:152px"></colgroup>
+    <colgroup><col style="width:32px"><col style="width:148px"><col style="width:120px"><col style="width:95px"><col style="width:90px"><col style="width:80px"><col style="width:58px"><col style="width:72px"><col style="width:140px"><col style="width:130px"></colgroup>
     <tbody>${row.repeat(6)}</tbody>
   </table></div></div>`;
 }
@@ -6337,8 +6371,8 @@ function renderBookingsTable() {
   container.innerHTML = `
     <div class="sd-card flush"><div class="sd-scroll"><table class="sd-table sd-bk-table">
       <colgroup>
-        <col style="width:32px"><col style="width:148px"><col style="width:176px"><col style="width:128px"><col style="width:108px">
-        <col style="width:136px"><col style="width:92px"><col style="width:140px"><col style="width:140px"><col style="width:152px">
+        <col style="width:32px"><col style="width:148px"><col style="width:120px"><col style="width:95px"><col style="width:90px">
+        <col style="width:80px"><col style="width:58px"><col style="width:72px"><col style="width:140px"><col style="width:130px">
       </colgroup>
       <thead>
         <tr>
@@ -11821,10 +11855,10 @@ function salesAgentDropdown(b) {
          style="padding:7px 12px;font-size:12px;cursor:pointer;white-space:nowrap;${n === current ? 'font-weight:700;color:var(--water);' : ''}">
       ${escB(n || '—')}
     </div>`).join('');
-  return `<div style="position:relative;" onclick="event.stopPropagation()">
+  return `<div style="position:relative;width:100%;" onclick="event.stopPropagation()">
       <button class="btn btn-ghost btn-sm sales-agent-btn" data-booking="${b.id}" onclick="toggleSalesAgentDropdown(event,'${b.id}')"
-              style="min-width:110px;display:flex;align-items:center;justify-content:space-between;gap:4px;">
-        <span class="sales-agent-btn-label">${escB(current || '—')}</span>
+              style="min-width:44px;width:100%;max-width:100%;display:flex;align-items:center;justify-content:space-between;gap:4px;">
+        <span class="sales-agent-btn-label" style="min-width:0;overflow:hidden;">${escB(current || '—')}</span>
         <svg xmlns="http://www.w3.org/2000/svg" width="0.8em" height="0.8em" viewBox="0 0 24 24" style="flex-shrink:0;"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="m6 9l6 6l6-6"/></svg>
       </button>
       <div class="sales-agent-dropdown" data-booking="${b.id}" style="display:none;position:fixed;background:#fff;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,0.15);border:1px solid var(--border);z-index:150;min-width:160px;max-height:180px;overflow-y:auto;padding:4px 0;">${items}</div>
