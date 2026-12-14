@@ -577,7 +577,11 @@
     /* Floating pill nav, centred in the topbar's middle grid column — mirrors
        the sidebar's existing showPanel() destinations; see topnavGo()/
        topnavSync() below. Values match the Relay reference (.rf-pill/.rf-tabs). */
-    .topnav{position:relative;justify-self:center;display:flex;align-items:center;gap:2px;height:46px;padding:4px;background:#fff;border-radius:999px;border:1px solid #e7eae8;box-shadow:0 1px 2px rgb(15 22 19/.03),0 4px 14px -6px rgb(15 22 19/.08)}
+    /* The sidebar + mobile "More" sheet already cover every destination this
+       strip duplicated (C3's intent) — hidden at every width rather than
+       markup-removed, since topnavSync()/topnavGo() and friends still read
+       #topnav's DOM directly with no null-guard. */
+    .topnav{display:none;position:relative;justify-self:center;align-items:center;gap:2px;height:46px;padding:4px;background:#fff;border-radius:999px;border:1px solid #e7eae8;box-shadow:0 1px 2px rgb(15 22 19/.03),0 4px 14px -6px rgb(15 22 19/.08)}
     .topnav-tab{position:relative;z-index:1;display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 16px;border:0;border-radius:999px;background:transparent;font:500 12.5px/1 "Public Sans",sans-serif;color:#48514d;white-space:nowrap;cursor:pointer;transition:color .3s,background-color .2s}
     .topnav-tab svg{width:15px;height:15px;flex:none;stroke-width:1.7}
     .topnav-tab:hover:not([aria-current="page"]){color:#0f1613;background:rgba(15,22,19,.04)}
@@ -783,6 +787,13 @@
     }
     #panel-overview .stat-card { padding: 18px; }
     #panel-overview .stat-icon { margin-bottom: 10px; }
+    /* auto-fit can shrink a card down near its 190px minmax floor, and the
+       Revenue tile's value ("SAR 13,521") is wider than the plain integer
+       counts in the other 4 tiles — at 30px bold it could wrap to a second
+       line there, making that one card taller than its siblings. Shrinking
+       just this grid's value text and forcing one line keeps all 5 tiles
+       the same height at every width auto-fit can land on. */
+    #panel-overview #overview-stats .stat-value { font-size: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     /* ANALYTICS now reuses the Leads dashboard's own .rf-dash/.rf-* design
        system directly (see #analytics-body's class and loadAnalytics() in
@@ -1382,6 +1393,16 @@
       .leads-ui .rf-fstrip a{ padding:12px 14px; }
       .leads-ui .rf-fstrip small{ white-space:normal; }
     }
+    /* Phone: the generic "tables become cards" rule (table{display:block}
+       etc, further down) still leaves .ld-table's own min-width:1132px in
+       force, so each card-ified <tr> stayed pinned to ~1132px wide and
+       scrolled horizontally inside .ld-scroll instead of matching the
+       full-width .rf-fstrip cards above it. #panel-leads already has
+       container-type:inline-size (see above), so reuse the same
+       @container threshold the Bookings table's phone-card fix uses. */
+    @container (max-width:660px){
+      .leads-ui table.ld-table{ min-width:0; width:100%; }
+    }
     @media (pointer:coarse){
       .leads-ui .ld-search input,.leads-ui select.ld-select{font-size:16px}
     }
@@ -1472,7 +1493,16 @@
     .leads-ui .rf-fstrip .t b{ color:var(--warn); } .leads-ui .rf-fstrip .o b{ color:var(--bad); }
     .leads-ui .rf-fstrip .zero b{ color:var(--faint); }
     .leads-ui .rf-fstrip .zero .rf-fs-ic{ background:var(--gray-bg); color:var(--faint); }
-    @container (max-width:760px){ .leads-ui .rf-fstrip{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    /* Bounded below 481px: at that width the A1 fix above (phones get one
+       full-width card per row) must win. It's a viewport @media rule while
+       this is a @container rule, so equal specificity falls back to source
+       order — unbounded, this rule (later in the file) always overrode it,
+       silently reverting phones back to 2-up cards. */
+    @container (min-width:481px) and (max-width:760px){ .leads-ui .rf-fstrip{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    /* Same shadowing bug, same fix: this is the A1 fix's actual intent
+       (one full-width card per row on phones) re-declared after the
+       unconditional base rule above so it's finally the one that wins. */
+    @container (max-width:480px){ .leads-ui .rf-fstrip{ grid-template-columns:1fr; } }
     @container (max-width:660px){
       .leads-ui #ldash-refresh-btn{ width:32px; height:32px; padding:0; justify-content:center; gap:0; }
       .leads-ui #ldash-refresh-btn .rf-btn-label{ display:none; }
@@ -1680,6 +1710,11 @@
        into an implicit 3rd column instead of behaving like a mobile card. */
     @container (min-width: 661px) and (max-width: 1080px) {
       #analytics-body .rf-bento>.rf-s4, #analytics-body .rf-bento>.rf-s6{ grid-column:span 3; }
+      /* Booking sources + Top lost reasons pair up to fill that row, but
+         Top cities is the 3rd rf-s4 card with nothing left to pair it
+         with, so it lands alone at half-width with an empty gap beside
+         it. Full-width here is simpler than inventing a 4th card. */
+      #analytics-body .rf-bento>.rf-s4[aria-labelledby="an-cities"]{ grid-column:1/-1; }
     }
     @container (max-width: 660px) {
       .rf-dash .rf-bento{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
@@ -1788,7 +1823,12 @@
     .sd-ui .sd-link:hover{ background:var(--brand-50); text-decoration:underline; }
 
     /* KPI tile (as in CRM Overview) */
-    .sd-ui .sd-stats{ display:grid; grid-template-columns:repeat(auto-fit, minmax(170px,1fr)); gap:12px; margin-bottom:16px; }
+    /* repeat(4,...) rather than auto-fit — this panel always has exactly 4
+       stat cards, and auto-fit's fluid column count landed on 3 (not 4) at
+       some in-between desktop widths, wrapping the 4th card alone to a
+       second row. The two @container overrides below still step down to
+       3 then 2 at narrower widths. */
+    .sd-ui .sd-stats{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px; margin-bottom:16px; }
     .sd-ui .sd-stat{ display:grid; align-content:start; gap:8px; min-height:92px; padding:12px 14px; background:#fff; border-radius:20px; box-shadow:var(--shadow-sm); text-decoration:none; color:inherit; cursor:pointer; transition:box-shadow .3s,translate .3s; }
     .sd-ui a.sd-stat:hover{ box-shadow:var(--shadow-md); translate:0 -2px; }
     .sd-ui .sd-stat-top{ display:flex; align-items:center; gap:8px; font-size:12px; font-weight:500; color:var(--relay-text-2); }
@@ -1936,7 +1976,13 @@
        display/truncation class on the <td> itself (that's what broke
        "Created by"'s centring before — see the wrapper spans/divs in
        renderBookingsTable() instead). */
-    .sd-ui .sd-bk-table{ table-layout:fixed; min-width:1180px; }
+    .sd-ui .sd-bk-table{ table-layout:fixed; min-width:1252px; }
+    /* Installer/Sales agent buttons below set min-width:110px (to fit the
+       longest name) — the column must be at least that + the cell's 20px
+       padding, or the button visually clips. Booking column was widened
+       24px too: with white-space:nowrap below, a full "SAMPLE-BK-000NNN"
+       reference needs ~139px including padding — 124px clipped it. */
+    #bookings-table table.sd-bk-table td[data-label="Booking"] .sd-name{ white-space:nowrap; }
     .sd-ui .sd-bk-table th, .sd-ui .sd-bk-table td{ padding:10px; vertical-align:middle; }
     .sd-ui .sd-bk-table tr > :first-child, .sd-ui .sd-bk-table tr > :last-child{ padding-left:16px; padding-right:16px; }
     .sd-ui .sd-bk-table tbody tr{ height:56px; }
@@ -2002,7 +2048,13 @@
     .sd-modal p{ margin:0; font-size:13.5px; line-height:1.6; color:#48514d; }
     .sd-modal-actions{ display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
 
-    @container (max-width:1080px){
+    /* 900px, not 1080px: at a 1280px-wide viewport (one of the two widths
+       this panel is explicitly checked at) the sidebar+padding leave this
+       container at ~933px — above the old 1080px threshold's "3-up"
+       trigger meant 3+1 even on a 1280px screen. 900px keeps 1280 (and
+       1440) on the 4-up tier above, while 1024 (~865px container) still
+       steps down to 3. */
+    @container (max-width:900px){
       .sd-ui .sd-stats{ grid-template-columns:repeat(3,minmax(0,1fr)); }
     }
     @container (max-width:660px){
@@ -5594,8 +5646,13 @@ function mtabSync() {
 
   const showMore = items.length > 4;
   const primaries = showMore ? items.slice(0, 4) : items;
+  // When the active panel's own tab isn't one of the 4 pinned to the bar,
+  // it only lives inside the "More" sheet (which always holds the full
+  // item list) — highlight More itself instead of leaving nothing active.
+  const activeInBar = primaries.some(it => mtabPanelOf(it) === activeName);
+  const activeOnlyInSheet = showMore && !activeInBar && items.some(it => mtabPanelOf(it) === activeName);
   bar.innerHTML = primaries.map(it => mtabBtnHtml(it, activeName, '')).join('')
-    + (showMore ? `<button type="button" onclick="openMoreSheet()">${MTAB_MORE_ICON}<span>More</span></button>` : '');
+    + (showMore ? `<button type="button" class="${activeOnlyInSheet ? 'active' : ''}" onclick="openMoreSheet()">${MTAB_MORE_ICON}<span>More</span></button>` : '');
   if (!showMore) { body.innerHTML = ''; return; } // nothing left to put in the sheet
 
   // Sheet = a full index grouped by sidebar section (an item also pinned to
@@ -6174,7 +6231,7 @@ function bookingsSkeletonHTML() {
   const cell = (w) => `<td><div class="sd-skel" style="width:${w}"></div></td>`;
   const row = `<tr>${cell('20px')}${cell('70%')}${cell('85%')}${cell('60%')}${cell('50%')}${cell('65%')}${cell('50%')}${cell('70%')}${cell('70%')}${cell('60%')}</tr>`;
   return `<div class="sd-card flush"><div class="sd-scroll"><table class="sd-table sd-bk-table">
-    <colgroup><col style="width:32px"><col style="width:124px"><col style="width:176px"><col style="width:128px"><col style="width:108px"><col style="width:136px"><col style="width:92px"><col style="width:116px"><col style="width:116px"><col style="width:152px"></colgroup>
+    <colgroup><col style="width:32px"><col style="width:148px"><col style="width:176px"><col style="width:128px"><col style="width:108px"><col style="width:136px"><col style="width:92px"><col style="width:140px"><col style="width:140px"><col style="width:152px"></colgroup>
     <tbody>${row.repeat(6)}</tbody>
   </table></div></div>`;
 }
@@ -6280,8 +6337,8 @@ function renderBookingsTable() {
   container.innerHTML = `
     <div class="sd-card flush"><div class="sd-scroll"><table class="sd-table sd-bk-table">
       <colgroup>
-        <col style="width:32px"><col style="width:124px"><col style="width:176px"><col style="width:128px"><col style="width:108px">
-        <col style="width:136px"><col style="width:92px"><col style="width:116px"><col style="width:116px"><col style="width:152px">
+        <col style="width:32px"><col style="width:148px"><col style="width:176px"><col style="width:128px"><col style="width:108px">
+        <col style="width:136px"><col style="width:92px"><col style="width:140px"><col style="width:140px"><col style="width:152px">
       </colgroup>
       <thead>
         <tr>
@@ -14452,9 +14509,9 @@ async function renderCustomersTable(customers) {
             <td data-label="Name"><strong>${c.name || '—'}</strong>${c.is_business ? ' <span title="Company (B2B) customer" style="background:#EDE9FE;color:#5B21B6;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700;">B2B</span>' : ''}</td>
             <td data-label="Phone">${c.phone}</td>
             <td data-label="City">${c.city || '—'}</td>
-            <td data-label="Bookings"><span style="background:var(--foam);color:var(--water);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">${bookingCounts[c.phone] || 0} bookings</span></td>
+            <td data-label="Bookings"><span style="background:var(--foam);color:var(--water);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;white-space:nowrap;">${bookingCounts[c.phone] || 0} ${bookingCounts[c.phone] === 1 ? 'booking' : 'bookings'}</span></td>
             <td data-label="Technician" style="font-size:12px;">${lastTech[c.phone] ? escB(lastTech[c.phone].name) : '<span style="color:var(--muted);">—</span>'}</td>
-            <td data-label="Joined" style="font-size:12px;color:var(--muted);">${formatDateTime(c.created_at)}</td>
+            <td data-label="Joined" style="font-size:12px;color:var(--muted);">${sdDate(c.created_at)}</td>
             <td data-label="Actions">
               <div style="display:flex;align-items:center;gap:6px;">
                 <button class="btn btn-sm btn-ghost" onclick="viewCustomer('${c.phone}')">View</button>
