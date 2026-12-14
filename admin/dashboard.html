@@ -1662,6 +1662,25 @@
     .rf-dash .rf-seg button svg{ width:14px; height:14px; }
     .rf-dash .rf-seg button:hover{ color:var(--relay-text); }
     .rf-dash .rf-seg button.active{ color:var(--relay-text); background:#fff; box-shadow:0 1px 2px rgb(15 22 19/.08), 0 0 0 .5px rgb(15 22 19/.06); }
+
+    /* Analytics period bar — section header above the KPI/chart grid, lined
+       up with the cards' own left/right edges (no extra horizontal padding
+       of its own). Segmented control + CSV button share one ~36px height
+       and sit on one row, right-aligned, with an 8px gap between them. */
+    .rf-dash .an-period-bar{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:4px 0 12px; }
+    .rf-dash .an-period-bar-title .rf-card-t{ font-size:15px; }
+    .rf-dash .an-period-bar-controls{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .rf-dash .an-period-seg{ height:36px; padding:3px; max-width:100%; overflow-x:auto; scrollbar-width:none; }
+    .rf-dash .an-period-seg::-webkit-scrollbar{ display:none; }
+    .rf-dash .an-period-seg button{ height:30px; padding:0 14px; font-size:12.5px; flex:none; }
+    .rf-dash .an-csv-btn{ height:36px; display:inline-flex; align-items:center; gap:6px; }
+    @media (max-width:640px){
+      .rf-dash .an-period-bar{ flex-direction:column; align-items:stretch; }
+      .rf-dash .an-period-bar-controls{ flex-direction:column; align-items:stretch; }
+      .rf-dash .an-period-seg{ width:100%; }
+      .rf-dash .an-csv-btn{ width:100%; justify-content:center; }
+    }
+
     .rf-dash .rf-lgd{ display:flex; gap:12px; font-size:11px; color:var(--relay-text-2); align-items:center; }
     .rf-dash .rf-lgd span{ display:inline-flex; align-items:center; gap:5px; } .rf-dash .rf-lgd i{ width:9px; height:9px; border-radius:3px; display:inline-block; } .rf-dash .rf-lgd i.ln{ height:2px; width:12px; }
     .rf-dash .rf-delta{ display:inline-flex; align-items:center; gap:2px; height:19px; padding:0 6px 0 4px; border-radius:999px; font-size:10.5px; font-weight:600; white-space:nowrap; flex:none; }
@@ -16197,13 +16216,16 @@ async function loadAnalytics() {
 
   host.innerHTML = errBanner + `
     <div class="rf-view">
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
-        <div style="font-size:13px;color:var(--relay-muted);">Showing <strong style="color:var(--relay-text);">${escB(data.periodLabel || '')}</strong></div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <div class="rf-seg" role="group" aria-label="Period">
+      <div class="an-period-bar">
+        <div class="an-period-bar-title">
+          <div class="rf-card-t">Analytics</div>
+          <div class="rf-card-s">Showing <b>${escB(data.periodLabel || '')}</b></div>
+        </div>
+        <div class="an-period-bar-controls">
+          <div class="rf-seg an-period-seg" role="group" aria-label="Period">
             ${ANALYTICS_PERIODS.map(([key, label]) => `<button type="button" class="${period === key ? 'active' : ''}" data-an-drill="${anRegisterDrill(() => changeAnalyticsPeriod(key))}">${escB(label)}</button>`).join('')}
           </div>
-          <button class="btn btn-primary btn-sm" onclick="downloadMonthlyReport()">${ICON_DOWNLOAD} Download Monthly Report (CSV)</button>
+          <button class="btn btn-ghost btn-sm an-csv-btn" onclick="downloadMonthlyReport()">${ICON_DOWNLOAD} Download Monthly Report (CSV)</button>
         </div>
       </div>
 
