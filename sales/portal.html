@@ -297,10 +297,11 @@
     .stats-row { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin: 14px 16px 0; align-items: stretch; }
     /* #stats-row sits above <main class="wrap">, not inside it (it's shown
        on the Add/My Booking tabs only), so it needs the same side padding
-       to line up with .wrap's content edges — and the same cap + centring
-       as whichever page is showing it (.sp-page on My Booking, 1200px;
-       .sp-form-page on Add Booking, 760px — toggled in showView()). */
-    #stats-row { margin: 14px 0 0; padding: 0 24px; box-sizing: border-box; max-width: 1248px; }
+       to line up with .wrap's content edges — full width on My Booking
+       (no cap, matches the list pages below), capped to the form's own
+       760px on Add Booking (.sp-form-page, toggled in showView() —
+       forms unchanged). */
+    #stats-row { margin: 14px 0 0; padding: 0 24px; box-sizing: border-box; }
     #stats-row.sp-form-page { max-width: 808px; }
     @media (max-width: 480px) { #stats-row { padding-left: 16px; padding-right: 16px; } }
     /* Same compact summary-card proportions as admin/dashboard.html's own
@@ -312,11 +313,9 @@
     .stat-label { font-size: 12.5px; color: var(--sp-muted); font-weight: 500; letter-spacing: normal; text-transform: none; margin-top: 4px; }
     @media (max-width: 600px) { .stats-row { grid-template-columns: repeat(2, minmax(0,1fr)); } .stat-tile { padding: 14px 16px; min-height: 76px; } .stat-num { font-size: 20px; } }
 
-    /* Leads/Bookings/Reports: a capped-width page, left-aligned to the same
-       edge as the topbar title (both .wrap and .topbar share the same 24px
-       side padding) instead of stretching edge to edge — not centred, so
-       the content lines up under the title rather than floating. */
-    .sp-page { max-width: 1200px; }
+    /* Leads/Bookings/Reports: full page width (no cap), same side padding
+       as .wrap already gives it — left-aligned to the same edge as the
+       topbar title. */
     /* Add Lead/Add Booking forms: a narrower card, same left edge as the
        list pages — a single 2-column form reads badly stretched that wide. */
     .sp-form-page { max-width: 760px; }
@@ -358,19 +357,20 @@
     .bk-head input { flex: 1 1 220px; min-width: 160px; }
     .count { font-size: 12px; color: var(--sp-muted); margin: 0 4px 10px; }
     /* My Lead / My Booking / My Report: a compact table (admin-dashboard
-       style) above 768px, each row ~48px, long text truncated with an
-       ellipsis via the fixed per-column max-widths below. Below 768px the
-       table collapses into stacked 2-line cards — see the @media block
-       further down — using the exact same row markup (td[data-label] is
-       only read by that block's ::before, harmless above it). */
+       style) above 768px, each row ~48px. table-layout is auto (not fixed)
+       so every column sizes to its own content instead of a fixed % share
+       — nothing wraps or gets cut off; only the Name column is truncated,
+       and that's done at the string level (see spTrunc()) rather than by
+       squeezing a column width, so it only kicks in on genuinely long
+       names. Below 768px the table collapses into stacked 2-line cards —
+       see the @media block further down. */
     .sp-table-wrap { background: #fff; border-radius: 16px; box-shadow: var(--sp-shadow-sm); overflow-x: auto; }
-    table.sp-table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
-    @media (max-width: 768px) { table.sp-table { table-layout: auto; } }
+    table.sp-table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: auto; }
     .sp-table th { text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: var(--sp-muted); padding: 10px 14px; border-bottom: 1px solid var(--sp-border); white-space: nowrap; }
-    .sp-table td { padding: 8px 14px; border-bottom: 1px solid var(--sp-border); height: 48px; box-sizing: border-box; vertical-align: middle; color: var(--sp-text); }
+    .sp-table td { padding: 8px 14px; border-bottom: 1px solid var(--sp-border); height: 48px; box-sizing: border-box; vertical-align: middle; color: var(--sp-text); white-space: nowrap; }
     .sp-table tbody tr:last-child td { border-bottom: 0; }
     .sp-table tbody tr:hover { background: var(--sp-bg); }
-    .sp-table td.ellip, .sp-table .ellip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 1px; }
+    .sp-table td.ellip, .sp-table .ellip { white-space: nowrap; }
     .sp-table .sp-td-name { font-weight: 600; color: var(--sp-text); }
     .sp-table .sp-td-name > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sp-table .sp-td-sub { font-weight: 400; color: var(--sp-muted); font-size: 12px; }
@@ -412,8 +412,7 @@
       .sp-table thead { display: none; }
       .sp-table tr { display: flex; flex-wrap: wrap; align-items: center; background: #fff; border-radius: 14px; box-shadow: var(--sp-shadow-sm); padding: 10px 12px; margin-bottom: 10px; }
       .sp-table tr.empty-row { box-shadow: none; background: none; display: block; }
-      .sp-table td { display: none; padding: 0; border: 0; height: auto; }
-      .sp-table td.ellip { max-width: none; }
+      .sp-table td { display: none; padding: 0; border: 0; height: auto; white-space: normal; }
       .sp-table td.sp-td-name, .sp-table td.sp-td-pills, .sp-table td.sp-td-actions { display: flex; align-items: center; }
       .sp-table td.sp-td-name { flex-direction: column; align-items: flex-start; gap: 2px; }
       .sp-table td.sp-td-name > div { max-width: 100%; }
@@ -923,7 +922,7 @@
     </div>
     <div class="count" id="lead-count"></div>
     <div class="sp-table-wrap"><table class="sp-table">
-      <thead><tr><th style="width:28%">Name</th><th style="width:12%">Phone</th><th style="width:10%">City</th><th style="width:7%">Source</th><th style="width:11%">Product</th><th style="width:4%">Added</th><th style="width:16%">Priority / Status</th><th style="width:12%"></th></tr></thead>
+      <thead><tr><th>Name</th><th>Phone</th><th>City</th><th>Source</th><th>Product</th><th>Added</th><th>Priority / Status</th><th></th></tr></thead>
       <tbody id="lead-list"></tbody>
     </table></div>
   </section>
@@ -936,7 +935,7 @@
     </div>
     <div class="count" id="count"></div>
     <div class="sp-table-wrap"><table class="sp-table">
-      <thead><tr><th style="width:16%">Customer</th><th style="width:10%">Ref</th><th style="width:10%">Source</th><th style="width:12%">When</th><th style="width:15%">Where</th><th style="width:13%">Products</th><th style="width:8%">Total</th><th style="width:9%">Status</th><th style="width:7%"></th></tr></thead>
+      <thead><tr><th>Customer</th><th>Ref</th><th>Source</th><th>When</th><th>Where</th><th>Products</th><th>Total</th><th>Status</th><th></th></tr></thead>
       <tbody id="bk-list"></tbody>
     </table></div>
   </section>
@@ -944,7 +943,6 @@
   <!-- ═════════ MY REPORT ═════════ -->
   <section id="pane-report" class="sp-page" hidden>
     <div class="card">
-      <h2>My Report</h2>
       <div class="sp-filter-bar" style="margin-bottom:0;align-items:flex-end;">
         <div class="field" style="margin:0;"><label for="rp-from">From</label><input id="rp-from" type="date"></div>
         <div class="field" style="margin:0;"><label for="rp-to">To</label><input id="rp-to" type="date"></div>
@@ -969,7 +967,7 @@
     </div>
     <div class="count" style="margin-top:16px;" id="rp-count"></div>
     <div class="sp-table-wrap"><table class="sp-table">
-      <thead><tr><th style="width:28%">Name</th><th style="width:14%">Phone</th><th style="width:12%">Type</th><th style="width:12%">Added</th><th style="width:16%">Region</th><th style="width:18%">Product</th></tr></thead>
+      <thead><tr><th>Name</th><th>Phone</th><th>Type</th><th>Added</th><th>Region</th><th>Product</th></tr></thead>
       <tbody id="rp-list"></tbody>
     </table></div>
   </section>
@@ -1071,6 +1069,10 @@
   const COLORS = ['Black', 'White'];
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // My Lead/My Booking/My Report tables: only the Name column truncates,
+  // and only past ~40 chars — every other column shows its full text now
+  // that the tables are full width (no fixed column-width ellipsis).
+  const spTrunc = (v, n) => { const s = String(v == null ? '' : v); return s.length > (n || 40) ? s.slice(0, (n || 40) - 1) + '…' : s; };
   const isDispenser = (n) => String(n).toLowerCase().includes('dispenser');
   const money = (n) => 'SAR ' + Number(n || 0).toLocaleString('en-US');
 
@@ -1925,7 +1927,7 @@
       const where = [b.city_name || '', place].filter(Boolean).join(' — ');
       const total = money(b.order_total - (b.discount_amount || 0));
       return `<tr>
-        <td class="sp-td-name ellip" title="${esc(b.customer_name)}"><div>${esc(b.customer_name)}</div><div class="sp-td-sub">${esc(b.customer_phone)}</div></td>
+        <td class="sp-td-name ellip" title="${esc(b.customer_name)}"><div>${esc(spTrunc(b.customer_name))}</div><div class="sp-td-sub">${esc(b.customer_phone)}</div></td>
         <td class="ellip" title="${esc(b.booking_reference)}">${esc(b.booking_reference)}</td>
         <td class="ellip">${esc(b.referral_source || '—')}</td>
         <td class="ellip">${esc(formatDateFull(b.slot_date))}, ${esc(formatHour(b.slot_hour))}</td>
@@ -2032,7 +2034,7 @@
         { label: 'Edit', attr: `data-edit="${esc(l.id)}"` }
       ]);
       return `<tr title="${esc(title)}">
-        <td class="sp-td-name ellip"><div>${esc(l.name)}</div><div class="sp-td-sub sp-mobile-only">${esc(l.phone)}</div></td>
+        <td class="sp-td-name ellip" title="${esc(l.name)}"><div>${esc(spTrunc(l.name))}</div><div class="sp-td-sub sp-mobile-only">${esc(l.phone)}</div></td>
         <td class="ellip">${esc(l.phone)}</td>
         <td class="ellip">${esc(l.city_name || '—')}</td>
         <td class="ellip">${esc(l.source || '—')}</td>
@@ -2530,7 +2532,7 @@
     return rows.map((r) => {
       const st = REPORT_STATUS[r.statusKey];
       return `<tr>
-        <td class="sp-td-name ellip"><div>${esc(r.name)}</div><div class="sp-td-sub sp-mobile-only">${esc(r.phone)}</div></td>
+        <td class="sp-td-name ellip" title="${esc(r.name)}"><div>${esc(spTrunc(r.name))}</div><div class="sp-td-sub sp-mobile-only">${esc(r.phone)}</div></td>
         <td class="ellip">${esc(r.phone)}</td>
         <td class="sp-td-pills"><span class="pill" style="background:${st.color}">${esc(st.label)}</span></td>
         <td class="ellip">${esc(reportFmtTimestamp(r.createdAt))}</td>
