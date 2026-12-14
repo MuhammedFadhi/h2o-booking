@@ -1987,6 +1987,14 @@
        enough to fit Installer in at 1280px without horizontal scroll or
        hiding any column (previously needed ~1600-1920px). */
     #bookings-table table.sd-bk-table td[data-label="Booking"] .sd-name{ white-space:nowrap; }
+    /* Customer cell: name / city / phone stacked (city used to be its own
+       column — see renderBookingsTable()). Each line truncates with an
+       ellipsis inside its own fixed-width cell instead of overflowing
+       visually into the Schedule column next door (the actual cause of
+       "phone runs into schedule time" — table cells don't clip overflowing
+       text by default). */
+    #bookings-table table.sd-bk-table td[data-label="Customer"] .sd-sub,
+    #bookings-table table.sd-bk-table td[data-label="Customer"] .sd-phone{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
     .sd-ui .sd-bk-table th, .sd-ui .sd-bk-table td{ padding:7px; vertical-align:middle; }
     .sd-ui .sd-bk-table tr > :first-child, .sd-ui .sd-bk-table tr > :last-child{ padding-left:12px; padding-right:12px; }
     .sd-ui .sd-bk-table tbody tr{ height:56px; }
@@ -2026,7 +2034,10 @@
       #bookings-table table.sd-bk-table td[data-label="Customer"]{ order:3; flex:1 1 100%; }
       #bookings-table table.sd-bk-table td[data-label="Schedule"]{ order:4; flex:1 1 100%; display:flex !important; align-items:center; gap:6px; font-size:12px; }
       #bookings-table table.sd-bk-table td[data-label="Schedule"] .sd-name, #bookings-table table.sd-bk-table td[data-label="Schedule"] .sd-sub{ display:inline; font-size:12px; }
-      #bookings-table table.sd-bk-table td[data-label="City"]{ order:4; flex:0 0 auto; font-size:12px; }
+      /* City used to be its own order:4 card item here — removed as a
+         separate column (see renderBookingsTable()'s Customer cell), city
+         now rides along under the customer's name on every width,
+         including phone, instead of duplicating it in its own slot. */
       #bookings-table table.sd-bk-table td[data-label="Job"]{ order:5; flex:1 1 100%; }
       #bookings-table table.sd-bk-table td[data-label="Job"] .sd-row-actions{ opacity:1; }
       #bookings-table table.sd-bk-table td[data-label="Sales agent"], #bookings-table table.sd-bk-table td[data-label="Installer"]{ order:6; flex:1 1 calc(50% - 5px); min-width:0; }
@@ -6263,9 +6274,9 @@ function bookingTimeCompact(hour) {
 // jumps the page once real rows replace them.
 function bookingsSkeletonHTML() {
   const cell = (w) => `<td><div class="sd-skel" style="width:${w}"></div></td>`;
-  const row = `<tr>${cell('20px')}${cell('70%')}${cell('85%')}${cell('60%')}${cell('50%')}${cell('65%')}${cell('50%')}${cell('70%')}${cell('70%')}${cell('60%')}</tr>`;
+  const row = `<tr>${cell('20px')}${cell('70%')}${cell('85%')}${cell('60%')}${cell('50%')}${cell('65%')}${cell('70%')}${cell('70%')}${cell('60%')}</tr>`;
   return `<div class="sd-card flush"><div class="sd-scroll"><table class="sd-table sd-bk-table">
-    <colgroup><col style="width:32px"><col style="width:148px"><col style="width:120px"><col style="width:95px"><col style="width:90px"><col style="width:80px"><col style="width:58px"><col style="width:72px"><col style="width:140px"><col style="width:130px"></colgroup>
+    <colgroup><col style="width:32px"><col style="width:148px"><col style="width:132px"><col style="width:95px"><col style="width:90px"><col style="width:80px"><col style="width:108px"><col style="width:150px"><col style="width:130px"></colgroup>
     <tbody>${row.repeat(6)}</tbody>
   </table></div></div>`;
 }
@@ -6335,7 +6346,11 @@ function renderBookingsTable() {
       </td>
       <td data-label="Customer">
         <div class="sd-person"><span class="sd-av">${escB((b.customer_name || '?').slice(0,2).toUpperCase())}</span>
-          <div style="min-width:0;"><div class="sd-name sd-clamp2" title="${escB(b.customer_name || '')}">${escB(b.customer_name)}</div><div class="sd-phone">${escB(b.customer_phone)}</div></div>
+          <div style="min-width:0;">
+            <div class="sd-name sd-clamp2" title="${escB(b.customer_name || '')}">${escB(b.customer_name)}</div>
+            <div class="sd-sub" style="margin-top:1px;" title="${escB(b.city_name || '')}">${escB(b.city_name || '—')}</div>
+            <div class="sd-phone" title="${escB(b.customer_phone || '')}">${escB(b.customer_phone)}</div>
+          </div>
         </div>
       </td>
       <td data-label="Schedule">
@@ -6353,7 +6368,6 @@ function renderBookingsTable() {
         ${b.promo_code ? (() => { const pc = W.colorForCode(b.promo_code); return `<span class="sd-pill" style="color:${pc.fg};background:${pc.bg};margin-top:2px;" title="${b.discount_amount ? `− SAR ${Number(b.discount_amount).toLocaleString('en-US')}` : 'Promo applied'}">${escB(b.promo_code)}</span>`; })() : ''}
         ${(window.ACCESS.owner && b.order_total == null && b.status !== 'cancelled') ? `<span class="sd-pill" style="color:#92400E;background:#FEF3C7;margin-top:2px;" title="No charge set yet for this visit">Charge pending</span>` : ''}
       </td>
-      <td data-label="City"><span class="sd-clamp2">${escB(b.city_name || '—')}</span></td>
       <td data-label="Sales agent">${salesAgentDropdown(b)}</td>
       <td data-label="Installer">${installerDropdown(b)}</td>
       <td data-label="Actions">
@@ -6371,8 +6385,8 @@ function renderBookingsTable() {
   container.innerHTML = `
     <div class="sd-card flush"><div class="sd-scroll"><table class="sd-table sd-bk-table">
       <colgroup>
-        <col style="width:32px"><col style="width:148px"><col style="width:120px"><col style="width:95px"><col style="width:90px">
-        <col style="width:80px"><col style="width:58px"><col style="width:72px"><col style="width:140px"><col style="width:130px">
+        <col style="width:32px"><col style="width:148px"><col style="width:132px"><col style="width:95px"><col style="width:90px">
+        <col style="width:80px"><col style="width:108px"><col style="width:150px"><col style="width:130px">
       </colgroup>
       <thead>
         <tr>
@@ -6382,7 +6396,6 @@ function renderBookingsTable() {
           ${thSort('Schedule', 'schedule')}
           ${thSort('Status', 'status')}
           <th>Job</th>
-          ${thSort('City', 'city')}
           ${thSort('Sales agent', 'sales_agent')}
           ${thSort('Installer', 'installer')}
           <th>Actions</th>
@@ -6427,6 +6440,13 @@ async function assignInstaller(bookingId, installerId) {
   } else showToast('Failed to assign installer', 'error');
 }
 
+// Sales-agent/installer dropdown buttons show only the first name (full
+// names run too long for the Bookings table's column width even after
+// widening it) — the dropdown list itself and the stored value are both
+// still the full name; only this closed-button label is shortened, with
+// the full name kept as a hover title so it's never actually lost.
+function firstNameOf(n) { return (n || '').trim().split(/\s+/)[0] || ''; }
+
 // Same custom-dropdown treatment as salesAgentDropdown() — a native select's
 // popup can't be height-limited via CSS, and the installer roster is long
 // enough that it matters here too.
@@ -6443,7 +6463,7 @@ function installerDropdown(b) {
   return `<div style="position:relative;" onclick="event.stopPropagation()">
       <button class="btn btn-ghost btn-sm installer-btn" data-booking="${b.id}" onclick="toggleInstallerDropdown(event,'${b.id}')"
               style="min-width:110px;display:flex;align-items:center;justify-content:space-between;gap:4px;">
-        <span class="installer-btn-label">${escB(currentName)}</span>
+        <span class="installer-btn-label" title="${escB(currentName)}">${escB(currentName === 'Unassigned' ? currentName : firstNameOf(currentName))}</span>
         <svg xmlns="http://www.w3.org/2000/svg" width="0.8em" height="0.8em" viewBox="0 0 24 24" style="flex-shrink:0;"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="m6 9l6 6l6-6"/></svg>
       </button>
       <div class="installer-dropdown" data-booking="${b.id}" style="display:none;position:fixed;background:#fff;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,0.15);border:1px solid var(--border);z-index:150;min-width:160px;max-height:180px;overflow-y:auto;padding:4px 0;">${items}</div>
@@ -6496,7 +6516,7 @@ function selectInstaller(bookingId, installerId, installerName) {
   const cached = (window.__allBookingsCache || []).find(x => x.id === bookingId);
   if (cached) cached.installer_id = installerId || null;
   const label = document.querySelector(`.installer-btn[data-booking="${bookingId}"] .installer-btn-label`);
-  if (label) label.textContent = installerName || 'Unassigned';
+  if (label) { const full = installerName || 'Unassigned'; label.textContent = full === 'Unassigned' ? full : firstNameOf(full); label.title = full; }
 }
 
 // ============================================================
@@ -11858,7 +11878,7 @@ function salesAgentDropdown(b) {
   return `<div style="position:relative;width:100%;" onclick="event.stopPropagation()">
       <button class="btn btn-ghost btn-sm sales-agent-btn" data-booking="${b.id}" onclick="toggleSalesAgentDropdown(event,'${b.id}')"
               style="min-width:44px;width:100%;max-width:100%;display:flex;align-items:center;justify-content:space-between;gap:4px;">
-        <span class="sales-agent-btn-label" style="min-width:0;overflow:hidden;">${escB(current || '—')}</span>
+        <span class="sales-agent-btn-label" style="min-width:0;overflow:hidden;" title="${escB(current || '—')}">${escB(current ? firstNameOf(current) : '—')}</span>
         <svg xmlns="http://www.w3.org/2000/svg" width="0.8em" height="0.8em" viewBox="0 0 24 24" style="flex-shrink:0;"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="m6 9l6 6l6-6"/></svg>
       </button>
       <div class="sales-agent-dropdown" data-booking="${b.id}" style="display:none;position:fixed;background:#fff;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,0.15);border:1px solid var(--border);z-index:150;min-width:160px;max-height:180px;overflow-y:auto;padding:4px 0;">${items}</div>
@@ -11885,7 +11905,7 @@ function selectSalesAgent(bookingId, name) {
   closeSalesAgentDropdowns();
   updateSalesAgent(bookingId, name);
   const label = document.querySelector(`.sales-agent-btn[data-booking="${bookingId}"] .sales-agent-btn-label`);
-  if (label) label.textContent = name || '—';
+  if (label) { label.textContent = name ? firstNameOf(name) : '—'; label.title = name || '—'; }
 }
 
 function renderAdminsTable() {
