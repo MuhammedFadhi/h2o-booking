@@ -10,10 +10,10 @@
 // ============================================================
 (function () {
   // dev-booking.sadawater.com talks to a separate dev-only Supabase project so
-  // testing never touches real customer data. Any other host (production,
-  // localhost, previews) uses the real project — unknown hosts must default
+  // testing never touches real customer data, and so does localhost. Any other
+  // host (production, previews) uses the real project — unknown hosts must default
   // to production, not dev, so a misconfigured host never masks real data.
-  const IS_DEV_HOST = window.location.hostname === 'dev-booking.sadawater.com';
+  const IS_DEV_HOST = ['dev-booking.sadawater.com', 'localhost', '127.0.0.1'].includes(window.location.hostname);
   const SUPABASE_URL = IS_DEV_HOST
     ? 'https://ouncsmhyyxfmqhhfaceo.supabase.co'
     : 'https://ykgtrloptgazeqjgxney.supabase.co';
