@@ -175,6 +175,18 @@
   const errEl   = document.getElementById('error-msg');
   const toggle  = document.getElementById('pw-toggle');
 
+  // Shown once after dashboard.html's handleDeadSession() signs the user out
+  // (session revoked elsewhere / token expired / refresh failed). Removed
+  // immediately so a later refresh of this page never re-shows it.
+  try {
+    const endedMsg = sessionStorage.getItem('sada_session_ended_msg');
+    if (endedMsg) {
+      sessionStorage.removeItem('sada_session_ended_msg');
+      errEl.textContent = endedMsg;
+      errEl.style.display = 'block';
+    }
+  } catch {}
+
   toggle.addEventListener('click', () => {
     const now = passEl.type === 'password' ? 'text' : 'password';
     passEl.type = now;
