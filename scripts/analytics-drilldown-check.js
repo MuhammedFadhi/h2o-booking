@@ -85,6 +85,9 @@ const SRC = [
   extractFn(DASHBOARD, 'function ldSparkBars(values)'),
   extractFn(DASHBOARD, 'function ldInitials(name)'),
   extractLine(DASHBOARD, 'const ldNf = '),
+  // E7 (UI/UX cleanup): "N booking(s)"/"N lead(s)" singular/plural helper,
+  // now used throughout loadAnalytics()'s tooltips/titles.
+  extractLine(DASHBOARD, 'const ldPlural = '),
   extractFn(DASHBOARD, 'function fmtSAR(n)'),
   extractFn(DASHBOARD, 'function fmtPct(n, withSign)'),
   extractFn(DASHBOARD, 'function can(key)'),
@@ -118,6 +121,9 @@ const SRC = [
   extractFn(DASHBOARD, 'function anWarrantyMiniGrid(exp)'),
   extractFn(DASHBOARD, 'function anHeatmap(cells)'),
   extractFn(DASHBOARD, 'function analyticsSkeletonHTML()'),
+  // E5 (UI/UX cleanup): loadAnalytics()'s own "Download Monthly Report" button
+  // now renders an inline SVG icon via this const instead of a bare emoji.
+  extractLine(DASHBOARD, 'const ICON_DOWNLOAD = '),
   extractFn(DASHBOARD, 'function anDrawCharts(data)'),
   extractFn(DASHBOARD, 'function anScheduleRedraw()'),
   extractFn(DASHBOARD, 'function anObserveChartContainers()'),

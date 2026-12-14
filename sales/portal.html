@@ -301,6 +301,11 @@
     .sdb-muted{ color:var(--sdb-muted); font-size:12px; }
     .sdb-viewall{ display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:600; color:var(--sdb-brand-700); cursor:pointer; background:none; border:0; }
     .sdb-viewall svg{ width:14px; height:14px; flex:none; }
+    /* Section dividers inside the merged Dashboard's Analytics grid — purely
+       visual grouping, mirrors admin/dashboard.html's .an-section-label. */
+    .sdb-section-label{ grid-column:1/-1; display:flex; align-items:center; gap:10px; margin:4px 0 -2px; font-size:11.5px; font-weight:700; letter-spacing:.02em; text-transform:uppercase; color:var(--sdb-muted); }
+    .sdb-section-label::after{ content:""; flex:1; height:1px; background:var(--sdb-border); }
+    .sdb-section-label:first-child{ margin-top:0; }
 
     .sdb-seg{ display:inline-flex; align-items:center; background:var(--sdb-bg); border-radius:10px; padding:2px; flex:none; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
     .sdb-seg::-webkit-scrollbar{ display:none; }
@@ -389,6 +394,15 @@
       .sdb-bento{ grid-template-columns:repeat(6,minmax(0,1fr)); }
       .sdb-bento>.sdb-card{ grid-column:1/-1; height:auto; } .sdb-bento>.sdb-s2{ grid-column:span 3; } .sdb-bento>.sdb-s3{ grid-column:span 3; }
       .sdb-h-chart{ height:260px; } .sdb-h-table{ height:auto; max-height:420px; }
+    }
+    /* Analytics-only (#an-bento, scoped by id so this never touches the
+       dashboard summary's own .sdb-bento above): its sdb-s4/sdb-s6 cards are
+       equal-width pairs/triples, so a tablet-width two-column layout fits
+       them well. Bounded below 660px, where the bento's grid template itself
+       becomes 2 columns — a leftover span:3 there would overflow into an
+       implicit 3rd column instead of behaving like a mobile card. */
+    @container (min-width: 661px) and (max-width: 1080px) {
+      #an-bento>.sdb-s4, #an-bento>.sdb-s6{ grid-column:span 3; }
     }
     @container (max-width: 660px) {
       .sdb-bento{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
@@ -601,26 +615,42 @@
          api/sales/analytics.js) — merged into Dashboard, below the summary. -->
     <div class="card">
       <h2>Analytics</h2>
-      <div class="lead-filter" id="an-period-ctl" role="group" aria-label="Period">
-        <button type="button" data-an-period="last30" class="active">30 days</button>
-        <button type="button" data-an-period="last90">90 days</button>
-        <button type="button" data-an-period="last6m">6 months</button>
-        <button type="button" data-an-period="ytd">This year</button>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;">
+        <div class="lead-filter" id="an-period-ctl" role="group" aria-label="Period">
+          <button type="button" data-an-period="last30" class="active">30 days</button>
+          <button type="button" data-an-period="last90">90 days</button>
+          <button type="button" data-an-period="last6m">6 months</button>
+          <button type="button" data-an-period="ytd">This year</button>
+        </div>
+        <button class="btn btn-ghost" id="an-export-btn" type="button">Export CSV</button>
       </div>
-      <button class="btn btn-ghost" id="an-export-btn" type="button" style="margin-top:10px;">Export CSV</button>
     </div>
     <div class="stats-row" id="an-kpis"></div>
-    <div class="card"><h2>Bookings by status</h2><div id="an-status"></div></div>
-    <div class="card"><h2>Lead funnel</h2><div id="an-funnel"></div></div>
-    <div class="card"><h2>Conversion by source</h2><div id="an-convsrc"></div></div>
-    <div class="card"><h2>Top lost reasons</h2><div id="an-lost"></div></div>
-    <div class="card"><h2>Booking demand — weekday × hour (top slots)</h2><div id="an-heat"></div></div>
-    <div class="card"><h2>Installer workload (own bookings)</h2><div id="an-installers"></div></div>
-    <div class="card"><h2>Warranties expiring</h2><div id="an-warr"></div></div>
-    <div class="card"><h2>Top cities</h2><div id="an-cities"></div></div>
-    <div class="card"><h2>Booking sources</h2><div id="an-srcs"></div></div>
-    <div class="card"><h2>Top products</h2><div id="an-prods"></div></div>
-    <div class="card"><h2>Payment methods</h2><div id="an-pay"></div></div>
+
+    <div class="sdb-dash"><div class="sdb-bento" id="an-bento">
+      <div class="sdb-section-label">Lead acquisition, funnel &amp; conversion</div>
+      <article class="sdb-card sdb-s6 sdb-h-table"><div class="sdb-card-h"><div class="sdb-card-t">Lead funnel</div></div><div id="an-funnel"></div></article>
+      <article class="sdb-card sdb-s6 sdb-h-table"><div class="sdb-card-h"><div class="sdb-card-t">Conversion by source</div></div><div id="an-convsrc"></div></article>
+
+      <div class="sdb-section-label">Booking status &amp; demand</div>
+      <article class="sdb-card sdb-s4 sdb-h-table"><div class="sdb-card-h"><div class="sdb-card-t">Bookings by status</div></div><div id="an-status"></div></article>
+      <article class="sdb-card sdb-s8 sdb-h-table"><div class="sdb-card-h"><div class="sdb-card-t">Booking demand — weekday × hour (top slots)</div></div><div id="an-heat"></div></article>
+
+      <div class="sdb-section-label">Lead sources, lost reasons &amp; top cities</div>
+      <article class="sdb-card sdb-s4 sdb-h-table"><div class="sdb-card-h"><div class="sdb-card-t">Booking sources</div></div><div id="an-srcs"></div></article>
+      <article class="sdb-card sdb-s4 sdb-h-table"><div class="sdb-card-h"><div class="sdb-card-t">Top lost reasons</div></div><div id="an-lost"></div></article>
+      <article class="sdb-card sdb-s4 sdb-h-table"><div class="sdb-card-h"><div class="sdb-card-t">Top cities</div></div><div id="an-cities"></div></article>
+
+      <div class="sdb-section-label">Product performance &amp; payment methods</div>
+      <article class="sdb-card sdb-s6 sdb-h-table"><div class="sdb-card-h"><div class="sdb-card-t">Top products</div></div><div id="an-prods"></div></article>
+      <article class="sdb-card sdb-s6 sdb-h-table"><div class="sdb-card-h"><div class="sdb-card-t">Payment methods</div></div><div id="an-pay"></div></article>
+
+      <div class="sdb-section-label">Installer workload</div>
+      <article class="sdb-card sdb-s12 sdb-h-table"><div class="sdb-card-h"><div class="sdb-card-t">Installer workload (own bookings)</div></div><div id="an-installers"></div></article>
+
+      <div class="sdb-section-label">Warranty statistics &amp; upcoming expirations</div>
+      <article class="sdb-card sdb-s12 sdb-h-table"><div class="sdb-card-h"><div class="sdb-card-t">Warranties expiring</div></div><div id="an-warr"></div></article>
+    </div></div>
   </section>
 
   <!-- ═════════ ADD LEAD ═════════ -->

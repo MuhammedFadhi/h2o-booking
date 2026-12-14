@@ -88,13 +88,15 @@ async function testMasterOrAdmin(page, role, hasAnalyticsPerm) {
     await page.screenshot({ path: path.join(dir, 'analytics-panel.png'), fullPage: true });
 
     if (!hasAnalyticsPerm) {
-      // The frontend deliberately never even calls /api/admin/insights for a
-      // role lacking 'analytics' (loadAnalytics() short-circuits client-side,
-      // per its own comment) - so a UI-driven click produces 0 network 403s
-      // by design, not because the backend is unguarded. To actually test
-      // "prevent unauthorized access through direct API requests" (not just
-      // hidden UI), bypass the UI and hit the API directly with this role's
-      // own real session token.
+      // Commit 8beb923 deliberately changed /api/admin/insights' 'analytics'
+      // action from requirePerm(ctx,'analytics') to just requireAdmin(ctx) -
+      // "Admin sees all operational sections but no money, regardless of
+      // their 'analytics' permission flag." Analytics is now merged into the
+      // ungated 'overview' panel (PANEL_PERM.overview = null, see
+      // admin/dashboard.html) for every signed-in admin; money is redacted
+      // server-side for non-owners instead of being permission-gated. So a
+      // direct API call is expected to succeed (200) for every admin role,
+      // with money fields absent from the response for a non-owner.
       const direct = await page.evaluate(async () => {
         const { data: { session } } = await db.auth.getSession();
         const r = await fetch('/api/admin/insights', {
@@ -102,9 +104,11 @@ async function testMasterOrAdmin(page, role, hasAnalyticsPerm) {
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
           body: JSON.stringify({ action: 'analytics' }),
         });
-        return r.status;
+        const json = await r.json().catch(() => ({}));
+        return { status: r.status, hasRevenue: 'revenue' in json };
       });
-      logResult(role.key, 'direct API call to insights (analytics) correctly 403s (no analytics permission)', direct === 403, `status=${direct}`);
+      logResult(role.key, 'direct API call to insights (analytics) succeeds (200) with money fields redacted for non-owner',
+        direct.status === 200 && direct.hasRevenue === false, `status=${direct.status} hasRevenue=${direct.hasRevenue}`);
       return;
     }
 

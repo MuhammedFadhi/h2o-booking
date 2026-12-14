@@ -181,13 +181,17 @@ check('PANEL_PERM has no stray entries for panel ids that don\'t actually exist'
   if (stray.length) throw new Error(`PANEL_PERM entry for non-existent panel id(s): ${stray.join(', ')}`);
 });
 
-check('every non-null PANEL_PERM value is one of the six real permission keys', () => {
-  const bad = Object.entries(PANEL_PERM).filter(([, v]) => v != null && !ALL_PERMS.includes(v));
+check('every non-null PANEL_PERM value is one of the six real permission keys, or the \'__owner_only__\' sentinel', () => {
+  // '__owner_only__' (commit 1aeb7bd) is not a real admin_emails.permissions
+  // key — it deliberately hides money-bearing panels from every non-owner
+  // admin regardless of their permission flags. See PANEL_PERM's own comment
+  // in admin/dashboard.html.
+  const bad = Object.entries(PANEL_PERM).filter(([, v]) => v != null && v !== '__owner_only__' && !ALL_PERMS.includes(v));
   if (bad.length) throw new Error(`invalid permission key(s): ${JSON.stringify(bad)}`);
 });
 
-check('increport maps to \'reports\' (it reads incentive_earnings, which v131 SQL allows for reports OR finance)', () => {
-  if (PANEL_PERM.increport !== 'reports') throw new Error(`increport is '${PANEL_PERM.increport}', expected 'reports'`);
+check('increport is owner-only (commit 1aeb7bd: incentive_earnings is money, hidden from every non-owner admin regardless of reports/finance permission)', () => {
+  if (PANEL_PERM.increport !== '__owner_only__') throw new Error(`increport is '${PANEL_PERM.increport}', expected '__owner_only__'`);
 });
 
 // Extracts just the parenthesised condition of the FIRST `if (...)` found

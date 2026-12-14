@@ -162,9 +162,14 @@ async function recompute(period, raw) {
   const trend = buckets.map((b) => ({ label: b.label, count: b.count, rev: roundMoney(b.rev) }));
 
   const methods = {}; invoices.forEach((i) => { const m = prettyMethod(i.payment_method); methods[m] = (methods[m] || 0) + 1; });
-  const refs = {}; bookings.forEach((b) => { if (b.referral_source) refs[b.referral_source] = (refs[b.referral_source] || 0) + 1; });
-  const cities = {}; bookings.forEach((b) => { if (b.city_name) cities[b.city_name] = (cities[b.city_name] || 0) + 1; });
-  const products = {}; bookings.forEach((b) => { if (b.product_model) products[b.product_model] = (products[b.product_model] || 0) + 1; });
+  // Must match computeAnalytics()'s own "missing values are their own
+  // 'Unknown' bucket" rule (api/admin/insights.js, commit 1105bc4) exactly -
+  // dropping null/missing rows instead of bucketing them as 'Unknown'
+  // diverges from production the moment real data contains a null, even
+  // though it was indistinguishable on the all-populated Dec 8 fixture.
+  const refs = {}; bookings.forEach((b) => { const s = b.referral_source || 'Unknown'; refs[s] = (refs[s] || 0) + 1; });
+  const cities = {}; bookings.forEach((b) => { const c = b.city_name || 'Unknown'; cities[c] = (cities[c] || 0) + 1; });
+  const products = {}; bookings.forEach((b) => { const p = b.product_model || 'Unknown'; products[p] = (products[p] || 0) + 1; });
   const statusBreakdown = {}; bookings.forEach((b) => { const s = b.status || 'unknown'; statusBreakdown[s] = (statusBreakdown[s] || 0) + 1; });
 
   const heatCells = {};
