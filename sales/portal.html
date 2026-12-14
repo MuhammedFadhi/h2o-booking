@@ -3,6 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <script>
+    // Applies the saved sidebar-collapsed state (and suppresses transitions
+    // via html.no-anim, removed after the first frame further down) before
+    // the sidebar itself is even parsed, so there's no flash of the
+    // opposite state on load — mirrors admin/dashboard.html's own head script.
+    (function () {
+      var html = document.documentElement;
+      html.classList.add('no-anim');
+      try {
+        if (localStorage.getItem('salesSidebarCollapsed') === '1') html.classList.add('sidebar-collapsed');
+      } catch (e) {}
+    })();
+  </script>
   <title>Sales Portal · SA'DA H₂O</title>
   <meta name="theme-color" content="#0A1628">
   <meta name="robots" content="noindex">
@@ -42,13 +55,22 @@
     body { font-family: 'Public Sans', sans-serif; background: var(--bg); color: var(--ink); min-height: 100dvh; }
     button { font-family: inherit; }
 
-    :root { --sidebar-w: 220px; }
+    :root {
+      --sidebar-w: 260px; --sidebar-rail-w: 72px; --rail-margin: 12px;
+      --motion-dur: .24s; --motion-ease: cubic-bezier(.16,1,.3,1);
+    }
+    @media (prefers-reduced-motion: reduce) { :root { --motion-dur: 0s; } }
+    html.no-anim, html.no-anim * { transition: none !important; }
     .topbar {
       background: var(--navy);
       color: #fff; padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
       display: flex; align-items: center; gap: 12px;
     }
     .topbar img { height: 34px; filter: brightness(0) invert(1); }
+    /* The sidebar now carries its own logo at >=769px (floating card), so
+       the topbar's copy would just duplicate it — keep it only on phone,
+       where the sidebar itself is replaced by the bottom tab bar. */
+    @media (min-width: 769px) { .topbar img { display: none; } }
     .topbar .who { margin-left: auto; text-align: right; font-size: 12px; line-height: 1.3; opacity: .9; min-width: 0; }
     .topbar .who b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .signout { background: rgba(255,255,255,.1); color: #fff; border: 0; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -68,58 +90,139 @@
     .topbar-profile-menu .pm-header-email { font-size: 11.5px; color: var(--muted); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .topbar-profile-menu .pm-header-role { display: inline-block; margin-top: 3px; font-size: 10px; font-weight: 600; letter-spacing: .02em; color: var(--blue); background: var(--bg); border-radius: 999px; padding: 1.5px 8px; }
     .topbar-profile-menu .pm-divider { height: 1px; background: var(--line); margin: 4px 2px; }
-    .menu-btn { background: rgba(255,255,255,.1); border: 0; color: #fff; width: 38px; height: 38px; min-width: 38px; border-radius: 8px; font-size: 17px; cursor: pointer; }
-    .menu-btn:hover { background: rgba(255,255,255,.18); }
-
-    /* Sidebar: an off-canvas drawer on narrow screens (phones — the primary
-       use case here), a persistent left rail once there's room for one.
-       Semi-dark: dark sidebar + topbar, light content area (Vuexy's
-       signature vertical-menu-template-semi-dark look). */
+    /* ============================================================
+       SIDEBAR — ported 1:1 (colours, spacing, radius, collapse button and
+       its animation) from the Admin Dashboard's own sidebar, scoped to this
+       file's own markup/classes. Phone (<=768px) switches to a bottom tab
+       bar + "More" sheet, same pattern as the admin dashboard. */
     .sidebar {
-      position: fixed; top: 0; bottom: 0; left: 0; width: var(--sidebar-w);
-      background: var(--navy); border-right: none;
-      padding: 16px 10px calc(16px + env(safe-area-inset-bottom));
-      padding-top: calc(16px + env(safe-area-inset-top));
-      overflow-y: auto; z-index: 60;
-      transform: translateX(-100%); transition: transform .2s ease;
+      --sb-text: rgba(255,255,255,.72); --sb-icon: rgba(255,255,255,.62);
+      --sb-head: rgba(255,255,255,.42); --sb-line: rgba(255,255,255,.08);
+      --sb-hover: rgba(255,255,255,.06); --sb-active: rgba(255,255,255,.12);
+      width: var(--sidebar-w); background: var(--navy);
+      min-height: 100vh; display: flex; flex-direction: column;
+      position: fixed; left: 0; top: 0; bottom: 0; z-index: 100; overflow: hidden;
     }
-    .sidebar.open { transform: translateX(0); box-shadow: 8px 0 24px rgba(10,22,40,.3); }
-    .sidebar-backdrop {
-      position: fixed; inset: 0; background: rgba(10,22,40,.4); z-index: 55;
-      opacity: 0; pointer-events: none; transition: opacity .2s ease;
+    @media (min-width: 769px) {
+      .sidebar {
+        /* Stays dark navy, same as the admin dashboard's own floating
+           sidebar (its later "aesthetic polish" layer keeps the dark
+           gradient at every width — the lighter desktop card it started
+           from was superseded, not the version actually shipped). */
+        background: linear-gradient(180deg, #2B3049 0%, var(--navy) 55%, #1E2233 100%);
+        box-shadow: 2px 0 20px rgba(8,19,33,.18);
+        left: var(--rail-margin); top: var(--rail-margin); bottom: var(--rail-margin);
+        min-height: 0; height: auto;
+        border-radius: 24px;
+        transition: width var(--motion-dur) var(--motion-ease);
+      }
+      html.sidebar-collapsed .sidebar { width: var(--sidebar-rail-w); }
+      html.sidebar-collapsed .main-col { margin-left: calc(var(--sidebar-rail-w) + var(--rail-margin) * 2); }
     }
-    .sidebar-backdrop.show { opacity: 1; pointer-events: auto; }
-    .side-group-title { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #8A8D93; margin: 18px 10px 6px; }
-    .side-group-title svg { width: 15px; height: 15px; flex: none; }
+    .sidebar-logo { height: 72px; padding: 0 15px; border-bottom: 1px solid var(--sb-line); display: flex; align-items: center; overflow: hidden; }
+    .sidebar-logo img { height: 32px; filter: brightness(0) invert(1); }
+    .side-nav { flex: 1 1 0; min-height: 0; padding: 8px 0 12px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+    .side-nav::-webkit-scrollbar { display: none; }
+    .side-group-title {
+      height: 28px; margin-top: 8px; display: flex; align-items: center; padding: 0 14px 0 15px;
+      font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--sb-head); overflow: hidden;
+    }
+    .side-group-title span { white-space: nowrap; opacity: 1; transition: opacity .12s linear .1s; }
+    html.sidebar-collapsed .side-group-title span { opacity: 0; transition: opacity .12s linear; }
     .side-group-title:first-child { margin-top: 6px; }
     .side-link {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      width: 100%; text-align: left; padding: 11px 12px; margin-bottom: 2px;
-      border: 0; border-radius: 8px; background: none;
-      font-family: inherit; font-size: 14px; font-weight: 600; color: #C9C7D1; cursor: pointer;
+      position: relative; display: flex; align-items: center; gap: 4px; height: 40px;
+      margin: 0 15px 2px; width: calc(100% - 30px); text-align: left;
+      border: 0; border-radius: 12px; background: none;
+      font-family: inherit; font-size: 13.5px; font-weight: 500; color: var(--sb-text); cursor: pointer;
+      overflow: hidden; transition: background .18s, color .18s;
     }
-    .side-link:hover { background: rgba(255,255,255,.06); color: #fff; }
-    .side-link.active { background: linear-gradient(135deg, var(--blue-dark), var(--blue)); color: #fff; }
-    .side-badge { font-size: 11px; font-weight: 700; color: #C9C7D1; background: rgba(255,255,255,.08); padding: 2px 8px; border-radius: 999px; }
+    .side-link:hover { background: var(--sb-hover); color: #fff; }
+    .side-link:hover .side-ic { color: #fff; }
+    .side-link.active { background: var(--sb-active); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+    .side-link.active .side-ic { color: #fff; }
+    .side-ic { flex: none; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--sb-icon); transition: color .18s; }
+    .side-ic svg { width: 18px; height: 18px; }
+    .side-label { flex: 1; min-width: 0; display: flex; align-items: center; white-space: nowrap; opacity: 1; visibility: visible; transition: opacity .12s linear .1s, visibility 0s linear 0s; }
+    html.sidebar-collapsed .side-label { opacity: 0; visibility: hidden; transition: opacity .12s linear, visibility 0s linear .12s; }
+    .side-badge { margin-left: auto; margin-right: 10px; font-size: 11px; font-weight: 700; color: var(--sb-text); background: rgba(255,255,255,.08); padding: 2px 8px; border-radius: 999px; flex: none; }
     .side-link.active .side-badge { background: rgba(255,255,255,.28); color: #fff; }
+    html.sidebar-collapsed .side-badge { opacity: 0; width: 0; margin: 0; padding: 0; }
+
+    .sidebar-bottom { padding: 12px 0 16px; border-top: 1px solid var(--sb-line); }
+    .logout-btn {
+      margin: 0 15px; width: calc(100% - 30px); height: 40px; padding: 0;
+      display: flex; align-items: center; gap: 4px; background: none; border: 0; border-radius: 12px;
+      color: var(--sb-text); font-family: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer;
+      overflow: hidden; transition: background .18s, color .18s;
+    }
+    .logout-btn:hover { background: rgba(226,86,108,.14); color: #ffc2cc; }
+    .logout-btn:hover .side-ic { color: #ffc2cc; }
+    @media (min-width: 769px) { html.sidebar-collapsed .logout-btn { width: 40px; margin: 0 auto; } }
+
+    .sidebar-collapse-btn {
+      position: fixed; top: 22px; left: calc(var(--rail-margin) + var(--sidebar-w) - 14px);
+      width: 28px; height: 28px; border-radius: 50%; background: var(--navy); color: #fff;
+      border: 2px solid var(--bg); display: flex; align-items: center; justify-content: center;
+      cursor: pointer; z-index: 101; transition: left var(--motion-dur) var(--motion-ease);
+      box-shadow: 0 2px 6px rgba(0,0,0,.25);
+    }
+    .sidebar-collapse-btn:hover { filter: brightness(1.15); }
+    .sidebar-collapse-btn svg { transition: transform var(--motion-dur) var(--motion-ease); width: 14px; height: 14px; }
+    html.sidebar-collapsed .sidebar-collapse-btn { left: calc(var(--rail-margin) + var(--sidebar-rail-w) - 14px); }
+    html.sidebar-collapsed .sidebar-collapse-btn svg { transform: rotate(180deg); }
+    @media (max-width: 768px) { .sidebar-collapse-btn { display: none; } }
+
+    /* Phone bottom tab bar + "More" sheet — hidden entirely above 768px. */
+    .mtabbar, .mtab-sheet-backdrop, .mtab-sheet { display: none; }
+    @media (max-width: 768px) {
+      .sidebar, .sidebar-collapse-btn { display: none; }
+      .mtabbar {
+        display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
+        background: var(--navy); padding: 6px 2px calc(6px + env(safe-area-inset-bottom));
+        box-shadow: 0 -2px 12px rgba(10,22,40,.18);
+      }
+      .mtabbar button {
+        flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
+        padding: 6px 2px; border: 0; background: none; color: var(--sb-text, rgba(255,255,255,.62));
+        font: 500 10px/1.1 'Public Sans', sans-serif; cursor: pointer;
+      }
+      .mtabbar button svg { width: 20px; height: 20px; }
+      .mtabbar button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+      .mtabbar button.active { color: #fff; }
+      .mtab-sheet-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 199; background: rgba(15,22,19,.45); }
+      .mtab-sheet {
+        display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 200;
+        background: #fff; border-radius: 16px 16px 0 0; max-height: 75vh; overflow-y: auto;
+        padding-bottom: env(safe-area-inset-bottom); transition: transform .22s var(--motion-ease);
+      }
+      .mtab-sheet[hidden] { display: block; transform: translateY(100%); visibility: hidden; transition: transform .22s var(--motion-ease), visibility 0s linear .22s; }
+      .mtab-sheet:not([hidden]) { transform: translateY(0); }
+      .mtab-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; font-size: 15px; font-weight: 700; color: var(--sp-text); }
+      .mtab-sheet-close { width: 32px; height: 32px; border: 0; background: var(--sp-bg); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--sp-muted); cursor: pointer; }
+      .mtab-sheet-body { padding: 4px 8px 16px; }
+      .mtab-sheet-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border: 0; background: none; border-radius: 10px; font: 500 14px/1 'Public Sans', sans-serif; color: var(--sp-text); text-align: left; cursor: pointer; }
+      .mtab-sheet-item svg { width: 19px; height: 19px; flex: none; color: var(--sp-muted); }
+      .mtab-sheet-item.active { background: var(--sp-brand-50); color: var(--sp-brand-700); } .mtab-sheet-item.active svg { color: var(--sp-brand-700); }
+      .main-col { margin-left: 0; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+    }
 
     /* Fills the space next to the sidebar at every width (no max-width) —
        every tab, including My Dashboard, uses this same container and the
        same 16px side padding. container-type lets the list grids below
        size their columns off this element's actual content width (which
-       already accounts for the 220px sidebar) instead of the raw viewport. */
+       already accounts for the sidebar) instead of the raw viewport. */
     .wrap { margin: 0 auto; padding: 16px 16px calc(40px + env(safe-area-inset-bottom)); container-type: inline-size; }
     /* The "wrap-dashboard" class is still added by the JS (unchanged, see
        init()) but no longer does anything here — every tab already fills
        the same width, so there is nothing left to toggle. */
-    @media (min-width: 860px) {
-      .menu-btn { display: none; }
-      .sidebar { transform: translateX(0); box-shadow: none; }
-      .sidebar-backdrop { display: none; }
-      .main-col { margin-left: var(--sidebar-w); }
+    @media (min-width: 769px) {
+      .main-col { margin-left: calc(var(--sidebar-w) + var(--rail-margin) * 2); transition: margin-left var(--motion-dur) var(--motion-ease); }
     }
     .card { background: #fff; border-radius: 16px; padding: 18px; margin-bottom: 14px; box-shadow: var(--sp-shadow-sm); }
-    .card h2 { font-family: 'Public Sans', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: -.01em; color: var(--sp-text); margin-bottom: 14px; }
+    /* Same card-header pattern as the admin dashboard: title size/weight,
+       padding and a thin divider underneath. */
+    .card h2 { font-family: 'Public Sans', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: -.01em; color: var(--sp-text); margin: -18px -18px 14px; padding: 14px 18px; border-bottom: 1px solid var(--sp-border); }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     @media (max-width: 520px) { .row { grid-template-columns: 1fr; } .row.keep { grid-template-columns: 1fr 1fr; } }
     .field { margin-bottom: 12px; }
@@ -475,25 +578,43 @@
 <body>
 
 <aside class="sidebar" id="sidebar" aria-label="Navigation">
-  <div class="side-group-title"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></g></svg> Dashboard</div>
-  <button class="side-link active" id="side-dashboard" type="button" data-view="dashboard">My Dashboard</button>
-  <div class="side-group-title"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m16.719 19.752l-.64-5.124A3 3 0 0 0 13.101 12h-2.204a3 3 0 0 0-2.976 2.628l-.641 5.124A2 2 0 0 0 9.266 22h5.468a2 2 0 0 0 1.985-2.248"/><circle cx="12" cy="5" r="3"/><circle cx="4" cy="9" r="2"/><circle cx="20" cy="9" r="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 14h-.306a2 2 0 0 0-1.973 1.671l-.333 2A2 2 0 0 0 3.361 20H7m13-6h.306a2 2 0 0 1 1.973 1.671l.333 2A2 2 0 0 1 20.639 20H17"/></g></svg> Lead</div>
-  <button class="side-link" id="side-lead-add" type="button" data-view="lead-add">Add Lead</button>
-  <button class="side-link" id="side-lead-mine" type="button" data-view="lead-mine">My Lead <span class="side-badge" id="side-count-leads"></span></button>
-  <button class="side-link" id="side-whatsapp" type="button" data-view="whatsapp" hidden>WhatsApp</button>
-  <div class="side-group-title"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2Z"/><path d="M3 10h18"/><path d="M8 2.5V5"/><path d="M16 2.5V5"/><path d="m9 15.5 2 2 4 -4"/></g></svg> Booking</div>
-  <button class="side-link" id="side-new" type="button" data-view="new">Add Booking <span class="side-badge" id="side-count-new"></span></button>
-  <button class="side-link" id="side-mine" type="button" data-view="mine">My Booking <span class="side-badge" id="side-count-mine"></span></button>
-  <div class="side-group-title"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-6M22 20H2"/></g></svg> Report</div>
-  <button class="side-link" id="side-report" type="button" data-view="report">My Report</button>
-  <div class="side-group-title"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4z"/></g></svg> Wallet</div>
-  <button class="side-link" id="side-wallet" type="button" data-view="wallet">My Wallet <span class="side-badge" id="side-wallet-due"></span></button>
+  <div class="sidebar-logo"><img src="../assets/SADA_h2o_logo.png" alt="SA'DA H₂O"></div>
+  <nav class="side-nav">
+  <div class="side-group-title"><span>Dashboard</span></div>
+  <button class="side-link active" id="side-dashboard" type="button" data-view="dashboard" title="My Dashboard"><span class="side-ic"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></g></svg></span><span class="side-label">My Dashboard</span></button>
+  <div class="side-group-title"><span>Lead</span></div>
+  <button class="side-link" id="side-lead-add" type="button" data-view="lead-add" title="Add Lead"><span class="side-ic"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></g></svg></span><span class="side-label">Add Lead</span></button>
+  <button class="side-link" id="side-lead-mine" type="button" data-view="lead-mine" title="My Lead"><span class="side-ic"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m16.719 19.752l-.64-5.124A3 3 0 0 0 13.101 12h-2.204a3 3 0 0 0-2.976 2.628l-.641 5.124A2 2 0 0 0 9.266 22h5.468a2 2 0 0 0 1.985-2.248"/><circle cx="12" cy="5" r="3"/><circle cx="4" cy="9" r="2"/><circle cx="20" cy="9" r="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 14h-.306a2 2 0 0 0-1.973 1.671l-.333 2A2 2 0 0 0 3.361 20H7m13-6h.306a2 2 0 0 1 1.973 1.671l.333 2A2 2 0 0 1 20.639 20H17"/></g></svg></span><span class="side-label">My Lead <span class="side-badge" id="side-count-leads"></span></span></button>
+  <button class="side-link" id="side-whatsapp" type="button" data-view="whatsapp" hidden title="WhatsApp"><span class="side-ic"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg></span><span class="side-label">WhatsApp</span></button>
+  <div class="side-group-title"><span>Booking</span></div>
+  <button class="side-link" id="side-new" type="button" data-view="new" title="Add Booking"><span class="side-ic"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2Z"/><path d="M3 10h18"/><path d="M8 2.5V5"/><path d="M16 2.5V5"/><path d="m9 15.5 2 2 4 -4"/></g></svg></span><span class="side-label">Add Booking <span class="side-badge" id="side-count-new"></span></span></button>
+  <button class="side-link" id="side-mine" type="button" data-view="mine" title="My Booking"><span class="side-ic"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm12-4v4M8 3v4m-4 4h16"/><path d="M8 15h2v2H8z"/></g></svg></span><span class="side-label">My Booking <span class="side-badge" id="side-count-mine"></span></span></button>
+  <div class="side-group-title"><span>Report</span></div>
+  <button class="side-link" id="side-report" type="button" data-view="report" title="My Report"><span class="side-ic"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-6M22 20H2"/></g></svg></span><span class="side-label">My Report</span></button>
+  <div class="side-group-title"><span>Wallet</span></div>
+  <button class="side-link" id="side-wallet" type="button" data-view="wallet" title="My Wallet"><span class="side-ic"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4z"/></g></svg></span><span class="side-label">My Wallet <span class="side-badge" id="side-wallet-due"></span></span></button>
+  </nav>
+  <div class="sidebar-bottom">
+    <button class="logout-btn" id="sidebar-signout-btn" type="button" title="Sign Out"><span class="side-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span><span class="side-label">Sign Out</span></button>
+  </div>
 </aside>
-<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+<button class="sidebar-collapse-btn" id="sidebar-collapse-btn" type="button" onclick="toggleSidebar()" title="Collapse sidebar" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sidebar">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+</button>
+
+<nav class="mtabbar" id="mtabbar" aria-label="Primary"></nav>
+<div class="mtab-sheet-backdrop" id="mtab-sheet-backdrop" onclick="closeMoreSheet()" hidden></div>
+<div class="mtab-sheet" id="mtab-sheet" role="dialog" aria-modal="true" aria-label="More" hidden>
+  <div class="mtab-sheet-head"><span>More</span>
+    <button type="button" class="mtab-sheet-close" onclick="closeMoreSheet()" aria-label="Close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="mtab-sheet-body" id="mtab-sheet-body"></div>
+</div>
 
 <div class="main-col">
   <header class="topbar">
-    <button class="menu-btn" id="menu-btn" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
     <img src="../assets/SADA_h2o_logo.png" alt="SA'DA H₂O">
     <div class="who" style="margin-left:auto;"><b id="who-name">…</b><span>Sales</span></div>
     <button class="signout" id="top-wallet-btn" type="button" title="My Wallet" style="display:flex;align-items:center;gap:5px;"><svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4z"/></g></svg><span id="top-wallet-due">Wallet</span></button>
@@ -1187,6 +1308,7 @@
     if (name === 'wallet') Wallet.render($('pane-wallet')).then(showWalletDue);
     if (name === 'whatsapp') loadWaConversations(); else stopWaPolling();
     closeSidebar();
+    mtabSync(name);
     window.scrollTo(0, 0);
   }
 
@@ -1200,8 +1322,50 @@
     loadLeads().then(() => { $('lead-search').value = phone || ''; renderLeads(); });
   }
 
-  function openSidebar() { $('sidebar').classList.add('open'); $('sidebar-backdrop').classList.add('show'); $('menu-btn').setAttribute('aria-expanded', 'true'); }
-  function closeSidebar() { $('sidebar').classList.remove('open'); $('sidebar-backdrop').classList.remove('show'); $('menu-btn').setAttribute('aria-expanded', 'false'); }
+  // Sidebar is a persistent rail/floating card at >=769px and a bottom tab
+  // bar + "More" sheet on phone (see mtabSync()) — there's no off-canvas
+  // drawer to open/close any more. closeSidebar() just closes the sheet,
+  // kept under its old name since showView() already calls it on every
+  // navigation.
+  function closeSidebar() { closeMoreSheet(); }
+
+  function setSidebarCollapsed(collapsed) {
+    const html = document.documentElement;
+    html.classList.toggle('sidebar-collapsed', collapsed);
+    const btn = $('sidebar-collapse-btn');
+    const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    if (btn) { btn.title = label; btn.setAttribute('aria-label', label); btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true'); }
+    try { localStorage.setItem('salesSidebarCollapsed', collapsed ? '1' : '0'); } catch {}
+  }
+  function toggleSidebar() { setSidebarCollapsed(!document.documentElement.classList.contains('sidebar-collapsed')); }
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('no-anim')));
+
+  // Phone bottom tab bar + "More" sheet — ported from the admin dashboard's
+  // own mtabSync()/openMoreSheet()/closeMoreSheet(), adapted to this page's
+  // flat 8-item .side-link list (data-view instead of showPanel()).
+  const MTAB_PINNED = ['dashboard', 'lead-mine', 'new', 'mine'];
+  function openMoreSheet() { const bd = $('mtab-sheet-backdrop'), sh = $('mtab-sheet'); if (bd) bd.hidden = false; if (sh) sh.hidden = false; }
+  function closeMoreSheet() { const bd = $('mtab-sheet-backdrop'), sh = $('mtab-sheet'); if (bd) bd.hidden = true; if (sh) sh.hidden = true; }
+  const MTAB_MORE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>';
+  function mtabGo(name) { closeMoreSheet(); showView(name); }
+  function mtabBtnHtml(link, activeName, cls) {
+    const name = link.dataset.view;
+    const icon = link.querySelector('.side-ic')?.innerHTML || '';
+    const label = (link.querySelector('.side-label')?.textContent || '').trim();
+    return `<button type="button" class="${cls}${name === activeName ? ' active' : ''}" onclick="mtabGo('${name}')">${icon}<span>${label}</span></button>`;
+  }
+  function mtabSync(activeName) {
+    const bar = $('mtabbar'), body = $('mtab-sheet-body');
+    if (!bar || !body) return;
+    const links = Array.from(document.querySelectorAll('.side-link')).filter((l) => !l.hidden);
+    const used = new Set();
+    const primaries = MTAB_PINNED.map((name) => links.find((l) => l.dataset.view === name)).filter(Boolean);
+    primaries.forEach((l) => used.add(l));
+    const activeInBar = primaries.some((l) => l.dataset.view === activeName);
+    bar.innerHTML = primaries.map((l) => mtabBtnHtml(l, activeName, '')).join('')
+      + `<button type="button" class="${!activeInBar ? 'active' : ''}" onclick="openMoreSheet()">${MTAB_MORE_ICON}<span>More</span></button>`;
+    body.innerHTML = links.map((l) => mtabBtnHtml(l, activeName, 'mtab-sheet-item')).join('');
+  }
 
   // ── reference data ─────────────────────────────────────────────────────────
   let regionsCache = [];
@@ -2510,8 +2674,11 @@
   // ── boot ───────────────────────────────────────────────────────────────────
   document.querySelectorAll('.side-link').forEach((t) => t.addEventListener('click', () => showView(t.dataset.view)));
   $('side-whatsapp').addEventListener('click', closeSidebar);
-  $('menu-btn').addEventListener('click', openSidebar);
-  $('sidebar-backdrop').addEventListener('click', closeSidebar);
+  $('sidebar-signout-btn').addEventListener('click', async () => { await db.auth.signOut(); window.location.href = '../admin/login.html'; });
+  let savedCollapsed = false;
+  try { savedCollapsed = localStorage.getItem('salesSidebarCollapsed') === '1'; } catch {}
+  setSidebarCollapsed(savedCollapsed);
+  mtabSync('dashboard');
   $('view-leads-btn').addEventListener('click', () => showView('lead-mine'));
   $('f-region').addEventListener('change', onRegionChange);
   $('f-date').addEventListener('change', loadSlots);
