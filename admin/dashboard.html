@@ -775,25 +775,130 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 14px;
-      align-items: start;
+      align-items: stretch;
     }
-    @media (max-width: 900px) {
+    @media (max-width: 1024px) {
       #panel-overview .ov-grid { grid-template-columns: 1fr; }
     }
+    #panel-overview .ov-grid .card { display: flex; flex-direction: column; }
     #panel-overview #overview-stats.stat-grid {
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 14px;
       margin-bottom: 18px;
     }
-    #panel-overview .stat-card { padding: 18px; }
-    #panel-overview .stat-icon { margin-bottom: 10px; }
-    /* auto-fit can shrink a card down near its 190px minmax floor, and the
-       Revenue tile's value ("SAR 13,521") is wider than the plain integer
-       counts in the other 4 tiles — at 30px bold it could wrap to a second
-       line there, making that one card taller than its siblings. Shrinking
-       just this grid's value text and forcing one line keeps all 5 tiles
-       the same height at every width auto-fit can land on. */
-    #panel-overview #overview-stats .stat-value { font-size: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* Compact stat card: a small icon sits inline with the label on one
+       row, the value sits on its own line below — no big colour-filled
+       icon square/"blob". Colour is reserved for the value text itself
+       (set via the tone param), only on cards that need an alert accent. */
+    #panel-overview .stat-card {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 86px;
+    }
+    #panel-overview .stat-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      margin-bottom: 8px;
+    }
+    #panel-overview .stat-icon {
+      width: 20px;
+      height: 20px;
+      font-size: 14px;
+      border-radius: 6px;
+      background: none !important;
+      flex: none;
+    }
+    #panel-overview .stat-label {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    #panel-overview #overview-stats .stat-value {
+      font-size: 24px;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* One shared header style for every "Today" card: same title size,
+       padding and thin divider, small action buttons aligned right. */
+    #panel-overview .ov-grid .card-header,
+    #panel-overview .stat-grid + #overview-body .card-header {
+      padding: 14px 18px;
+    }
+    #panel-overview .card-title { font-size: 14.5px; }
+
+    /* Shared list-row style for every "Today" card's rows: name (medium
+       weight) + a muted sub-line on the left, a small status pill (or a
+       plain value, for Installer Workload) on the right. Both text lines
+       truncate instead of wrapping/overflowing. */
+    #panel-overview .ov-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--bg);
+      margin-bottom: 6px;
+    }
+    #panel-overview .ov-row:last-child { margin-bottom: 0; }
+    #panel-overview .ov-row-main { min-width: 0; flex: 1; }
+    #panel-overview .ov-row-name {
+      font-weight: 500;
+      font-size: 13.5px;
+      color: var(--deep);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #panel-overview .ov-row-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #panel-overview .ov-row-right {
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+    #panel-overview .ov-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    #panel-overview .ov-pill-red   { background: #FEE2E2; color: #B91C1C; }
+    #panel-overview .ov-pill-amber { background: #FEF3C7; color: #B45309; }
+    #panel-overview .ov-pill-blue  { background: #EFF6FF; color: #1D4ED8; }
+    #panel-overview .ov-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--bg);
+      color: var(--muted);
+      margin-left: 6px;
+    }
 
     /* ANALYTICS now reuses the Leads dashboard's own .rf-dash/.rf-* design
        system directly (see #analytics-body's class and loadAnalytics() in
@@ -15145,9 +15250,11 @@ async function loadOverview() {
   // panel in general, and the resulting link is shareable/bookmarkable.
   const stat = (icon, iconBg, iconFg, val, label, panel, tone, qf) => `
     <div class="stat-card" style="cursor:pointer;" onclick="${qf ? `applyOverviewQuickFilter('${panel}','${qf}')` : `showPanel('${panel}', navElFor('${panel}'))`}">
-      <div class="stat-icon" style="background:${iconBg}; color:${iconFg};">${icon}</div>
+      <div class="stat-top">
+        <span class="stat-icon" style="color:${iconFg};">${icon}</span>
+        <span class="stat-label">${label}</span>
+      </div>
       <div class="stat-value" style="${tone||''}">${val}</div>
-      <div class="stat-label">${label}</div>
     </div>`;
 
   const revenueCard = canFinance ? stat('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1124.14 1256.39" width="1em" height="1em" fill="currentColor" role="img" aria-label="Saudi Riyal"><path d="M699.62,1113.02h0c-20.06,44.48-33.32,92.75-38.4,143.37l424.51-90.24c20.06-44.47,33.31-92.75,38.4-143.37l-424.51,90.24Z"/><path d="M1085.73,895.8c20.06-44.47,33.32-92.75,38.4-143.37l-330.68,70.33v-135.2l292.27-62.11c20.06-44.47,33.32-92.75,38.4-143.37l-330.68,70.27V66.13c-50.67,28.45-95.67,66.32-132.25,110.99v403.35l-132.25,28.11V0c-50.67,28.44-95.67,66.32-132.25,110.99v525.69l-295.91,62.88c-20.06,44.47-33.33,92.75-38.42,143.37l334.33-71.05v170.26l-358.3,76.14c-20.06,44.47-33.32,92.75-38.4,143.37l375.04-79.7c30.53-6.35,56.77-24.4,73.83-49.24l68.78-101.97v-.02c7.14-10.55,11.3-23.27,11.3-36.97v-149.98l132.25-28.11v270.4l424.53-90.28Z"/></svg>', '#ECFDF5', '#047857', fmtSAR(monthRevenue), 'Revenue (this month)', 'invoices', '', '') : '';
@@ -15172,31 +15279,44 @@ async function loadOverview() {
     ? `<button class="btn btn-ghost btn-sm" onclick="showPanel('${panel}', navElFor('${panel}'))">View all ${total}</button>` : '';
 
   const todaySorted = todayBookings.slice().sort((a,b)=>(a.slot_hour||0)-(b.slot_hour||0));
+  // Shared row markup for every "Today" card — name (medium weight) + a
+  // muted sub-line on the left, a small coloured pill (or plain value, for
+  // Installer Workload, which passes raw `right` HTML instead) on the right.
+  const ovRow = (name, sub, right, onclick) => `
+      <div class="ov-row"${onclick ? ` onclick="${onclick}" style="cursor:pointer;"` : ''}>
+        <div class="ov-row-main"><div class="ov-row-name">${name}</div><div class="ov-row-sub">${sub}</div></div>
+        <div class="ov-row-right">${right}</div>
+      </div>`;
+  const ovPill = (tone, text) => `<span class="ov-pill ov-pill-${tone}">${text}</span>`;
+  const ovEmpty = (text) => `<div style="color:var(--muted);font-size:13px;padding:8px;">${text}</div>`;
+
   const todayList = todaySorted.length ? todaySorted.slice(0,5)
-    .map(b => `
-      <div onclick="viewBooking('${b.id}')" style="display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:9px;background:var(--bg);margin-bottom:6px;cursor:pointer;">
-        <div><strong>${esc(b.customer_name)}</strong><div style="font-size:11px;color:var(--muted);">${esc(b.city_name||'')} · ${esc(b.installers?.name||'Unassigned')}</div></div>
-        <div style="text-align:right;font-size:12px;"><strong>${b.slot_hour!=null?formatHour(b.slot_hour):'—'}</strong>
-          <div><span class="status-badge status-${b.status}" style="font-size:9px;">${getStatusLabel(b.status, b.booking_type)}</span></div></div>
-      </div>`).join('')
-    : '<div style="color:var(--muted);font-size:13px;padding:8px;">No bookings scheduled today.</div>';
+    .map(b => ovRow(
+      esc(b.customer_name),
+      `${esc(b.city_name||'')} · ${esc(b.installers?.name||'Unassigned')}`,
+      `<strong style="font-size:12px;">${b.slot_hour!=null?formatHour(b.slot_hour):'—'}</strong><span class="status-badge status-${b.status}" style="font-size:9px;">${getStatusLabel(b.status, b.booking_type)}</span>`,
+      `viewBooking('${b.id}')`
+    )).join('')
+    : ovEmpty('No bookings scheduled today.');
   const todayAction = viewAllLink('bookings', todaySorted.length, 5);
 
   const attentionList = warrAttention.length ? warrAttention.slice(0,5).map(w => {
     const fd = daysU(w.filter_expiry), sd = daysU(w.service_expiry);
-    const due = (fd !== null && fd <= DUE_SOON_DAYS) ? `Filter ${W.humanDays(w.filter_expiry)}` : `Service ${W.humanDays(w.service_expiry)}`;
-    return `<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:9px;background:var(--bg);margin-bottom:6px;">
-        <div><strong>${esc(w.customers?.name||'—')}</strong><div style="font-size:11px;color:var(--muted);">${esc(w.qr_code||'')} · ${esc(w.product_type)}</div></div>
-        <div style="font-size:12px;color:#B45309;font-weight:600;white-space:nowrap;">${due}</div>
-      </div>`;
-  }).join('') : '<div style="color:var(--muted);font-size:13px;padding:8px;">No warranties need attention.</div>';
+    const useFilter = fd !== null && fd <= DUE_SOON_DAYS;
+    const d = useFilter ? fd : sd;
+    const due = `${useFilter ? 'Filter' : 'Service'} ${W.humanDays(useFilter ? w.filter_expiry : w.service_expiry)}`;
+    return ovRow(esc(w.customers?.name||'—'), `${esc(w.qr_code||'')} · ${esc(w.product_type)}`, ovPill(d < 0 ? 'red' : 'amber', due));
+  }).join('') : ovEmpty('No warranties need attention.');
   const attentionAction = viewAllLink('warranties', warrAttention.length, 5);
 
-  const fupList = overdueFups.length ? overdueFups.slice(0,5).map(f => `
-      <div style="display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:9px;background:var(--bg);margin-bottom:6px;">
-        <div>${f.kind === 'lead' ? LEAD_ICON_SVG + ' ' : ''}<strong>${esc(f.name||'—')}</strong><div style="font-size:11px;color:var(--muted);">${esc(f.note).slice(0,60)}</div></div>
-        <div style="font-size:12px;color:#B91C1C;font-weight:600;white-space:nowrap;">${W.humanDays(f.followup_date)}</div>
-      </div>`).join('') : '<div style="color:var(--muted);font-size:13px;padding:8px;">Nothing due.</div>';
+  const fupList = overdueFups.length ? overdueFups.slice(0,5).map(f => {
+    const d = daysU(f.followup_date);
+    return ovRow(
+      `${f.kind === 'lead' ? LEAD_ICON_SVG + ' ' : ''}${esc(f.name||'—')}`,
+      esc(f.note).slice(0,60),
+      ovPill(d < 0 ? 'red' : 'amber', W.humanDays(f.followup_date))
+    );
+  }).join('') : ovEmpty('Nothing due.');
   const fupAction = viewAllLink('followups', overdueFups.length, 5);
 
   const card = (title, inner, action) => `
@@ -15244,13 +15364,10 @@ async function loadOverview() {
   // the list renders instead, so the header always agrees with the card.
   const workloadEntries = Object.entries(workloadMap).sort((a, b) => b[1] - a[1]);
   const workloadRows = workloadEntries.slice(0, 5)
-    .map(([name, count]) => `
-      <div style="display:flex;justify-content:space-between;padding:8px 12px;border-radius:9px;background:var(--bg);margin-bottom:6px;font-size:13px;">
-        <span>${esc(name)}</span><strong>${count}</strong>
-      </div>`).join('')
-    || '<div style="color:var(--muted);font-size:13px;padding:8px;">No installs scheduled today.</div>';
+    .map(([name, count]) => ovRow(esc(name), '', `<strong>${count}</strong>`)).join('')
+    || ovEmpty('No installs scheduled today.');
   const workloadAction = viewAllLink('installers', workloadEntries.length, 5);
-  const workloadCard = card(`Installer Workload — Today · ${workloadEntries.length} with jobs today`, workloadRows, workloadAction);
+  const workloadCard = card(`Installer workload · Today<span class="ov-badge">${workloadEntries.length}</span>`, workloadRows, workloadAction);
 
   // C3: the Reports/Team/Settings shortcuts here duplicated what the
   // sidebar (and, on phone/tablet, the new "More" sheet — see C2) already
