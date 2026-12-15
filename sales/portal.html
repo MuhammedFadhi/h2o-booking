@@ -786,7 +786,29 @@
     .sp-profile-btn { border-radius: 999px; }
     .sp-profile-btn:hover { background: #fff; }
     .topbar-avatar-sm { width: 30px; height: 30px; }
-    .topbar-title { font-weight: 600; letter-spacing: -.025em; font-size: 15px; }
+    .topbar-title { font-weight: 700; letter-spacing: -.01em; font-size: 15px; }
+
+    /* ============================================================
+       Top navbar layout fix: mirrors admin/dashboard.html's own
+       fix — no white bar behind the whole navbar, two-line left
+       title (title bold on top, section label muted below), right-
+       side controls in one white rounded pill. No tab/menu item is
+       added, removed, renamed or reordered; sidebar/page content
+       untouched. Sales has no centre tab bar or global search today
+       (its navigation lives entirely in the sidebar) — nothing
+       fabricated here to match the reference's extra controls.
+       ============================================================ */
+    .topbar { background: transparent; border-bottom: 0; }
+    .topbar-titles { display: flex; flex-direction: column; gap: 1px; }
+    .topbar-titles #sp-topbar-title { order: 1; }
+    .topbar-titles #sp-topbar-eyebrow { order: 2; font-size: 11px; font-weight: 600; }
+    .topbar-right { background: #fff; }
+    .sp-profile-btn::after {
+      content: ''; width: 12px; height: 12px; margin-left: 2px; flex: none;
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;
+      background: var(--muted);
+    }
   </style>
 </head>
 <body>
