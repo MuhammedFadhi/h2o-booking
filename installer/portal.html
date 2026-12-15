@@ -110,9 +110,11 @@
     .appt-detail-grid .detail-label{font-size:10px;font-weight:800;letter-spacing:.4px;color:var(--muted);text-transform:uppercase;margin-bottom:4px;}
     @media (max-width:420px){ .appt-detail-grid{grid-template-columns:1fr;} }
     .appt-time{background:var(--green-deep);color:white;border-radius:14px;padding:12px 16px;text-align:center;min-width:80px;flex-shrink:0;box-shadow:0 4px 12px rgba(13,59,110,0.25);}
-    .appt-day{font-size:11px;opacity:0.7;text-transform:uppercase;letter-spacing:0.5px;}
-    .appt-date-num{font-family:'Public Sans',sans-serif;font-weight:700;font-size:24px;line-height:1;}
-    .appt-month{font-size:12px;opacity:0.8;}
+    /* The time is the big number now; the date is the small line on top. */
+    .appt-day{font-size:11px;opacity:0.8;letter-spacing:0.5px;margin-bottom:2px;}
+    .appt-date-num{font-family:'Public Sans',sans-serif;font-weight:700;font-size:22px;line-height:1;}
+    .appt-month{font-size:13px;font-weight:700;opacity:0.9;margin-top:2px;}
+    .appt-booking-ref{font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;margin-bottom:2px;}
     .contact-link{color:var(--green);text-decoration:none;font-weight:600;}
     .contact-link:hover{text-decoration:underline;}
     .appt-footer{padding:14px 22px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg);flex-wrap:wrap;}
@@ -896,7 +898,12 @@ function renderAppointments() {
   let filtered;
   // Available also lists my own jobs for tomorrow, so a claimed job stays visible.
   if (activeTab === 'available') filtered = availableBookings.concat(nextDayRows(myBookings));
-  else if (activeTab === 'completed') filtered = myBookings.filter(b => b.status === 'installed' || b.status === 'completed');
+  else if (activeTab === 'completed') {
+    // Last done comes first: by the time the job was finished, else by the visit date + hour.
+    const doneKey = b => String(b.completed_at || b.installed_at || '') || (b.slot_date + 'T' + String(b.slot_hour).padStart(2, '0'));
+    filtered = myBookings.filter(b => b.status === 'installed' || b.status === 'completed')
+      .sort((a, b) => doneKey(b).localeCompare(doneKey(a)));
+  }
   else if (activeTab === 'upcoming') {
     // My Jobs — today's assigned work, plus anything up to a week overdue.
     filtered = sortTodayThenDue(myJobsRows(myBookings));
@@ -971,16 +978,17 @@ function renderAppointments() {
       <div class="appointment-card" style="border-color:${jobTypeOf(b).fg};">
         <div class="appt-summary" onclick="this.closest('.appointment-card').classList.toggle('expanded')">
           <div class="appt-time" style="background:${jobTypeOf(b).fg};">
-            <div class="appt-day">${d.toLocaleDateString('en-US',{weekday:'short'})}</div>
-            <div class="appt-date-num">${dd}</div>
-            <div class="appt-month">${mm}/${d.getFullYear()}</div>
+            <div class="appt-day">${dd}/${mm}</div>
+            <div class="appt-date-num">${formatHour(b.slot_hour).split(' ')[0]}</div>
+            <div class="appt-month">${formatHour(b.slot_hour).split(' ')[1] || ''}</div>
           </div>
           <div class="appt-summary-main">
             <div class="appt-summary-top">
               <span class="appt-summary-name" title="${String(b.customer_name || '').replace(/"/g, '&quot;')}">${b.customer_name}</span>
             </div>
+            ${b.booking_reference ? `<div class="appt-booking-ref">${b.booking_reference}</div>` : ''}
             <div class="appt-badges">${uvBadges(b)}</div>
-            <div class="appt-summary-sub">${d.toLocaleDateString('en-US',{weekday:'short'})} · ${formatHour(b.slot_hour)} · ${b.city_name} ${whenBadge(b.slot_date, b.status)}</div>
+            <div class="appt-summary-sub">${d.toLocaleDateString('en-US',{weekday:'short'})} ${dd}/${mm}/${d.getFullYear()} · ${formatHour(b.slot_hour)} · ${b.city_name} ${whenBadge(b.slot_date, b.status)}</div>
           </div>
           <div class="type-icon-btn" style="background:${jobTypeOf(b).bg};color:${jobTypeOf(b).fg};" title="${jobTypeOf(b).label}">
             ${jobTypeOf(b).icon}
