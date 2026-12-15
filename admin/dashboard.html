@@ -2530,95 +2530,45 @@
     #panel-bookings .sd-stat-ic{background:var(--tone-teal-bg);color:var(--tone-teal)}
 
     /* ============================================================
-       STYLE-ONLY restyle of the sidebar + top bar to match the
-       sada-lead-desk reference's tokens (colours/radius/shadow/
-       easing only). No menu item, label, order, group, link, badge
-       logic, role filter, collapse behaviour, search, notifications
-       or profile-menu structure is touched by anything below —
-       every selector here only changes how the EXISTING elements
-       look, via colour/shape custom properties already consumed by
-       the untouched rules above (--sb-text/--sb-icon/--sb-hover/
-       --sb-active etc.), or narrow, purely cosmetic property
-       overrides (background/radius/shadow/font/transition).
+       STYLE-ONLY restyle of the sidebar + top bar — reference used
+       for PATTERN only (spacing/alignment/pill shapes/icon size &
+       stroke/hover+active states/layout), not colour. Every colour
+       below is one of this app's own existing theme variables
+       (--deep/--bg/--border/--danger/--muted etc.) — no green/
+       emerald and no white-sidebar colour is introduced. No menu
+       item, label, order, group, link, badge logic, role filter,
+       collapse behaviour, search, notifications or profile-menu
+       structure is touched; only sizing/shape/motion and the
+       handful of colour values called out below.
        ============================================================ */
     :root {
-      --nv-ink: #0F1613; --nv-ink2: #48514D; --nv-muted: #858D89; --nv-line: #E7EAE8;
-      --nv-hover: #F3F4F3; --nv-night: #0F1F19;
-      --nv-em50: #EDFAF3; --nv-em600: #079162; --nv-em700: #047A53; --nv-badge: #E2566C;
-      --nv-sh1: 0 0 0 1px rgba(15,22,19,.035), 0 1px 2px rgba(15,22,19,.03), 0 4px 14px -6px rgba(15,22,19,.06);
+      --nv-sh1: 0 0 0 1px rgba(16,24,40,.035), 0 1px 2px rgba(16,24,40,.03), 0 4px 14px -6px rgba(16,24,40,.08);
       --nv-ease: cubic-bezier(.2,.7,.2,1); --nv-ease-out: cubic-bezier(.16,1,.3,1);
-      --nv-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable Text", "Segoe UI", Roboto, Arial, sans-serif;
-      /* Collapsed rail width — the reference's 64px rail exactly, in place
-         of this app's existing 72px (only read by the sidebar/-collapse-
-         btn/.main geometry already wired above; nothing about *how*
-         collapsing works changes). */
+      /* Collapsed rail width — the reference's 64px rail (sizing/spacing
+         pattern only), in place of this app's existing 72px. */
       --sidebar-rail-w: 64px;
     }
-    @media (min-width: 769px) {
-      .sidebar {
-        background: #fff;
-        border: 0;
-        border-radius: 22px;
-        box-shadow: var(--nv-sh1);
-        --sb-text: var(--nv-ink2);
-        --sb-icon: var(--nv-ink2);
-        --sb-head: var(--nv-muted);
-        --sb-line: var(--nv-line);
-        --sb-hover: var(--nv-hover);
-        --sb-active: var(--nv-em50);
-      }
-    }
-    .nav-item, .nav-section, #rail-tooltip { font-family: var(--nv-font); }
-    .nav-item { transition: background .2s, color .2s, transform .2s var(--nv-ease); }
-    .nav-item:hover { color: var(--nv-ink); background: var(--nv-hover); }
-    .nav-item:hover .nav-icon { color: var(--nv-ink); }
+    /* Sidebar stays the original dark navy (no background/colour change) —
+       only the press micro-interaction and icon stroke weight are added. */
+    .nav-item { transition: background .18s, color .18s, transform .2s var(--nv-ease); }
     .nav-item:active { transform: scale(.93); }
-    .nav-item.active { color: var(--nv-em700); background: var(--nv-em50); box-shadow: none; }
-    .nav-item.active .nav-icon { color: var(--nv-em700); }
-    .sidebar .nav-item .nav-icon,
-    .sidebar .nav-item:hover .nav-icon,
-    .sidebar .nav-item.active .nav-icon { color: var(--sb-icon); }
-    .nav-section::after { background: var(--nv-line); }
-    #rail-tooltip { background: var(--nv-night); border-radius: 8px; }
-    .sidebar-collapse-btn { background: var(--nv-night); border-color: #fff; box-shadow: var(--nv-sh1); }
-    /* Alert dots (collapsed-rail badges) -> badge-red with a white ring, matching the reference. */
-    html.sidebar-collapsed #badge-whatsapp,
-    html.sidebar-collapsed #badge-followups,
-    html.sidebar-collapsed #nav-reminders-count,
-    html.sidebar-collapsed #zatca-pending-navcount { box-shadow: 0 0 0 2px #fff !important; }
+    .sidebar .nav-icon svg { stroke-width: 1.75; }
 
-    /* Top bar: centre pill tabs restyled to the reference's exact tones
-       (same structure/JS, only the indicator/tab colours move onto the
-       --nv-* palette). */
-    .topnav-tab { font-family: var(--nv-font); color: var(--nv-ink2); }
-    .topnav-tab:hover:not([aria-current="page"]) { color: var(--nv-ink); background: rgba(15,22,19,.04); }
-    .topnav-ind { background: var(--nv-night); box-shadow: 0 6px 14px -6px rgba(15,31,25,.6), inset 0 1px 0 rgba(255,255,255,.08); transition: transform .5s var(--nv-ease-out), width .5s var(--nv-ease-out), opacity .2s; }
-    .topnav, .topnav-pop { border-color: var(--nv-line); box-shadow: var(--nv-sh1); }
+    /* Top bar: centre pill tabs — same tabs/order/JS, active fill is our
+       own navy (var(--deep)), not the reference's green/near-black. */
+    .topnav-ind { background: var(--deep); box-shadow: 0 6px 14px -6px rgba(37,41,60,.6), inset 0 1px 0 rgba(255,255,255,.08); transition: transform .5s var(--nv-ease-out), width .5s var(--nv-ease-out), opacity .2s; }
 
-    /* Right-side controls grouped in the reference's white "glass" pill. */
-    .topbar-right {
-      background: rgba(255,255,255,.88); -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
-      border-radius: 999px; height: 46px; padding: 4px; box-shadow: var(--nv-sh1);
-    }
-    .topbar-icon-btn { width: 36px; height: 36px; border-radius: 999px; color: var(--nv-ink2); }
-    .topbar-icon-btn:hover { color: var(--nv-ink); background: var(--nv-hover); }
-    .topbar-notif-dot { background: var(--nv-badge); box-shadow: 0 0 0 2px #fff; }
-    #global-search { height: 38px; border-radius: 999px; background: var(--nv-hover); color: var(--nv-ink2); font-size: 12.5px; }
-    #mobile-search-btn { width: 36px; height: 36px; border-radius: 999px; color: var(--nv-ink2); }
-    #mobile-search-btn:hover { background: var(--nv-hover); color: var(--nv-ink); }
+    /* Right-side controls grouped into one rounded container (existing
+       --bg/--border tones — not the reference's white/glass fill), each
+       icon button a plain ghost inside it so it reads as one pill. */
+    .topbar-right { background: var(--bg); border: 1px solid var(--border); border-radius: 999px; height: 46px; padding: 4px; gap: 2px; box-shadow: var(--nv-sh1); }
+    .topbar-icon-btn { width: 36px; height: 36px; border-radius: 999px; }
+    #mobile-search-btn { width: 36px; height: 36px; border-radius: 999px; }
+    #global-search { height: 38px; border-radius: 999px; }
     .topbar-profile-btn { background: transparent; border: 0; border-radius: 999px; }
-    .topbar-profile-btn:hover { background: var(--nv-hover); }
+    .topbar-profile-btn:hover { background: #fff; }
     .admin-avatar-sm { width: 30px; height: 30px; }
-    .topbar-profile-menu { border-color: var(--nv-line); box-shadow: var(--nv-sh1), 0 24px 56px -18px rgba(15,22,19,.3); }
-    .topbar-title { color: var(--nv-ink); font-weight: 600; letter-spacing: -.025em; font-size: 15px; }
-    .topbar-sub, .topbar-brand-stack .b2 { color: var(--nv-muted); font-size: 11px; }
-
-    /* Phone bottom bar: same bar/items, restyled tones only. */
-    @media (max-width: 768px) {
-      .mtabbar { background: #fff; border-top: 1px solid var(--nv-line); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgba(15,22,19,.12); }
-      .mtabbar button { color: var(--nv-muted); font-family: var(--nv-font); }
-      .mtabbar button.active { color: var(--nv-em700); background: var(--nv-em50); border-radius: 12px; }
-    }
+    .topbar-title { font-weight: 600; letter-spacing: -.025em; font-size: 15px; }
   </style>
 </head>
 <body>
