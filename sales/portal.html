@@ -275,6 +275,8 @@
       <div class="card">
         <div class="field" style="margin-bottom:0"><label for="f-source">How did the customer hear about us?</label>
           <select id="f-source"></select></div>
+        <div class="field" style="margin:14px 0 0"><label for="f-payment">Payment mode <span class="opt">(optional)</span></label>
+          <select id="f-payment"><option value="">Not decided</option><option value="cash">Cash</option><option value="card">Card</option><option value="pos">POS</option><option value="bank_transfer">Bank Transfer</option><option value="tabby">Tabby</option><option value="tamara">Tamara</option><option value="foc">FOC (Free of Charge)</option></select></div>
       </div>
 
       <div class="err" id="form-err" role="alert"></div>
@@ -784,7 +786,7 @@
         name, phone, address,
         regionId: $('f-region').value, cityName: $('f-city').value,
         floorNo: $('f-floor').value.trim(), flatNo: $('f-flat').value.trim(),
-        source: $('f-source').value, slotId: selectedSlot, promoCode: promo ? promo.code : '',
+        source: $('f-source').value, paymentMethod: $('f-payment').value, slotId: selectedSlot, promoCode: promo ? promo.code : '',
         latitude: gpsLat, longitude: gpsLon, leadId: pendingLeadId || undefined,
         items: basket.map((l) => ({ model: l.model, qty: l.qty, color: l.color }))
       });
@@ -816,6 +818,7 @@
   function resetForm() {
     ['f-name', 'f-phone', 'f-address', 'f-floor', 'f-flat'].forEach((id) => { $(id).value = ''; });
     $('f-source').selectedIndex = 0;
+    $('f-payment').selectedIndex = 0;
     basket = []; promo = null; promoMsg(''); $('f-promo').value = ''; selectedSlot = null; formError(''); pendingLeadId = null;
     resetLocation();
     renderBasket(); loadDates();
