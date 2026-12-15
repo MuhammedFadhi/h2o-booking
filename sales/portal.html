@@ -237,6 +237,13 @@
     .card { background: #fff; border: 1px solid var(--sp-border); border-radius: 16px; padding: 16px; margin-bottom: 16px; box-shadow: var(--sp-shadow-sm); }
     .card h2 { font-family: 'Public Sans', sans-serif; font-weight: 600; font-size: 14px; letter-spacing: -.01em; color: var(--sp-text); margin: -16px -16px 16px; padding: 13px 16px; border-bottom: 1px solid var(--sp-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .sp-section-gap { margin-top: 24px; }
+    /* A second h2 inside the same .card (Add Booking's grouped steps) —
+       same edge-to-edge divider look as the card's own first h2, just with
+       extra top margin instead of pulling flush against the card top. */
+    .card h2.sp-section-gap { margin: 24px -16px 16px; }
+    /* Small numbered-step badge inside a card's own h2 (Add Lead, Add
+       Booking) — e.g. <h2><span><span class="sp-step-num">1</span> Customer</span></h2>. */
+    .sp-step-num { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--sp-brand-50); color: var(--sp-brand-700); font-size: 11px; font-weight: 700; text-transform: none; letter-spacing: 0; margin-right: 2px; }
     .tnum { font-variant-numeric: tabular-nums; }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     @media (max-width: 520px) { .row { grid-template-columns: 1fr; } .row.keep { grid-template-columns: 1fr 1fr; } }
@@ -312,6 +319,7 @@
        forms unchanged). */
     #stats-row { margin: 14px 0 0; padding: 0 24px; box-sizing: border-box; }
     #stats-row.sp-form-page { max-width: 808px; }
+    #stats-row.sp-form-page-wide { max-width: 1108px; }
     @media (max-width: 480px) { #stats-row { padding-left: 16px; padding-right: 16px; } }
     /* Same compact summary-card proportions as admin/dashboard.html's own
        #panel-overview .stat-card (padding, min-height, type sizes) — a
@@ -329,6 +337,35 @@
     /* Add Lead/Add Booking forms: a narrower card, same left edge as the
        list pages — a single 2-column form reads badly stretched that wide. */
     .sp-form-page { max-width: 760px; }
+    /* Add Lead / Add Booking: a wider, two-column "CRM-style" layout instead
+       of one narrow stacked column — avoids the large empty right-hand gap
+       a single 760px column leaves on a normal desktop width. */
+    .sp-form-page-wide { max-width: 1060px; }
+    .sp-form-page-wide .card { margin-bottom: 0; }
+    .sp-split { display: grid; gap: 14px; align-items: start; }
+    .sp-split-55-45 { grid-template-columns: 55fr 45fr; }
+    .sp-split-50-50 { grid-template-columns: 1fr 1fr; }
+    @media (max-width: 900px) { .sp-split-55-45, .sp-split-50-50 { grid-template-columns: 1fr; } }
+    /* Add Booking only: a denser variant of .card/.field/.row/input — smaller
+       padding and gaps so the whole form reads as one compact enterprise
+       form instead of two oversized columns with a lot of trailing air. */
+    @media (min-width: 901px) {
+      .sp-card-compact { padding: 14px; }
+      .sp-card-compact h2 { margin: -14px -14px 12px; padding: 10px 14px; }
+      .sp-card-compact h2.sp-section-gap { margin: 18px -14px 12px; }
+      .sp-card-compact .field { margin-bottom: 10px; }
+      .sp-card-compact .row { gap: 12px; }
+      .sp-card-compact input, .sp-card-compact select, .sp-card-compact textarea { padding: 8px 11px; font-size: 13.5px; }
+      .sp-card-compact textarea { min-height: 56px; }
+      .sp-card-compact #location-map { height: 150px; }
+      .sp-card-compact .location-btn { padding: 10px; font-size: 13px; }
+      .sp-card-compact .location-hint { margin-top: 5px; }
+      .sp-card-compact .slot { padding: 8px 10px; min-width: 96px; }
+    }
+    /* The four booking-totals summary tiles above the form — more compact
+       on Add Booking/My Booking alike (same shared bar). */
+    #stats-row .stat-tile { padding: 12px 14px; min-height: 64px; }
+    #stats-row .stat-num { font-size: 20px; }
     .sp-text-link { display: block; margin: 10px auto 0; border: 0; background: none; color: var(--sp-brand-700); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; padding: 6px; }
     .sp-text-link:hover { text-decoration: underline; }
     /* Submit button right-aligned at a normal width on the form pages,
@@ -337,6 +374,30 @@
     .sp-submit-row { display: flex; justify-content: flex-end; }
     .sp-submit-row .btn-primary { width: auto; min-width: 200px; }
     @media (max-width: 520px) { .sp-submit-row .btn-primary { width: 100%; } }
+    /* Add Booking's own submit row becomes a sticky bottom bar on phone,
+       pinned above the bottom tab bar, so "Confirm booking" stays reachable
+       without scrolling back down a long single-column form. */
+    @media (max-width: 768px) {
+      /* position: fixed, not sticky — this row now lives inside the (short)
+         Product & Payment card so it would otherwise be constrained to that
+         card's own box as its sticky containing block, catching and
+         sticking as soon as that card scrolls into view instead of only
+         once the form is actually scrolled past. Fixed positioning anchors
+         to the viewport itself regardless of its DOM parent's height, and a
+         same-height spacer (next rule) keeps it from covering the card's
+         own last field. */
+      .sp-submit-row-sticky {
+        position: fixed; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 40;
+        margin: 0; padding: 10px 16px; background: #fff;
+        border-top: 1px solid var(--sp-border); box-shadow: 0 -4px 14px -6px rgb(15 22 19/.12);
+      }
+      .sp-submit-row-sticky .btn-primary { width: 100%; }
+      /* Reserves real space at the end of the scrollable form (inside the
+         card's own flow) equal to the fixed bar's height, so the last field
+         above it (the slots picker) can still be scrolled fully into view
+         instead of staying permanently hidden behind the fixed bar. */
+      #pane-new .card:last-child { padding-bottom: 76px; }
+    }
 
     /* One filter/action bar style shared by Leads, Bookings and Reports:
        a flexible search box on the left, fixed-width filter controls next
@@ -383,6 +444,19 @@
     .sp-table tbody tr:last-child td { border-bottom: 0; }
     .sp-table tbody tr:hover td { background: var(--sp-bg); }
     .sp-table td.ellip, .sp-table .ellip { white-space: nowrap; }
+    /* My Booking only: fixed column widths (via <colgroup>) so every column,
+       including Total/Status, stays on-screen without horizontal scroll at
+       desktop widths — long Where/Products text truncates with an ellipsis
+       instead of forcing the table wider (the existing title="" attributes
+       on those cells still give the full text as a native tooltip on hover).
+       Scoped to this one table only; My Lead/My Report keep their own
+       auto-sized columns unchanged. Collapses back to the shared mobile
+       card layout below, same as every other .sp-table. */
+    @media (min-width: 769px) {
+      table.sp-table.sp-table-fixed { table-layout: fixed; }
+      .sp-table-fixed td.ellip, .sp-table-fixed .ellip { overflow: hidden; text-overflow: ellipsis; }
+      .sp-table-fixed td.sp-td-name > div { overflow: hidden; text-overflow: ellipsis; }
+    }
     .sp-table .sp-td-name { font-weight: 600; color: var(--sp-text); }
     .sp-table .sp-td-name > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sp-table .sp-td-sub { font-weight: 400; color: var(--sp-muted); font-size: 12px; }
@@ -686,6 +760,68 @@
       .wa-list-pane { max-width: 340px; }
       .wa-thread-pane { display: flex; }
     }
+
+    /* ============================================================
+       STYLE-ONLY restyle of the sidebar + top bar to match the
+       sada-lead-desk reference's tokens (colours/radius/shadow/
+       easing only) — mirrors admin/dashboard.html's own override
+       block. No menu item, label, order, group, link, badge logic,
+       role filter, collapse behaviour or profile-menu structure is
+       touched; only how the EXISTING elements look.
+       ============================================================ */
+    :root {
+      --nv-ink: #0F1613; --nv-ink2: #48514D; --nv-muted: #858D89; --nv-line: #E7EAE8;
+      --nv-hover: #F3F4F3; --nv-night: #0F1F19;
+      --nv-em50: #EDFAF3; --nv-em600: #079162; --nv-em700: #047A53; --nv-badge: #E2566C;
+      --nv-sh1: 0 0 0 1px rgba(15,22,19,.035), 0 1px 2px rgba(15,22,19,.03), 0 4px 14px -6px rgba(15,22,19,.06);
+      --nv-ease: cubic-bezier(.2,.7,.2,1); --nv-ease-out: cubic-bezier(.16,1,.3,1);
+      --nv-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable Text", "Segoe UI", Roboto, Arial, sans-serif;
+      --sidebar-rail-w: 64px;
+    }
+    @media (min-width: 769px) {
+      .sidebar {
+        background: #fff;
+        box-shadow: var(--nv-sh1);
+        --sb-text: var(--nv-ink2);
+        --sb-icon: var(--nv-ink2);
+        --sb-head: var(--nv-muted);
+        --sb-line: var(--nv-line);
+        --sb-hover: var(--nv-hover);
+        --sb-active: var(--nv-em50);
+      }
+      .sidebar-logo img { filter: none; }
+    }
+    .side-link, .side-group-title, .logout-btn, #rail-tooltip { font-family: var(--nv-font); }
+    .side-link { transition: background .2s, color .2s, transform .2s var(--nv-ease); }
+    .side-link:hover { color: var(--nv-ink); background: var(--nv-hover); }
+    .side-link:hover .side-ic { color: var(--nv-ink); }
+    .side-link:active { transform: scale(.93); }
+    .side-link.active { color: var(--nv-em700); background: var(--nv-em50); box-shadow: none; }
+    .side-link.active .side-ic { color: var(--nv-em700); }
+    .side-badge { background: var(--nv-hover); color: var(--nv-ink2); }
+    .side-link.active .side-badge { background: rgba(7,145,98,.14); color: var(--nv-em700); }
+    .sidebar-collapse-btn { background: var(--nv-night); border-color: #fff; box-shadow: var(--nv-sh1); }
+
+    /* Top bar: right-side controls in the reference's white "glass" pill. */
+    .topbar-right {
+      background: rgba(255,255,255,.88); -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
+      border-radius: 999px; height: 46px; padding: 4px; box-shadow: var(--nv-sh1);
+    }
+    .sp-wallet-btn { border-radius: 999px; color: var(--nv-ink2); }
+    .sp-wallet-btn:hover { background: var(--nv-hover); }
+    .sp-profile-btn { border-radius: 999px; }
+    .sp-profile-btn:hover { background: var(--nv-hover); }
+    .topbar-avatar-sm { width: 30px; height: 30px; }
+    .topbar-profile-menu { border-color: var(--nv-line); box-shadow: var(--nv-sh1), 0 24px 56px -18px rgba(15,22,19,.3); }
+    .topbar-title { color: var(--nv-ink); font-weight: 600; letter-spacing: -.025em; font-size: 15px; }
+    .topbar-eyebrow { color: var(--nv-muted); }
+
+    /* Phone bottom bar: same bar/items, restyled tones only. */
+    @media (max-width: 768px) {
+      .mtabbar { background: #fff; border-top: 1px solid var(--nv-line); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgba(15,22,19,.12); }
+      .mtabbar button { color: var(--nv-muted); font-family: var(--nv-font); }
+      .mtabbar button.active { color: var(--nv-em700); background: var(--nv-em50); border-radius: 12px; }
+    }
   </style>
 </head>
 <body>
@@ -769,68 +905,68 @@
 
 <main class="wrap">
   <!-- ═════════ NEW BOOKING ═════════ -->
-  <section id="pane-new" class="sp-form-page" hidden>
+  <section id="pane-new" class="sp-form-page sp-form-page-wide" hidden>
     <div id="form-area">
-      <div class="card">
-
-        <div class="row">
-          <div class="field"><label for="f-name">Full name</label><input id="f-name" autocomplete="off" maxlength="80"></div>
-          <div class="field"><label for="f-phone">Mobile number</label><input id="f-phone" type="tel" inputmode="numeric" placeholder="05XXXXXXXX" autocomplete="off" maxlength="16"></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Installation address</h2>
-        <div class="row">
-          <div class="field"><label for="f-region">Region</label><select id="f-region"></select></div>
-          <div class="field"><label for="f-city">City</label><select id="f-city"></select></div>
-        </div>
-        <div class="field">
-          <label for="f-address">Address</label>
-          <button type="button" class="location-btn" id="location-btn"><span>📍</span> <span id="location-btn-label">Use My Current Location</span></button>
-          <div class="location-hint" id="location-hint">Tap to fill the address from GPS. You can drag the pin on the map to fine-tune.</div>
-          <textarea id="f-address" maxlength="300" placeholder="District, street, building, landmark" style="margin-top:10px"></textarea>
-          <div id="location-map" aria-label="Draggable map pin"></div>
-          <div class="map-caption" id="map-caption" style="display:none;">Drag the pin to the customer's exact door.</div>
-        </div>
-        <div class="row keep">
-          <div class="field"><label for="f-floor">Floor no <span class="opt">(optional)</span></label><input id="f-floor" maxlength="20"></div>
-          <div class="field"><label for="f-flat">Flat no <span class="opt">(optional)</span></label><input id="f-flat" maxlength="20"></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Choose your product</h2>
-        <div class="add-row">
-          <select id="f-product"></select>
-          <button class="btn btn-ghost btn-sm" id="add-product" type="button">Add</button>
-        </div>
-        <div id="basket"></div>
-        <div class="field" style="margin:14px 0 0">
-          <label for="f-promo">Promo code <span class="opt">(optional)</span></label>
-          <div class="add-row">
-            <input id="f-promo" autocomplete="off" maxlength="40" style="text-transform:uppercase" placeholder="Enter code">
-            <button class="btn btn-ghost btn-sm" id="promo-btn" type="button">Apply</button>
+      <div class="sp-split sp-split-50-50">
+        <div class="card sp-card-compact">
+          <h2><span><span class="sp-step-num">1</span> Customer</span></h2>
+          <div class="row">
+            <div class="field"><label for="f-name">Full name</label><input id="f-name" autocomplete="off" maxlength="80"></div>
+            <div class="field"><label for="f-phone">Mobile number</label><input id="f-phone" type="tel" inputmode="numeric" placeholder="05XXXXXXXX" autocomplete="off" maxlength="16"></div>
           </div>
-          <div id="promo-msg" class="hint" style="margin-top:6px" hidden></div>
+          <div class="field" style="margin-bottom:0"><label for="f-source">How did the customer hear about us?</label>
+            <select id="f-source"></select></div>
+
+          <h2 class="sp-section-gap"><span><span class="sp-step-num">2</span> Address</span></h2>
+          <div class="row">
+            <div class="field"><label for="f-region">Region</label><select id="f-region"></select></div>
+            <div class="field"><label for="f-city">City</label><select id="f-city"></select></div>
+          </div>
+          <div class="field">
+            <label for="f-address">Address</label>
+            <button type="button" class="location-btn" id="location-btn"><span>📍</span> <span id="location-btn-label">Use My Current Location</span></button>
+            <div class="location-hint" id="location-hint">Tap to fill the address from GPS. You can drag the pin on the map to fine-tune.</div>
+            <textarea id="f-address" maxlength="300" placeholder="District, street, building, landmark" style="margin-top:8px"></textarea>
+            <div id="location-map" aria-label="Draggable map pin"></div>
+            <div class="map-caption" id="map-caption" style="display:none;">Drag the pin to the customer's exact door.</div>
+          </div>
+          <div class="row keep" style="margin-bottom:0">
+            <div class="field" style="margin-bottom:0"><label for="f-floor">Floor no <span class="opt">(optional)</span></label><input id="f-floor" maxlength="20"></div>
+            <div class="field" style="margin-bottom:0"><label for="f-flat">Flat no <span class="opt">(optional)</span></label><input id="f-flat" maxlength="20"></div>
+          </div>
+        </div>
+
+        <div class="card sp-card-compact">
+          <h2><span><span class="sp-step-num">3</span> Product &amp; payment</span></h2>
+          <div class="row">
+            <div class="field" style="margin-bottom:0">
+              <label for="f-product">Product</label>
+              <div class="add-row">
+                <select id="f-product"></select>
+                <button class="btn btn-ghost btn-sm" id="add-product" type="button">Add</button>
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:0"><label for="f-payment">Payment mode <span class="opt">(optional)</span></label>
+              <select id="f-payment"><option value="">Not decided</option><option value="cash">Cash</option><option value="card">Card</option><option value="pos">POS</option><option value="bank_transfer">Bank Transfer</option><option value="tabby">Tabby</option><option value="tamara">Tamara</option><option value="foc">FOC (Free of Charge)</option></select></div>
+          </div>
+          <div id="basket" style="margin-top:10px"></div>
+          <div class="field" style="margin:10px 0 0">
+            <label for="f-promo">Promo code <span class="opt">(optional)</span></label>
+            <div class="add-row">
+              <input id="f-promo" autocomplete="off" maxlength="40" style="text-transform:uppercase" placeholder="Enter code">
+              <button class="btn btn-ghost btn-sm" id="promo-btn" type="button">Apply</button>
+            </div>
+            <div id="promo-msg" class="hint" style="margin-top:6px" hidden></div>
+          </div>
+
+          <h2 class="sp-section-gap"><span><span class="sp-step-num">4</span> Time slot</span></h2>
+          <div class="field"><label for="f-date">Date</label><select id="f-date"></select></div>
+          <div class="slots" id="slots" style="margin-bottom:0"><span class="hint">Pick a date to see the times.</span></div>
+
+          <div class="err" id="form-err" role="alert"></div>
+          <div class="sp-submit-row sp-submit-row-sticky"><button class="btn btn-primary" id="submit-btn" type="button">Confirm booking</button></div>
         </div>
       </div>
-
-      <div class="card">
-        <h2>Choose a time slot</h2>
-        <div class="field"><label for="f-date">Date</label><select id="f-date"></select></div>
-        <div class="slots" id="slots"><span class="hint">Pick a date to see the times.</span></div>
-      </div>
-
-      <div class="card">
-        <div class="field" style="margin-bottom:0"><label for="f-source">How did the customer hear about us?</label>
-          <select id="f-source"></select></div>
-        <div class="field" style="margin:14px 0 0"><label for="f-payment">Payment mode <span class="opt">(optional)</span></label>
-          <select id="f-payment"><option value="">Not decided</option><option value="cash">Cash</option><option value="card">Card</option><option value="pos">POS</option><option value="bank_transfer">Bank Transfer</option><option value="tabby">Tabby</option><option value="tamara">Tamara</option><option value="foc">FOC (Free of Charge)</option></select></div>
-      </div>
-
-      <div class="err" id="form-err" role="alert"></div>
-      <div class="sp-submit-row"><button class="btn btn-primary" id="submit-btn" type="button">Confirm booking</button></div>
     </div>
 
     <div class="card done" id="done-area" hidden>
@@ -896,21 +1032,23 @@
   </section>
 
   <!-- ═════════ ADD LEAD ═════════ -->
-  <section id="pane-lead-add" class="sp-form-page" hidden>
-    <div class="card">
-      <h2>Add a lead</h2>
-      <div class="row">
+  <section id="pane-lead-add" class="sp-form-page sp-form-page-wide" hidden>
+    <div class="sp-split sp-split-55-45">
+      <div class="card">
+        <h2><span><span class="sp-step-num">1</span> Customer information</span></h2>
         <div class="field"><label for="l-name">Full name</label><input id="l-name" autocomplete="off" maxlength="80"></div>
         <div class="field"><label for="l-phone">Mobile number</label><input id="l-phone" type="tel" inputmode="numeric" placeholder="05XXXXXXXX" autocomplete="off" maxlength="16"></div>
+        <div class="row">
+          <div class="field"><label for="l-region">Region <span class="opt">(optional)</span></label><select id="l-region"><option value="">— Not sure yet —</option></select></div>
+          <div class="field" style="margin-bottom:0"><label for="l-city">City <span class="opt">(optional)</span></label><select id="l-city"><option value="">— Not sure yet —</option></select></div>
+        </div>
       </div>
-      <div class="row">
-        <div class="field"><label for="l-region">Region <span class="opt">(optional)</span></label><select id="l-region"><option value="">— Not sure yet —</option></select></div>
-        <div class="field"><label for="l-city">City <span class="opt">(optional)</span></label><select id="l-city"><option value="">— Not sure yet —</option></select></div>
-      </div>
-      <div class="field"><label for="l-product">Interested in <span class="opt">(optional)</span></label><select id="l-product"><option value="">— Not sure yet —</option></select></div>
-      <div class="row">
+
+      <div class="card">
+        <h2><span><span class="sp-step-num">2</span> Interest, source &amp; priority</span></h2>
+        <div class="field"><label for="l-product">Interested in <span class="opt">(optional)</span></label><select id="l-product"><option value="">— Not sure yet —</option></select></div>
         <div class="field"><label for="l-source">How did they hear about us? <span class="opt">(optional)</span></label><select id="l-source"></select></div>
-        <div class="field"><label for="l-priority">Lead Priority</label>
+        <div class="field" style="margin-bottom:0"><label for="l-priority">Lead Priority</label>
           <select id="l-priority">
             <option value="hot">Hot</option>
             <option value="warm" selected>Warm</option>
@@ -918,6 +1056,10 @@
           </select>
         </div>
       </div>
+    </div>
+
+    <div class="card sp-section-gap">
+      <h2>Notes</h2>
       <div class="field" style="margin-bottom:0"><label for="l-notes">Notes <span class="opt">(optional)</span></label><textarea id="l-notes" maxlength="500" placeholder="Anything worth remembering for the follow-up"></textarea></div>
       <div class="err" id="lead-err" role="alert" style="margin-bottom:0"></div>
       <div class="sp-submit-row" style="margin-top:14px"><button class="btn btn-primary" id="lead-submit-btn" type="button">Add lead</button></div>
@@ -950,7 +1092,11 @@
       <div class="sp-actions"><button class="btn btn-ghost btn-sm" id="refresh-btn" type="button">Refresh</button></div>
     </div>
     <div class="count" id="count"></div>
-    <div class="sp-table-wrap"><table class="sp-table">
+    <div class="sp-table-wrap"><table class="sp-table sp-table-fixed">
+      <colgroup>
+        <col style="width:17%"><col style="width:9%"><col style="width:9%"><col style="width:13%">
+        <col style="width:18%"><col style="width:14%"><col style="width:8%"><col style="width:7%"><col style="width:5%">
+      </colgroup>
       <thead><tr><th>Customer</th><th>Ref</th><th>Source</th><th>When</th><th>Where</th><th>Products</th><th>Total</th><th>Status</th><th></th></tr></thead>
       <tbody id="bk-list"></tbody>
     </table></div>
@@ -1091,6 +1237,17 @@
   const spTrunc = (v, n) => { const s = String(v == null ? '' : v); return s.length > (n || 40) ? s.slice(0, (n || 40) - 1) + '…' : s; };
   const isDispenser = (n) => String(n).toLowerCase().includes('dispenser');
   const money = (n) => 'SAR ' + Number(n || 0).toLocaleString('en-US');
+
+  // Booking status pill colors, Sales Portal only — shared/supabase.js's own
+  // getStatusColor() is written for the installer-schedule vocabulary
+  // (upcoming/in_progress/completed/cancelled) and falls back to gray for
+  // anything else, which left "installed" (the actual value used on sales
+  // bookings) uncolored. This maps the portal's own status semantics
+  // (green = done, blue = open/upcoming, red = overdue/lost) without
+  // touching that shared file; any status outside this list still falls
+  // back to getStatusColor() unchanged.
+  const SP_STATUS_COLOR = { installed: '#16A34A', completed: '#16A34A', upcoming: '#2563EB', booked: '#2563EB', cancelled: '#DC2626', lost: '#DC2626' };
+  const spStatusColor = (status) => SP_STATUS_COLOR[String(status || '').toLowerCase()] || getStatusColor(status);
 
   // Row "⋯" menu — same look as admin/dashboard.html's rowActionMenu, but
   // items carry a data-* attribute instead of an inline onclick, so the
@@ -1484,6 +1641,7 @@
     $('side-whatsapp').classList.toggle('active', name === 'whatsapp');
     $('stats-row').hidden = !(name === 'new' || name === 'mine');   // booking totals only apply on the Add/My Booking views
     $('stats-row').classList.toggle('sp-form-page', name === 'new');
+    $('stats-row').classList.toggle('sp-form-page-wide', name === 'new');
     if (name === 'dashboard') { loadDashboard(); loadAnalyticsView(); }
     if (name === 'mine') loadMine();
     if (name === 'lead-mine') loadLeads();
@@ -1951,7 +2109,7 @@
         <td class="ellip" title="${esc(where)}">${esc(where || '—')}</td>
         <td class="ellip" title="${esc(items.replace(/, /g, ' · '))}">${items}</td>
         <td class="ellip" title="${esc(total)}">${esc(total)}</td>
-        <td class="sp-td-pills"><span class="pill" style="background:${getStatusColor(b.status)}">${esc(getStatusLabel(b.status))}</span></td>
+        <td class="sp-td-pills"><span class="pill" style="background:${spStatusColor(b.status)}">${esc(getStatusLabel(b.status))}</span></td>
         <td class="sp-td-actions"></td>
       </tr>`;
     }).join('');
@@ -1967,7 +2125,7 @@
     unassigned: { label: 'Unassigned', color: '#6B7280' },
     open: { label: 'Open', color: '#2563EB' },
     unanswered: { label: 'Unanswered', color: '#EF4444' },
-    not_interested: { label: 'Not interested', color: '#94A3B8' },
+    not_interested: { label: 'Not interested', color: '#DC2626' },
     follow_up: { label: 'Follow-up', color: '#D97706' },
     converted: { label: 'Converted', color: '#16A34A' }
   };
@@ -2330,13 +2488,13 @@
         <div id="sdb-book-today-list" style="margin-top:10px;"></div>
       </article>
 
-      <article class="sdb-card sdb-s6 sdb-h-table">
+      <article class="sdb-card sdb-s8 sdb-h-table">
         <div class="sdb-card-h"><div><div class="sdb-card-t">Recent leads</div></div>
           <button type="button" class="sdb-viewall" onclick="openLeadInMyLeads('')">All leads${sdbIcon('arrow')}</button></div>
         <div id="sdb-recent-list"></div>
       </article>
 
-      <article class="sdb-card sdb-s6 sdb-h-table">
+      <article class="sdb-card sdb-s4 sdb-h-table">
         <div class="sdb-card-h"><div><div class="sdb-card-t">Not-interested reasons</div></div></div>
         <div id="sdb-lost-reasons"></div>
       </article>

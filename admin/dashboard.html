@@ -2528,6 +2528,97 @@
     .leads-ui .rf-fstrip > a:not(.o):not(.zero) .rf-fs-ic{background:var(--ic-bg);color:var(--ic)}
     .leads-ui .rf-fstrip > a.zero .rf-fs-ic{background:var(--gray-bg);color:var(--faint)}
     #panel-bookings .sd-stat-ic{background:var(--tone-teal-bg);color:var(--tone-teal)}
+
+    /* ============================================================
+       STYLE-ONLY restyle of the sidebar + top bar to match the
+       sada-lead-desk reference's tokens (colours/radius/shadow/
+       easing only). No menu item, label, order, group, link, badge
+       logic, role filter, collapse behaviour, search, notifications
+       or profile-menu structure is touched by anything below —
+       every selector here only changes how the EXISTING elements
+       look, via colour/shape custom properties already consumed by
+       the untouched rules above (--sb-text/--sb-icon/--sb-hover/
+       --sb-active etc.), or narrow, purely cosmetic property
+       overrides (background/radius/shadow/font/transition).
+       ============================================================ */
+    :root {
+      --nv-ink: #0F1613; --nv-ink2: #48514D; --nv-muted: #858D89; --nv-line: #E7EAE8;
+      --nv-hover: #F3F4F3; --nv-night: #0F1F19;
+      --nv-em50: #EDFAF3; --nv-em600: #079162; --nv-em700: #047A53; --nv-badge: #E2566C;
+      --nv-sh1: 0 0 0 1px rgba(15,22,19,.035), 0 1px 2px rgba(15,22,19,.03), 0 4px 14px -6px rgba(15,22,19,.06);
+      --nv-ease: cubic-bezier(.2,.7,.2,1); --nv-ease-out: cubic-bezier(.16,1,.3,1);
+      --nv-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable Text", "Segoe UI", Roboto, Arial, sans-serif;
+      /* Collapsed rail width — the reference's 64px rail exactly, in place
+         of this app's existing 72px (only read by the sidebar/-collapse-
+         btn/.main geometry already wired above; nothing about *how*
+         collapsing works changes). */
+      --sidebar-rail-w: 64px;
+    }
+    @media (min-width: 769px) {
+      .sidebar {
+        background: #fff;
+        border: 0;
+        border-radius: 22px;
+        box-shadow: var(--nv-sh1);
+        --sb-text: var(--nv-ink2);
+        --sb-icon: var(--nv-ink2);
+        --sb-head: var(--nv-muted);
+        --sb-line: var(--nv-line);
+        --sb-hover: var(--nv-hover);
+        --sb-active: var(--nv-em50);
+      }
+    }
+    .nav-item, .nav-section, #rail-tooltip { font-family: var(--nv-font); }
+    .nav-item { transition: background .2s, color .2s, transform .2s var(--nv-ease); }
+    .nav-item:hover { color: var(--nv-ink); background: var(--nv-hover); }
+    .nav-item:hover .nav-icon { color: var(--nv-ink); }
+    .nav-item:active { transform: scale(.93); }
+    .nav-item.active { color: var(--nv-em700); background: var(--nv-em50); box-shadow: none; }
+    .nav-item.active .nav-icon { color: var(--nv-em700); }
+    .sidebar .nav-item .nav-icon,
+    .sidebar .nav-item:hover .nav-icon,
+    .sidebar .nav-item.active .nav-icon { color: var(--sb-icon); }
+    .nav-section::after { background: var(--nv-line); }
+    #rail-tooltip { background: var(--nv-night); border-radius: 8px; }
+    .sidebar-collapse-btn { background: var(--nv-night); border-color: #fff; box-shadow: var(--nv-sh1); }
+    /* Alert dots (collapsed-rail badges) -> badge-red with a white ring, matching the reference. */
+    html.sidebar-collapsed #badge-whatsapp,
+    html.sidebar-collapsed #badge-followups,
+    html.sidebar-collapsed #nav-reminders-count,
+    html.sidebar-collapsed #zatca-pending-navcount { box-shadow: 0 0 0 2px #fff !important; }
+
+    /* Top bar: centre pill tabs restyled to the reference's exact tones
+       (same structure/JS, only the indicator/tab colours move onto the
+       --nv-* palette). */
+    .topnav-tab { font-family: var(--nv-font); color: var(--nv-ink2); }
+    .topnav-tab:hover:not([aria-current="page"]) { color: var(--nv-ink); background: rgba(15,22,19,.04); }
+    .topnav-ind { background: var(--nv-night); box-shadow: 0 6px 14px -6px rgba(15,31,25,.6), inset 0 1px 0 rgba(255,255,255,.08); transition: transform .5s var(--nv-ease-out), width .5s var(--nv-ease-out), opacity .2s; }
+    .topnav, .topnav-pop { border-color: var(--nv-line); box-shadow: var(--nv-sh1); }
+
+    /* Right-side controls grouped in the reference's white "glass" pill. */
+    .topbar-right {
+      background: rgba(255,255,255,.88); -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
+      border-radius: 999px; height: 46px; padding: 4px; box-shadow: var(--nv-sh1);
+    }
+    .topbar-icon-btn { width: 36px; height: 36px; border-radius: 999px; color: var(--nv-ink2); }
+    .topbar-icon-btn:hover { color: var(--nv-ink); background: var(--nv-hover); }
+    .topbar-notif-dot { background: var(--nv-badge); box-shadow: 0 0 0 2px #fff; }
+    #global-search { height: 38px; border-radius: 999px; background: var(--nv-hover); color: var(--nv-ink2); font-size: 12.5px; }
+    #mobile-search-btn { width: 36px; height: 36px; border-radius: 999px; color: var(--nv-ink2); }
+    #mobile-search-btn:hover { background: var(--nv-hover); color: var(--nv-ink); }
+    .topbar-profile-btn { background: transparent; border: 0; border-radius: 999px; }
+    .topbar-profile-btn:hover { background: var(--nv-hover); }
+    .admin-avatar-sm { width: 30px; height: 30px; }
+    .topbar-profile-menu { border-color: var(--nv-line); box-shadow: var(--nv-sh1), 0 24px 56px -18px rgba(15,22,19,.3); }
+    .topbar-title { color: var(--nv-ink); font-weight: 600; letter-spacing: -.025em; font-size: 15px; }
+    .topbar-sub, .topbar-brand-stack .b2 { color: var(--nv-muted); font-size: 11px; }
+
+    /* Phone bottom bar: same bar/items, restyled tones only. */
+    @media (max-width: 768px) {
+      .mtabbar { background: #fff; border-top: 1px solid var(--nv-line); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgba(15,22,19,.12); }
+      .mtabbar button { color: var(--nv-muted); font-family: var(--nv-font); }
+      .mtabbar button.active { color: var(--nv-em700); background: var(--nv-em50); border-radius: 12px; }
+    }
   </style>
 </head>
 <body>
@@ -15439,7 +15530,7 @@ async function loadOverview() {
   // so invoices.total never reaches a non-owner's browser in the first place.
   const canFinance = window.ACCESS.owner;
   const [bk, wr, fu, lfu, inv, inst] = await Promise.all([
-    dbAdmin.from('bookings').select('id, customer_name, customer_phone, status, booking_type, slot_date, slot_hour, city_name, installer_id, slot_id, installers(name)'),
+    dbAdmin.from('bookings').select('id, customer_name, customer_phone, status, booking_type, slot_date, slot_hour, city_name, installer_id, slot_id, installed_at, completed_at, installers(name)'),
     dbAdmin.from('warranties').select('id, qr_code, product_type, filter_expiry, service_expiry, warranty_expiry, status, service_opted_out, customers(name, phone)'),
     dbAdmin.from('customer_followups').select('id, followup_date, note, status, customers(name, phone)'),
     dbAdmin.from('lead_followups').select('id, followup_date, note, status, lead_id, leads(name, phone)'),
@@ -15487,18 +15578,31 @@ async function loadOverview() {
 
   // Non-owner admins never see money anywhere on this dashboard — the
   // Revenue tile is replaced outright (not just hidden) with an operational
-  // equivalent: completed installations this month, computed client-side
-  // from the same `bookings` rows already fetched above (no new query, no
-  // financial field in the payload either way).
-  const isInstallBooking = (b) => !b.booking_type || b.booking_type === 'installation';
-  const installsThisMonthCount = bookings.filter(b =>
-    isInstallBooking(b) &&
-    (b.slot_date || '').slice(0, 7) === monthKey &&
-    (b.status === 'installed' || b.status === 'completed')
-  ).length;
+  // equivalent: installs completed this month, computed client-side from the
+  // same `bookings` rows already fetched above (no new query, no financial
+  // field in the payload either way). Status + date-field rules match the
+  // analytics "Installed" figure and the Overview's own "Pending Installs"
+  // tile exactly — neither filters by booking_type, so this doesn't either —
+  // and the date used is installed_at falling back to completed_at (an
+  // actual-completion date), not slot_date (a scheduled date), matching
+  // insights.js's own trend bucketing field.
+  const monthStartISO = monthKey + '-01';
+  const [mkYear, mkMonth] = monthKey.split('-').map(Number);
+  const nextMonthStartISO = (mkMonth === 12 ? `${mkYear + 1}-01` : `${mkYear}-${String(mkMonth + 1).padStart(2, '0')}`) + '-01';
+  const installsThisMonthCount = bookings.filter(b => {
+    if (b.status !== 'installed' && b.status !== 'completed') return false;
+    const d = b.installed_at || b.completed_at;
+    return !!d && d >= monthStartISO && d < nextMonthStartISO;
+  }).length;
   const revenueCard = canFinance
     ? stat('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1124.14 1256.39" width="1em" height="1em" fill="currentColor" role="img" aria-label="Saudi Riyal"><path d="M699.62,1113.02h0c-20.06,44.48-33.32,92.75-38.4,143.37l424.51-90.24c20.06-44.47,33.31-92.75,38.4-143.37l-424.51,90.24Z"/><path d="M1085.73,895.8c20.06-44.47,33.32-92.75,38.4-143.37l-330.68,70.33v-135.2l292.27-62.11c20.06-44.47,33.32-92.75,38.4-143.37l-330.68,70.27V66.13c-50.67,28.45-95.67,66.32-132.25,110.99v403.35l-132.25,28.11V0c-50.67,28.44-95.67,66.32-132.25,110.99v525.69l-295.91,62.88c-20.06,44.47-33.33,92.75-38.42,143.37l334.33-71.05v170.26l-358.3,76.14c-20.06,44.47-33.32,92.75-38.4,143.37l375.04-79.7c30.53-6.35,56.77-24.4,73.83-49.24l68.78-101.97v-.02c7.14-10.55,11.3-23.27,11.3-36.97v-149.98l132.25-28.11v270.4l424.53-90.28Z"/></svg>', '#ECFDF5', '#047857', fmtSAR(monthRevenue), 'Revenue (this month)', 'invoices', '', '')
-    : stat('<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2m0 7h.01M13 12h2m-6 4h.01M13 16h2"/></g></svg>', '#EFF6FF', '#1D4ED8', installsThisMonthCount, 'Total Installs This Month', 'bookings', '', '');
+    : `<div class="stat-card" style="cursor:pointer;" onclick="goToInstallsThisMonth('${monthStartISO}','${nextMonthStartISO}')">
+        <div class="stat-top">
+          <span class="stat-icon" style="color:#1D4ED8;"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2m0 7h.01M13 12h2m-6 4h.01M13 16h2"/></g></svg></span>
+          <span class="stat-label">Installs this month</span>
+        </div>
+        <div class="stat-value">${installsThisMonthCount}</div>
+      </div>`;
 
   statsEl.innerHTML =
     stat('<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm12-4v4M8 3v4m-4 4h16"/><path d="M8 15h2v2H8z"/></g></svg>', '#EFF6FF', '#1D4ED8', todayBookings.length, "Today's Bookings", 'bookings', '', 'today') +
@@ -16009,6 +16113,14 @@ function anGoto(panel, applyFn) {
   showPanel(panel);
   if (applyFn) applyFn();
   anShowBackBanner(panel);
+}
+// Non-owner Overview's "Installs this month" tile reuses this same
+// Analytics-drill-down mechanism (window.__anBkExtra) rather than the
+// dropdown-based quick-filter presets, since no existing status dropdown
+// option covers installed+completed together, ungated by booking_type, over
+// an installed_at/completed_at month range.
+function goToInstallsThisMonth(monthStartISO, nextMonthStartISO) {
+  anGoto('bookings', () => { window.__anBkExtra = { statusIn: ['installed', 'completed'], installedFrom: monthStartISO, installedTo: nextMonthStartISO }; });
 }
 function anBackBannerHtml() {
   return `<div class="an-back-banner" style="padding:8px 20px;font-size:13px;background:var(--brand-50);border-bottom:1px solid var(--border);">

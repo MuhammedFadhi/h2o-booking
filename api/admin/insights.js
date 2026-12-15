@@ -88,11 +88,16 @@ function buildBuckets(range) {
 }
 
 // ── Analytics (mirrors loadAnalytics() in admin/dashboard.html) ────────────
-async function computeAnalytics(admin, period) {
+// `isOwner` gates the invoices fetch itself, not just the response: a
+// non-owner's revenue/vatCollected/avgOrder/trend.rev/leaderboard.revenue are
+// still stripped below for defense in depth, but the invoice-total query
+// must never even run for them, so an invoice row never leaves the database
+// on their behalf in the first place.
+async function computeAnalytics(admin, period, isOwner) {
   const range = periodRange(period);
   const [bk, inv, warr, leadsRes, installersRes] = await Promise.all([
     admin.from('bookings').select('id, status, created_at, installed_at, completed_at, order_total, referral_source, created_by, city_name, product_model, slot_date, slot_hour, installer_id, sales_agent'),
-    admin.from('invoices').select('booking_id, total, amount, vat_amount, payment_method, created_at'),
+    isOwner ? admin.from('invoices').select('booking_id, total, amount, vat_amount, payment_method, created_at') : Promise.resolve({ data: [] }),
     admin.from('warranties').select('status, filter_expiry, service_expiry, warranty_expiry'),
     admin.from('leads').select('status, created_at, converted_at, converted_booking_id, source, lost_reason'),
     admin.from('installers').select('id, name')
@@ -384,7 +389,7 @@ module.exports = async function handler(req, res) {
       // 'analytics' permission) — money fields are stripped below for
       // everyone except Master Admin (owner_emails). The browser never
       // receives them; this is not a UI-hiding trick.
-      const data = await computeAnalytics(ctx.admin, PERIODS[period] ? period : 'last30');
+      const data = await computeAnalytics(ctx.admin, PERIODS[period] ? period : 'last30', ctx.isOwner);
       if (!ctx.isOwner) {
         delete data.revenue;
         delete data.vatCollected;
