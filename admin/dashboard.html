@@ -511,16 +511,53 @@
       position: relative;
       container-type: inline-size;
     }
-    .topbar-left { justify-self: start; }
-    .topbar-right { justify-self: end; }
     #mobile-search-btn { display: none; }
     .topbar-title { font-family: 'Public Sans', sans-serif; font-weight: 700; font-size: 20px; color: var(--deep); }
     .topbar-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
-    .topbar-left { display: flex; align-items: center; gap: 18px; min-width: 0; }
+    .topbar-left { justify-self: start; display: flex; align-items: center; gap: 14px; min-width: 0; }
     .topbar-brand-stack { display: flex; flex-direction: column; line-height: 1.15; }
     .topbar-brand-stack .b1 { font-family: 'Public Sans', sans-serif; font-weight: 800; font-size: 14px; color: var(--deep); }
     .topbar-brand-stack .b2 { font-size: 10.5px; font-weight: 600; letter-spacing: 0.4px; color: var(--muted); text-transform: uppercase; }
-    .topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .topbar-right { justify-self: end; display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+    /* Restored pill-style centre nav, middle grid column — mirrors the
+       sidebar's existing showPanel() destinations; see topnavGo()/
+       topnavSync() below. */
+    .topnav{display:flex;position:relative;justify-self:center;align-items:center;gap:2px;height:46px;padding:4px;background:#fff;border-radius:999px;border:1px solid #e7eae8;box-shadow:0 1px 2px rgb(15 22 19/.03),0 4px 14px -6px rgb(15 22 19/.08)}
+    .topnav-tab{position:relative;z-index:1;display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 16px;border:0;border-radius:999px;background:transparent;font:500 12.5px/1 "Public Sans",sans-serif;color:#48514d;white-space:nowrap;cursor:pointer;transition:color .3s,background-color .2s}
+    .topnav-tab svg{width:15px;height:15px;flex:none;stroke-width:1.7}
+    .topnav-tab:hover:not([aria-current="page"]){color:#0f1613;background:rgba(15,22,19,.04)}
+    .topnav-tab[aria-current="page"]{color:#fff}
+    .topnav-tab:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(29,53,102,.25)}
+    .topnav-ind{position:absolute;top:4px;left:0;height:38px;width:0;border-radius:999px;background:#0F1A36;box-shadow:0 6px 14px -6px rgba(15,26,54,.6),inset 0 1px 0 rgba(255,255,255,.08);transition:transform .45s cubic-bezier(.16,1,.3,1),width .45s cubic-bezier(.16,1,.3,1),opacity .2s;pointer-events:none}
+    .topnav-badge{min-width:16px;height:16px;padding:0 4px;margin-left:2px;border-radius:8px;display:inline-grid;place-items:center;background:#e9a02a;color:#fff;font:700 9.5px/1 "Public Sans",sans-serif;font-variant-numeric:tabular-nums}
+    .topnav-tab[aria-current="page"] .topnav-badge{background:rgba(255,255,255,.24)}
+    @media (prefers-reduced-motion:reduce){.topnav-ind,.topnav-tab{transition:none}}
+    #topnav .nav-icon{flex:0 0 auto;width:15px;height:15px;margin:0;padding:0;font-size:15px;display:inline-flex;align-items:center;justify-content:center}
+    #topnav .topnav-tab[hidden],#topnav .topnav-badge[hidden]{display:none!important}
+    #topnav .topnav-caret{width:12px;height:12px;margin-left:-3px;opacity:.65;transition:transform .2s ease}
+    #topnav .topnav-tab[aria-expanded="true"] .topnav-caret{transform:rotate(180deg)}
+    .topnav-pop{position:absolute;top:calc(100% + 8px);left:0;min-width:224px;padding:6px;background:#fff;border:1px solid #e7eae8;border-radius:14px;box-shadow:0 1px 2px rgba(15,22,19,.04),0 14px 34px -10px rgba(15,22,19,.22);z-index:60}
+    .topnav-pop[hidden]{display:none}
+    .topnav-pop-item{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 10px;border:0;border-radius:9px;background:transparent;font:500 13px/1 'Public Sans',sans-serif;color:#0f1613;cursor:pointer;text-align:left;white-space:nowrap}
+    #topnav .topnav-pop-item svg{width:16px;height:16px;color:#6b7470;flex:0 0 auto}
+    .topnav-pop-item:hover,.topnav-pop-item:focus-visible{background:#f3f4f3;outline:none}
+    .topnav-pop-item[aria-current="page"]{background:#eef1f8;color:#1D3566}
+    #topnav .topnav-pop-item[aria-current="page"] svg{color:#1D3566}
+    .topnav-pop-item[hidden]{display:none}
+    @media (prefers-reduced-motion: reduce){ #topnav .topnav-caret{transition:none} }
+    @container (max-width:1700px){ .topnav-tab{padding:0 10px;gap:6px} }
+    @container (max-width:1440px){ .topnav-tab{padding:0 9px;gap:5px} #topnav{gap:1px} }
+    @container (max-width:1180px){
+      .topnav-tab:not([aria-current="page"]) .topnav-label{ display:none; }
+      .topnav-tab:not([aria-current="page"]){ padding:0; width:38px; justify-content:center; }
+      .topnav-tab:not([aria-current="page"]) .topnav-badge{position:absolute;top:1px;right:-2px;margin:0;box-shadow:0 0 0 2px #fff}
+      .topnav-tab:not([aria-current="page"]) .topnav-caret{display:none}
+    }
+    @container (max-width:860px){ #topnav{ display:none; } }
+    @media (max-width:768px){ #topnav{ display:none; } }
+    /* header tab bar (active tab keeps its white icon) and the Reports menu */
+    #topnav .topnav-tab:not([aria-current="page"]) .nav-icon{color:var(--ic,currentColor)}
+    #topnav .topnav-pop-item svg,#topnav .topnav-pop-item[aria-current="page"] svg{color:var(--ic,#6b7470)}
     /* Groups the search icon button with its input/results panel so the
        panel's own absolute positioning (in the narrower states below) can
        anchor to this pair alone, instead of to the far edge of the whole
@@ -531,11 +568,11 @@
     #global-search:focus { outline: none; border-color: var(--water); box-shadow: 0 0 0 3px rgba(21,101,192,.12); }
     #global-results::-webkit-scrollbar { width: 8px; }
     .topbar-icon-btn {
-      width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg);
+      width: 36px; height: 36px; border-radius: 10px; border: 1px solid transparent; background: transparent;
       color: var(--muted); display: flex; align-items: center; justify-content: center;
-      cursor: pointer; position: relative; flex-shrink: 0;
+      cursor: pointer; position: relative; flex-shrink: 0; transition: background-color .15s, color .15s;
     }
-    .topbar-icon-btn:hover { color: var(--deep); }
+    .topbar-icon-btn:hover { color: var(--deep); background: var(--bg); }
     .topbar-icon-btn svg { width: 17px; height: 17px; }
     .topbar-notif-dot {
       position: absolute; top: 3px; right: 3px; min-width: 15px; height: 15px; padding: 0 3px;
@@ -574,58 +611,32 @@
     .topbar-profile-menu .pm-header-role { display: inline-block; margin-top: 3px; font-size: 10px; font-weight: 600; letter-spacing: .02em; color: var(--water); background: var(--bg); border-radius: 999px; padding: 1.5px 8px; }
     .topbar-profile-menu .pm-divider { height: 1px; background: var(--border); margin: 4px 2px; }
     @media (max-width: 640px) { .topbar-brand-stack { display: none; } }
-    /* Floating pill nav, centred in the topbar's middle grid column — mirrors
-       the sidebar's existing showPanel() destinations; see topnavGo()/
-       topnavSync() below. Values match the Relay reference (.rf-pill/.rf-tabs). */
-    /* The sidebar + mobile "More" sheet already cover every destination this
-       strip duplicated (C3's intent) — hidden at every width rather than
-       markup-removed, since topnavSync()/topnavGo() and friends still read
-       #topnav's DOM directly with no null-guard. */
-    .topnav{display:none;position:relative;justify-self:center;align-items:center;gap:2px;height:46px;padding:4px;background:#fff;border-radius:999px;border:1px solid #e7eae8;box-shadow:0 1px 2px rgb(15 22 19/.03),0 4px 14px -6px rgb(15 22 19/.08)}
-    .topnav-tab{position:relative;z-index:1;display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 16px;border:0;border-radius:999px;background:transparent;font:500 12.5px/1 "Public Sans",sans-serif;color:#48514d;white-space:nowrap;cursor:pointer;transition:color .3s,background-color .2s}
-    .topnav-tab svg{width:15px;height:15px;flex:none;stroke-width:1.7}
-    .topnav-tab:hover:not([aria-current="page"]){color:#0f1613;background:rgba(15,22,19,.04)}
-    .topnav-tab[aria-current="page"]{color:#fff}
-    .topnav-tab:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(29,53,102,.25)}
-    .topnav-ind{position:absolute;top:4px;left:0;height:38px;width:0;border-radius:999px;background:#0F1A36;box-shadow:0 6px 14px -6px rgba(15,26,54,.6),inset 0 1px 0 rgba(255,255,255,.08);transition:transform .45s cubic-bezier(.16,1,.3,1),width .45s cubic-bezier(.16,1,.3,1),opacity .2s;pointer-events:none}
-    .topnav-badge{min-width:16px;height:16px;padding:0 4px;margin-left:2px;border-radius:8px;display:inline-grid;place-items:center;background:#e9a02a;color:#fff;font:700 9.5px/1 "Public Sans",sans-serif;font-variant-numeric:tabular-nums}
-    .topnav-tab[aria-current="page"] .topnav-badge{background:rgba(255,255,255,.24)}
-    @media (prefers-reduced-motion:reduce){.topnav-ind,.topnav-tab{transition:none}}
+    /* Navbar redesign: the old floating centre pill nav (#topnav) is removed
+       outright — it had already been display:none at every width before this
+       (see topnavSync()'s nav-guard), so the sidebar + mobile "More" sheet
+       were already the only real way to reach any of its destinations. */
     /* Step by step as the topbar's own width shrinks (sidebar collapsed vs
        expanded changes this independently of the viewport, hence a container
        query rather than @media) — never let the pill collide with the brand,
        welcome block, search, notifications or profile. */
-    @container (max-width:1440px){
-      #global-search-wrap{ display:none; }
-      /* toggleMobileSearch() already toggles this class — its own CSS rule
-         only exists under the ≤768px viewport media query, so at these wider
-         (but container-narrow) desktop widths it would otherwise toggle to
-         nothing visible. This gives the same toggle a small popover here,
-         reusing the one #global-search input — no new search logic.
-         Anchored to .search-anchor (icon + wrap only), not the topbar, so
-         "right:0" lines up with the search icon itself instead of jumping
-         past the notification/profile buttons to the topbar's outer edge —
-         which is what previously let it land over the page content below. */
-      #global-search-wrap.mobile-search-open{ display:block; position:absolute; top:calc(100% + 10px); right:0; background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:0 16px 36px rgba(15,23,42,.16); padding:12px; z-index:250; }
-      #global-search-wrap.mobile-search-open input#global-search{ width:240px; }
-      #mobile-search-btn{ display:flex; }
-    }
+    /* Navbar redesign: a single compact search icon that expands into a
+       popover on click, at every width (not just narrow container states) —
+       a plainer, more consistent "professional expandable search" than the
+       old always-open 200px box. Reuses the existing toggleMobileSearch()
+       and #global-search input/results — no new search logic.
+       Anchored to .search-anchor (icon + wrap only), not the topbar, so
+       "right:0" lines up with the search icon itself instead of jumping
+       past the notification/profile buttons to the topbar's outer edge. */
+    #global-search-wrap{ display:none; }
+    #global-search-wrap.mobile-search-open{ display:block; position:absolute; top:calc(100% + 10px); right:0; background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:0 16px 36px rgba(15,23,42,.16); padding:12px; z-index:250; }
+    #global-search-wrap.mobile-search-open input#global-search{ width:240px; }
+    #mobile-search-btn{ display:flex; }
     @container (max-width:1700px){
       .topbar-profile-btn > div:not(.admin-avatar-sm){ display:none; }
       .topbar-sub{ display:none; }
     }
     @container (max-width:1180px){
       .topbar-brand-stack{ display:none; }
-      .topnav-tab:not([aria-current="page"]) .topnav-label{ display:none; }
-      .topnav-tab:not([aria-current="page"]){ padding:0; width:38px; justify-content:center; }
-      .topnav-tab:not([aria-current="page"]) .topnav-badge{position:absolute;top:1px;right:-2px;margin:0;box-shadow:0 0 0 2px #fff}
-      .topnav-tab:not([aria-current="page"]) .topnav-caret{display:none}
-    }
-    @container (max-width:860px){
-      #topnav{ display:none; }
-    }
-    @media (max-width:768px){
-      #topnav{ display:none; }
     }
     /* Leads' welcome (avatar + greeting + role + date) moved here from the
        Leads panel's own header — shown only while that panel is active, in
@@ -647,6 +658,23 @@
     }
     @media (max-width: 480px) { .topbar-welcome .avatar { display: none; } }
     @media (max-width: 480px) { #global-search { width: 120px !important; } }
+    /* Navbar redesign: the Leads panel's own greeting/avatar block is
+       retired for good (not just hidden while another panel is active) —
+       #ldash-avatar/#ldash-greeting/#ldash-sub/#ldash-sub2 stay in the DOM
+       since ldRenderGreeting() (further down) still writes to them with no
+       null-guard, but the block itself never renders anywhere now. */
+    .topbar-welcome, body:has(#panel-leads.active) .topbar-welcome { display: none !important; }
+    body:has(#panel-leads.active) .topbar-titles { display: flex !important; }
+    .tnum { font-variant-numeric: tabular-nums; }
+    /* Riyadh date/time — small, muted, between search and the notification
+       icon; same icon-button rhythm as the rest of .topbar-right. */
+    .topbar-clock { display: flex; align-items: baseline; gap: 6px; padding: 0 2px; font-size: 12.5px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+    .topbar-clock-sep { opacity: .5; }
+    #topbar-clock-time { color: var(--deep); font-weight: 600; }
+    /* Subtle vertical divider, notifications → profile. */
+    .topbar-divider { width: 1px; height: 22px; background: var(--border); flex: none; margin: 0 2px; }
+    @container (max-width: 1440px) { .topbar-clock { display: none; } }
+    @media (max-width: 768px) { .topbar-clock, .topbar-divider { display: none; } }
 
     /* ===== Header alignment fix ===== */
     /* A2: body already has overflow-x:hidden, but on mobile that alone
@@ -657,38 +685,23 @@
     html{scrollbar-gutter:stable; overflow-x:hidden; max-width:100vw;}
 
     @media (min-width:769px){
-      .topbar{height:72px;padding:0 24px;column-gap:16px;
+      .topbar{height:64px;padding:0 24px;
         grid-template-columns:minmax(0,1fr) auto minmax(max-content,1fr)}
     }
-    .topbar-left{justify-self:stretch;max-width:100%;min-width:0;gap:0;overflow:hidden}
+    .topbar-left{justify-self:stretch;max-width:100%;min-width:0;overflow:hidden}
     .topbar .topbar-brand-stack{display:none}
     .topbar .topbar-sub{display:none!important}
-    .topbar-titles{min-width:0;display:flex;flex-direction:column;gap:2px}
-    .topbar-eyebrow{font:600 10.5px/14px 'Public Sans',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .topbar-title{font-size:18px;line-height:24px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    /* Inline breadcrumb (eyebrow › title) replaces the old stacked
+       two-line title block — a deliberately different structure, not just
+       a restyle, for the new header. */
+    .topbar-titles{min-width:0;display:flex;flex-direction:row;align-items:center;gap:7px}
+    .topbar-eyebrow{font:600 12.5px/1 'Public Sans',sans-serif;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .topbar-crumb-sep{width:13px;height:13px;flex:none;color:var(--muted);opacity:.55}
+    .topbar-title{font-size:16.5px;font-weight:700;line-height:1.2;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-    #topnav .nav-icon{flex:0 0 auto;width:15px;height:15px;margin:0;padding:0;font-size:15px;display:inline-flex;align-items:center;justify-content:center}
-    #topnav .topnav-tab[hidden],#topnav .topnav-badge[hidden]{display:none!important}
-    .topnav-badge{margin-left:0}
-
-    #topnav .topnav-caret{width:12px;height:12px;margin-left:-3px;opacity:.65;transition:transform .2s ease}
-    #topnav .topnav-tab[aria-expanded="true"] .topnav-caret{transform:rotate(180deg)}
-    .topnav-pop{position:absolute;top:calc(100% + 8px);left:0;min-width:224px;padding:6px;background:#fff;border:1px solid #e7eae8;border-radius:14px;box-shadow:0 1px 2px rgba(15,22,19,.04),0 14px 34px -10px rgba(15,22,19,.22);z-index:60}
-    .topnav-pop[hidden]{display:none}
-    .topnav-pop-item{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 10px;border:0;border-radius:9px;background:transparent;font:500 13px/1 'Public Sans',sans-serif;color:#0f1613;cursor:pointer;text-align:left;white-space:nowrap}
-    #topnav .topnav-pop-item svg{width:16px;height:16px;color:#6b7470;flex:0 0 auto}
-    .topnav-pop-item:hover,.topnav-pop-item:focus-visible{background:#f3f4f3;outline:none}
-    .topnav-pop-item[aria-current="page"]{background:#eef1f8;color:#1D3566}
-    #topnav .topnav-pop-item[aria-current="page"] svg{color:#1D3566}
-    .topnav-pop-item[hidden]{display:none}
-    @media (prefers-reduced-motion: reduce){ #topnav .topnav-caret{transition:none} }
-
-    @container (max-width:1700px){ .topnav-tab{padding:0 10px;gap:6px} }
-    @container (max-width:1440px){ .topnav-tab{padding:0 9px;gap:5px} #topnav{gap:1px} }
-
-    .topbar-right{gap:8px}
+    .topbar-right{gap:6px}
     #topbar-actions:empty{display:none}
-    .topbar-icon-btn.is-on{background:#eef1f8;color:#1D3566;border-color:#d9e0ef}
+    .topbar-icon-btn.is-on{background:#eef1f8;color:#1D3566}
     .topbar-profile-btn{height:38px;padding:3px 12px 3px 3px;box-sizing:border-box}
     @container (max-width:1700px){ .topbar-profile-btn{padding:3px} }
 
@@ -699,15 +712,7 @@
     .topbar-welcome p{font-size:11.5px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .topbar-welcome #ldash-sub{margin-top:1px}
 
-    /* Users who can see Analytics (7 tabs incl. Reports): switch to icon-only tabs a bit earlier */
-    @container (max-width:1600px){
-      #topnav:has(.topnav-tab[data-panel="analytics"]:not([hidden])) .topnav-tab:not([aria-current="page"]) .topnav-label{display:none}
-      #topnav:has(.topnav-tab[data-panel="analytics"]:not([hidden])) .topnav-tab:not([aria-current="page"]){padding:0;width:38px;justify-content:center}
-      #topnav:has(.topnav-tab[data-panel="analytics"]:not([hidden])) .topnav-tab:not([aria-current="page"]) .topnav-badge{position:absolute;top:1px;right:-2px;margin:0;box-shadow:0 0 0 2px #fff}
-      #topnav:has(.topnav-tab[data-panel="analytics"]:not([hidden])) .topnav-tab:not([aria-current="page"]) .topnav-caret{display:none}
-    }
-
-    /* Phones: the pill is hidden, so use two columns */
+    /* Phones: compact two-group layout */
     @media (max-width:768px){
       .topbar{grid-template-columns:minmax(0,1fr) auto;column-gap:10px;padding:12px 16px;min-height:64px;height:auto}
       .topbar-right{gap:6px}
@@ -715,7 +720,9 @@
       .topbar-profile-btn{height:34px;padding:2px}
       .topbar-profile-btn .admin-avatar-sm{width:28px;height:28px}
       .topbar-profile-btn > div:not(.admin-avatar-sm){display:none}
-      .topbar-title{font-size:17px}
+      .topbar-title{font-size:16px}
+      .topbar-eyebrow{display:none}
+      .topbar-crumb-sep{display:none}
     }
 
     .content { padding: 20px 24px; flex: 1; min-width: 0; }
@@ -2511,10 +2518,6 @@
     :is([data-panel="invoices"],[data-panel="promocodes"],[data-panel="zatca"],[data-panel="zatca-pending"],[data-panel="incentives"],[onclick*="showPanel('invoices'"],[onclick*="showPanel('promocodes'"],[onclick*="showPanel('zatca'"],[onclick*="showPanel('zatca-pending'"],[onclick*="showPanel('incentives'"]){--ic:var(--tone-pink);--ic-bg:var(--tone-pink-bg);--ic-dk:var(--tone-pink-dk)}
     :is([data-panel="sms-settings"],[data-panel="passwords"],[data-panel="activity"],[onclick*="showPanel('sms-settings'"],[onclick*="showPanel('passwords'"],[onclick*="showPanel('activity'"]){--ic:var(--tone-slate);--ic-bg:var(--tone-slate-bg);--ic-dk:var(--tone-slate-dk)}
 
-    /* header tab bar (active tab keeps its white icon) and the Reports menu */
-    #topnav .topnav-tab:not([aria-current="page"]) .nav-icon{color:var(--ic,currentColor)}
-    #topnav .topnav-pop-item svg,#topnav .topnav-pop-item[aria-current="page"] svg{color:var(--ic,#6b7470)}
-
     /* sidebar on the dark background: lighter tint of the same tone, in every state */
     .sidebar .nav-item .nav-icon,
     .sidebar .nav-item:hover .nav-icon,
@@ -2638,8 +2641,9 @@
     <div class="topbar-left">
       <div class="topbar-brand-stack"><span class="b1">SA'DA</span><span class="b2">CRM</span></div>
       <div class="topbar-titles">
-        <div class="topbar-eyebrow" id="topbar-eyebrow" aria-hidden="true"></div>
-        <div class="topbar-title" id="topbar-title">Dashboard</div>
+        <span class="topbar-eyebrow" id="topbar-eyebrow" aria-hidden="true"></span>
+        <svg class="topbar-crumb-sep" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6l-6 6"/></svg>
+        <span class="topbar-title" id="topbar-title">Dashboard</span>
         <div class="topbar-sub" id="topbar-sub">Everything that needs your attention today</div>
       </div>
       <div class="topbar-welcome" id="topbar-welcome">
@@ -2683,6 +2687,9 @@
           <div id="global-results" style="display:none; position:absolute; top:calc(100% + 8px); right:0; width:360px; max-height:60vh; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:0 16px 36px rgba(15,23,42,.16); z-index:200; padding:8px;"></div>
         </div>
       </div>
+      <div class="topbar-clock" id="topbar-clock" aria-label="Riyadh date and time">
+        <span id="topbar-clock-date">—</span><span class="topbar-clock-sep">·</span><span id="topbar-clock-time" class="tnum">—</span>
+      </div>
       <div id="topbar-actions"></div>
       <button id="density-toggle" class="topbar-icon-btn" onclick="toggleDensity()" title="Compact / comfortable rows" aria-label="Compact / comfortable rows" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 16h16"/></svg>
@@ -2695,6 +2702,7 @@
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6M9 17v1a3 3 0 0 0 6 0v-1"/></svg>
         <span class="topbar-notif-dot" id="topbar-notif-dot">0</span>
       </button>
+      <div class="topbar-divider" aria-hidden="true"></div>
       <div class="topbar-profile">
         <button class="topbar-profile-btn" onclick="toggleProfileMenu()" aria-haspopup="true">
           <div class="admin-avatar-sm">A</div>
@@ -5971,45 +5979,52 @@ function topnavSync() {
   requestAnimationFrame(() => {
     _topnavSyncQueued = false;
     mtabSync?.();
+    // Navbar redesign: the floating pill nav (#topnav) is gone — it was
+    // already display:none at every width before this, so removing it
+    // drops no reachable navigation (sidebar + mobile tab bar already
+    // covered every destination). This block only runs if some future
+    // markup brings #topnav back; the breadcrumb update below no longer
+    // depends on it existing.
     const nav = document.getElementById('topnav');
-    if (!nav) return;
-    const ind = nav.querySelector('.topnav-ind');
-    let activeTab = null;
-    nav.querySelectorAll('.topnav-tab').forEach(tab => {
-      const names = (tab.dataset.panels || tab.dataset.panel || '').split(',').filter(Boolean);
-      const shown = n => { const it = document.querySelector(`.sidebar [onclick*="showPanel('${n}'"]`); return !!it && getComputedStyle(it).display !== 'none'; };
-      const visible = names.some(shown);
-      tab.hidden = !visible;
+    if (nav) {
+      const ind = nav.querySelector('.topnav-ind');
+      let activeTab = null;
+      nav.querySelectorAll('.topnav-tab').forEach(tab => {
+        const names = (tab.dataset.panels || tab.dataset.panel || '').split(',').filter(Boolean);
+        const shown = n => { const it = document.querySelector(`.sidebar [onclick*="showPanel('${n}'"]`); return !!it && getComputedStyle(it).display !== 'none'; };
+        const visible = names.some(shown);
+        tab.hidden = !visible;
 
-      const isActive = visible && names.some(n => document.getElementById(`panel-${n}`)?.classList.contains('active'));
-      if (isActive) { tab.setAttribute('aria-current', 'page'); activeTab = tab; }
-      else tab.removeAttribute('aria-current');
+        const isActive = visible && names.some(n => document.getElementById(`panel-${n}`)?.classList.contains('active'));
+        if (isActive) { tab.setAttribute('aria-current', 'page'); activeTab = tab; }
+        else tab.removeAttribute('aria-current');
 
-      const badgeEl = tab.querySelector('.topnav-badge');
-      if (badgeEl) {
-        const mirrorId = badgeEl.dataset.mirror;
-        const src = mirrorId && document.getElementById(mirrorId);
-        const srcVisible = !!src && getComputedStyle(src).display !== 'none' && src.textContent.trim() !== '';
-        badgeEl.hidden = !srcVisible;
-        if (srcVisible) {
-          badgeEl.textContent = src.textContent.trim();
-          badgeEl.setAttribute('aria-label', `${src.textContent.trim()} new`);
+        const badgeEl = tab.querySelector('.topnav-badge');
+        if (badgeEl) {
+          const mirrorId = badgeEl.dataset.mirror;
+          const src = mirrorId && document.getElementById(mirrorId);
+          const srcVisible = !!src && getComputedStyle(src).display !== 'none' && src.textContent.trim() !== '';
+          badgeEl.hidden = !srcVisible;
+          if (srcVisible) {
+            badgeEl.textContent = src.textContent.trim();
+            badgeEl.setAttribute('aria-label', `${src.textContent.trim()} new`);
+          }
         }
+      });
+      nav.querySelectorAll('.topnav-pop-item').forEach(item => {
+        const n = item.dataset.panel;
+        const it = document.querySelector(`.sidebar [onclick*="showPanel('${n}'"]`);
+        item.hidden = !it || getComputedStyle(it).display === 'none';
+        if (document.getElementById(`panel-${n}`)?.classList.contains('active')) item.setAttribute('aria-current', 'page');
+        else item.removeAttribute('aria-current');
+      });
+      if (activeTab) {
+        ind.style.opacity = '1';
+        ind.style.width = `${activeTab.offsetWidth}px`;
+        ind.style.transform = `translateX(${activeTab.offsetLeft}px)`;
+      } else if (ind) {
+        ind.style.opacity = '0';
       }
-    });
-    nav.querySelectorAll('.topnav-pop-item').forEach(item => {
-      const n = item.dataset.panel;
-      const it = document.querySelector(`.sidebar [onclick*="showPanel('${n}'"]`);
-      item.hidden = !it || getComputedStyle(it).display === 'none';
-      if (document.getElementById(`panel-${n}`)?.classList.contains('active')) item.setAttribute('aria-current', 'page');
-      else item.removeAttribute('aria-current');
-    });
-    if (activeTab) {
-      ind.style.opacity = '1';
-      ind.style.width = `${activeTab.offsetWidth}px`;
-      ind.style.transform = `translateX(${activeTab.offsetLeft}px)`;
-    } else {
-      ind.style.opacity = '0';
     }
 
     const eb = document.getElementById('topbar-eyebrow');
@@ -6022,8 +6037,44 @@ function topnavSync() {
   });
 }
 
+// Topbar Riyadh clock — self-contained (own interval, no dependency on any
+// other init code's timing/order), updates the date once a minute is enough
+// since only hh:mm is shown.
+(function () {
+  const TOPBAR_TZ = 'Asia/Riyadh';
+  function tick() {
+    const dateEl = document.getElementById('topbar-clock-date');
+    const timeEl = document.getElementById('topbar-clock-time');
+    if (!dateEl || !timeEl) return;
+    const now = new Date();
+    dateEl.textContent = now.toLocaleDateString('en-GB', { timeZone: TOPBAR_TZ, day: 'numeric', month: 'short' });
+    timeEl.textContent = now.toLocaleTimeString('en-GB', { timeZone: TOPBAR_TZ, hour: '2-digit', minute: '2-digit' });
+  }
+  document.addEventListener('DOMContentLoaded', () => { tick(); setInterval(tick, 30000); });
+})();
+
 document.addEventListener('DOMContentLoaded', () => {
   const nav = document.getElementById('topnav');
+
+  // Navbar redesign: #topnav no longer exists, but this same sync machinery
+  // is still what drives the breadcrumb (#topbar-eyebrow) and the mobile tab
+  // bar (mtabSync(), inside topnavSync()) on every panel switch — so the
+  // initial call + observers must run regardless of nav, not just the
+  // tab-specific listeners below (which do still need nav to exist).
+  topnavSync();
+  document.fonts?.ready.then(topnavSync);
+
+  new MutationObserver(topnavSync).observe(document.querySelector('.content') || document.body, {
+    attributes: true, attributeFilter: ['class'], subtree: true
+  });
+  const sidebarEl = document.querySelector('.sidebar');
+  if (sidebarEl) new MutationObserver(topnavSync).observe(sidebarEl, {
+    attributes: true, childList: true, characterData: true, subtree: true
+  });
+  document.querySelector('.main')?.addEventListener('transitionend', (e) => {
+    if (e.propertyName === 'margin-left') topnavSync();
+  });
+
   if (!nav) return;
 
   nav.querySelectorAll('.topnav-tab').forEach(tab => {
@@ -6062,21 +6113,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }));
   document.addEventListener('click', (e) => { if (!e.target.closest('#topnav')) topnavMenuClose(); });
   window.addEventListener('resize', () => topnavMenuClose());
-
-  topnavSync();
-  document.fonts?.ready.then(topnavSync);
-
-  new MutationObserver(topnavSync).observe(document.querySelector('.content') || document.body, {
-    attributes: true, attributeFilter: ['class'], subtree: true
-  });
-  const sidebarEl = document.querySelector('.sidebar');
-  if (sidebarEl) new MutationObserver(topnavSync).observe(sidebarEl, {
-    attributes: true, childList: true, characterData: true, subtree: true
-  });
   new ResizeObserver(topnavSync).observe(nav);
-  document.querySelector('.main')?.addEventListener('transitionend', (e) => {
-    if (e.propertyName === 'margin-left') topnavSync();
-  });
 });
 
 // ============================================================
@@ -6495,9 +6532,9 @@ function bookingTimeCompact(hour) {
 // jumps the page once real rows replace them.
 function bookingsSkeletonHTML() {
   const cell = (w) => `<td><div class="sd-skel" style="width:${w}"></div></td>`;
-  const row = `<tr>${cell('20px')}${cell('70%')}${cell('85%')}${cell('60%')}${cell('50%')}${cell('65%')}${cell('70%')}${cell('70%')}${cell('60%')}</tr>`;
+  const row = `<tr>${cell('20px')}${cell('70%')}${cell('85%')}${cell('60%')}${cell('60%')}${cell('50%')}${cell('65%')}${cell('70%')}${cell('70%')}${cell('60%')}</tr>`;
   return `<div class="sd-card flush"><div class="sd-scroll"><table class="sd-table sd-bk-table">
-    <colgroup><col style="width:32px"><col style="width:148px"><col style="width:132px"><col style="width:95px"><col style="width:90px"><col style="width:80px"><col style="width:108px"><col style="width:150px"><col style="width:130px"></colgroup>
+    <colgroup><col style="width:32px"><col style="width:160px"><col style="width:170px"><col style="width:110px"><col style="width:95px"><col style="width:110px"><col style="width:170px"><col style="width:115px"><col style="width:135px"><col style="width:140px"></colgroup>
     <tbody>${row.repeat(6)}</tbody>
   </table></div></div>`;
 }
@@ -6568,12 +6605,12 @@ function renderBookingsTable() {
       <td data-label="Customer">
         <div class="sd-person"><span class="sd-av">${escB((b.customer_name || '?').slice(0,2).toUpperCase())}</span>
           <div style="min-width:0;">
-            <div class="sd-name sd-clamp2" title="${escB(b.customer_name || '')}">${escB(b.customer_name)}</div>
-            <div class="sd-sub" style="margin-top:1px;" title="${escB(b.city_name || '')}">${escB(b.city_name || '—')}</div>
+            <div class="sd-name" title="${escB(b.customer_name || '')}">${escB(b.customer_name)}</div>
             <div class="sd-phone" title="${escB(b.customer_phone || '')}">${escB(b.customer_phone)}</div>
           </div>
         </div>
       </td>
+      <td data-label="City">${escB(b.city_name || '—')}</td>
       <td data-label="Schedule">
         <div class="sd-name">${sdDate(b.slot_date)}</div>
         <div class="sd-sub">${bookingTimeCompact(b.slot_hour)}</div>
@@ -6581,7 +6618,7 @@ function renderBookingsTable() {
       <td data-label="Status">${statusHtml}</td>
       <td data-label="Job">
         <span class="sd-pill ${bookingTypeTone(b.booking_type)}">${bookingJobLabel(b.booking_type)}</span>
-        <div class="sd-sub sd-clamp2" style="max-width:120px;" title="${escB(productText)}">${escB(productText)}</div>
+        <div class="sd-sub" style="max-width:150px;white-space:normal;" title="${escB(productText)}">${escB(productText)}</div>
         <div class="sd-row-actions" style="display:flex;gap:2px;margin-top:2px;">
           <button class="sd-icon-btn" onclick="editBookingType('${b.id}','${b.booking_type || ''}')" title="Edit service type" aria-label="Edit service type">${ICON_PENCIL}</button>
           <button class="sd-icon-btn" onclick="editBookingProduct('${b.id}')" title="Edit product" aria-label="Edit product">${ICON_PENCIL}</button>
@@ -6606,14 +6643,15 @@ function renderBookingsTable() {
   container.innerHTML = `
     <div class="sd-card flush"><div class="sd-scroll"><table class="sd-table sd-bk-table">
       <colgroup>
-        <col style="width:32px"><col style="width:148px"><col style="width:132px"><col style="width:95px"><col style="width:90px">
-        <col style="width:80px"><col style="width:108px"><col style="width:150px"><col style="width:130px">
+        <col style="width:32px"><col style="width:160px"><col style="width:170px"><col style="width:110px"><col style="width:95px">
+        <col style="width:110px"><col style="width:170px"><col style="width:115px"><col style="width:135px"><col style="width:140px">
       </colgroup>
       <thead>
         <tr>
           <th>#</th>
           ${thSort('Booking', 'reference')}
           ${thSort('Customer', 'customer')}
+          ${thSort('City', 'city')}
           ${thSort('Schedule', 'schedule')}
           ${thSort('Status', 'status')}
           <th>Job</th>
@@ -15447,7 +15485,20 @@ async function loadOverview() {
       <div class="stat-value" style="${tone||''}">${val}</div>
     </div>`;
 
-  const revenueCard = canFinance ? stat('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1124.14 1256.39" width="1em" height="1em" fill="currentColor" role="img" aria-label="Saudi Riyal"><path d="M699.62,1113.02h0c-20.06,44.48-33.32,92.75-38.4,143.37l424.51-90.24c20.06-44.47,33.31-92.75,38.4-143.37l-424.51,90.24Z"/><path d="M1085.73,895.8c20.06-44.47,33.32-92.75,38.4-143.37l-330.68,70.33v-135.2l292.27-62.11c20.06-44.47,33.32-92.75,38.4-143.37l-330.68,70.27V66.13c-50.67,28.45-95.67,66.32-132.25,110.99v403.35l-132.25,28.11V0c-50.67,28.44-95.67,66.32-132.25,110.99v525.69l-295.91,62.88c-20.06,44.47-33.33,92.75-38.42,143.37l334.33-71.05v170.26l-358.3,76.14c-20.06,44.47-33.32,92.75-38.4,143.37l375.04-79.7c30.53-6.35,56.77-24.4,73.83-49.24l68.78-101.97v-.02c7.14-10.55,11.3-23.27,11.3-36.97v-149.98l132.25-28.11v270.4l424.53-90.28Z"/></svg>', '#ECFDF5', '#047857', fmtSAR(monthRevenue), 'Revenue (this month)', 'invoices', '', '') : '';
+  // Non-owner admins never see money anywhere on this dashboard — the
+  // Revenue tile is replaced outright (not just hidden) with an operational
+  // equivalent: completed installations this month, computed client-side
+  // from the same `bookings` rows already fetched above (no new query, no
+  // financial field in the payload either way).
+  const isInstallBooking = (b) => !b.booking_type || b.booking_type === 'installation';
+  const installsThisMonthCount = bookings.filter(b =>
+    isInstallBooking(b) &&
+    (b.slot_date || '').slice(0, 7) === monthKey &&
+    (b.status === 'installed' || b.status === 'completed')
+  ).length;
+  const revenueCard = canFinance
+    ? stat('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1124.14 1256.39" width="1em" height="1em" fill="currentColor" role="img" aria-label="Saudi Riyal"><path d="M699.62,1113.02h0c-20.06,44.48-33.32,92.75-38.4,143.37l424.51-90.24c20.06-44.47,33.31-92.75,38.4-143.37l-424.51,90.24Z"/><path d="M1085.73,895.8c20.06-44.47,33.32-92.75,38.4-143.37l-330.68,70.33v-135.2l292.27-62.11c20.06-44.47,33.32-92.75,38.4-143.37l-330.68,70.27V66.13c-50.67,28.45-95.67,66.32-132.25,110.99v403.35l-132.25,28.11V0c-50.67,28.44-95.67,66.32-132.25,110.99v525.69l-295.91,62.88c-20.06,44.47-33.33,92.75-38.42,143.37l334.33-71.05v170.26l-358.3,76.14c-20.06,44.47-33.32,92.75-38.4,143.37l375.04-79.7c30.53-6.35,56.77-24.4,73.83-49.24l68.78-101.97v-.02c7.14-10.55,11.3-23.27,11.3-36.97v-149.98l132.25-28.11v270.4l424.53-90.28Z"/></svg>', '#ECFDF5', '#047857', fmtSAR(monthRevenue), 'Revenue (this month)', 'invoices', '', '')
+    : stat('<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2m0 7h.01M13 12h2m-6 4h.01M13 16h2"/></g></svg>', '#EFF6FF', '#1D4ED8', installsThisMonthCount, 'Total Installs This Month', 'bookings', '', '');
 
   statsEl.innerHTML =
     stat('<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm12-4v4M8 3v4m-4 4h16"/><path d="M8 15h2v2H8z"/></g></svg>', '#EFF6FF', '#1D4ED8', todayBookings.length, "Today's Bookings", 'bookings', '', 'today') +
