@@ -231,27 +231,36 @@
     @media (min-width: 769px) {
       .main-col { margin-left: calc(var(--sidebar-w) + var(--rail-margin) * 2); transition: margin-left var(--motion-dur) var(--motion-ease); }
     }
-    .card { background: #fff; border-radius: 16px; padding: 18px; margin-bottom: 14px; box-shadow: var(--sp-shadow-sm); }
-    /* Same card-header pattern as the admin dashboard: title size/weight,
-       padding and a thin divider underneath. */
-    .card h2 { font-family: 'Public Sans', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: -.01em; color: var(--sp-text); margin: -18px -18px 14px; padding: 14px 18px; border-bottom: 1px solid var(--sp-border); }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    /* One 8px spacing scale across every page: card padding 16px, gaps
+       16px, section gaps 24px — same radius/border/shadow as the admin's
+       own cards throughout. */
+    .card { background: #fff; border: 1px solid var(--sp-border); border-radius: 16px; padding: 16px; margin-bottom: 16px; box-shadow: var(--sp-shadow-sm); }
+    .card h2 { font-family: 'Public Sans', sans-serif; font-weight: 600; font-size: 14px; letter-spacing: -.01em; color: var(--sp-text); margin: -16px -16px 16px; padding: 13px 16px; border-bottom: 1px solid var(--sp-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .sp-section-gap { margin-top: 24px; }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     @media (max-width: 520px) { .row { grid-template-columns: 1fr; } .row.keep { grid-template-columns: 1fr 1fr; } }
-    .field { margin-bottom: 12px; }
-    label { display: block; font-size: 12px; font-weight: 600; color: var(--sp-text-2); margin-bottom: 6px; letter-spacing: .3px; }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--sp-text-2); margin-bottom: 6px; letter-spacing: .2px; }
     label .opt { color: var(--sp-muted); font-weight: 400; }
     input, select, textarea {
-      width: 100%; padding: 12px 14px; border: 1px solid var(--sp-border); border-radius: 10px;
-      font-family: inherit; font-size: 15px; background: #fff; color: var(--sp-text); outline: none;
+      width: 100%; padding: 11px 13px; border: 1px solid var(--sp-border); border-radius: 10px;
+      font-family: inherit; font-size: 14.5px; background: #fff; color: var(--sp-text); outline: none;
+      transition: border-color .15s, box-shadow .15s; box-shadow: 0 1px 2px rgb(15 22 19/.03);
     }
     textarea { resize: vertical; min-height: 70px; }
-    input:focus, select:focus, textarea:focus { border-color: var(--sp-brand-500); box-shadow: 0 0 0 3px rgb(47 77 138/.15); }
+    input:hover, select:hover, textarea:hover { border-color: #d3d7db; }
+    input:focus, select:focus, textarea:focus { border-color: var(--sp-brand-500); box-shadow: 0 0 0 3px rgb(47 77 138/.14); }
+    input::placeholder, textarea::placeholder { color: var(--sp-muted); }
 
-    .btn { border: 0; border-radius: 10px; padding: 13px 18px; font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .btn { border: 0; border-radius: 10px; padding: 12px 18px; font-size: 14.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: filter .15s, background-color .15s, transform .08s; }
+    .btn:active { transform: translateY(1px); }
     .btn-primary { background: linear-gradient(115deg, var(--sp-navy) 0%, var(--sp-brand-700) 100%); color: #fff; width: 100%; box-shadow: 0 10px 20px -12px rgb(15 26 54/.5); }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
     .btn-primary:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
     .btn-ghost { background: var(--sp-bg); color: var(--sp-brand-700); border: 1px solid var(--sp-border); }
-    .btn-sm { padding: 9px 14px; font-size: 13px; border-radius: 10px; }
+    .btn-ghost:hover { background: var(--sp-brand-50); border-color: var(--sp-brand-100); }
+    .btn-sm { padding: 8px 14px; font-size: 12.5px; border-radius: 9px; }
 
     .add-row { display: flex; gap: 8px; }
     .add-row select { flex: 1; }
@@ -308,7 +317,8 @@
        #panel-overview .stat-card (padding, min-height, type sizes) — a
        plain white card (not the old shaded/centred tile) with the value
        large and bold, the label small and muted below it. */
-    .stat-tile { background: #fff; border-radius: 14px; padding: 16px 18px; box-shadow: var(--sp-shadow-sm); text-align: left; display: flex; flex-direction: column; justify-content: center; min-height: 86px; box-sizing: border-box; }
+    .stat-tile { background: #fff; border: 1px solid var(--sp-border); border-radius: 14px; padding: 16px 18px; box-shadow: var(--sp-shadow-sm); text-align: left; display: flex; flex-direction: column; justify-content: center; min-height: 86px; box-sizing: border-box; transition: box-shadow .15s, transform .15s; }
+    .stat-tile:hover { box-shadow: 0 0 0 1px rgb(15 22 19/.05), 0 4px 14px -4px rgb(15 22 19/.14); transform: translateY(-1px); }
     .stat-num { display: block; font-family: 'Public Sans', sans-serif; font-size: 24px; font-weight: 700; letter-spacing: -.02em; color: var(--sp-text); line-height: 1.15; }
     .stat-label { font-size: 12.5px; color: var(--sp-muted); font-weight: 500; letter-spacing: normal; text-transform: none; margin-top: 4px; }
     @media (max-width: 600px) { .stats-row { grid-template-columns: repeat(2, minmax(0,1fr)); } .stat-tile { padding: 14px 16px; min-height: 76px; } .stat-num { font-size: 20px; } }
@@ -364,12 +374,14 @@
        squeezing a column width, so it only kicks in on genuinely long
        names. Below 768px the table collapses into stacked 2-line cards —
        see the @media block further down. */
-    .sp-table-wrap { background: #fff; border-radius: 16px; box-shadow: var(--sp-shadow-sm); overflow-x: auto; }
+    .sp-table-wrap { background: #fff; border: 1px solid var(--sp-border); border-radius: 16px; box-shadow: var(--sp-shadow-sm); overflow-x: auto; max-height: 70vh; overflow-y: auto; }
     table.sp-table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: auto; }
-    .sp-table th { text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: var(--sp-muted); padding: 10px 14px; border-bottom: 1px solid var(--sp-border); white-space: nowrap; }
-    .sp-table td { padding: 8px 14px; border-bottom: 1px solid var(--sp-border); height: 48px; box-sizing: border-box; vertical-align: middle; color: var(--sp-text); white-space: nowrap; }
+    .sp-table thead tr { background: var(--sp-bg); }
+    .sp-table thead th { position: sticky; top: 0; z-index: 2; }
+    .sp-table th { text-align: left; font-size: 10.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--sp-text-2); padding: 11px 14px; border-bottom: 1px solid var(--sp-border); white-space: nowrap; background: var(--sp-bg); }
+    .sp-table td { padding: 8px 14px; border-bottom: 1px solid var(--sp-border); height: 50px; box-sizing: border-box; vertical-align: middle; color: var(--sp-text); white-space: nowrap; transition: background-color .1s; }
     .sp-table tbody tr:last-child td { border-bottom: 0; }
-    .sp-table tbody tr:hover { background: var(--sp-bg); }
+    .sp-table tbody tr:hover td { background: var(--sp-bg); }
     .sp-table td.ellip, .sp-table .ellip { white-space: nowrap; }
     .sp-table .sp-td-name { font-weight: 600; color: var(--sp-text); }
     .sp-table .sp-td-name > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -407,7 +419,8 @@
          middle columns (city/source/product/added/etc.) are dropped from
          the mobile card entirely rather than squeezed in — same data is
          still one tap away via the row's own actions/detail flow. */
-      .sp-table-wrap { overflow-x: hidden; border-radius: 0; box-shadow: none; background: none; }
+      .sp-table-wrap { overflow-x: hidden; overflow-y: visible; max-height: none; border-radius: 0; border: 0; box-shadow: none; background: none; }
+      .sp-table thead tr { background: none; }
       table.sp-table, .sp-table tbody, .sp-table tr { display: block; width: 100%; }
       .sp-table thead { display: none; }
       .sp-table tr { display: flex; flex-wrap: wrap; align-items: center; background: #fff; border-radius: 14px; box-shadow: var(--sp-shadow-sm); padding: 10px 12px; margin-bottom: 10px; }
@@ -429,10 +442,11 @@
     .bk-top > div:first-child { min-width: 0; }
     .bk-top .nm { font-size: 16px; font-weight: 700; color: var(--sp-text); }
     .bk-top a { color: var(--sp-brand-700); text-decoration: none; font-weight: 600; font-size: 14px; }
-    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; }
+    .pill { display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .2px; text-transform: uppercase; color: #fff; white-space: nowrap; box-shadow: inset 0 0 0 1px rgb(255 255 255/.14); }
     .bk-meta { margin-top: 8px; font-size: 13px; color: var(--sp-text-2); line-height: 1.55; }
     .bk-meta .k { color: var(--sp-muted); }
-    .empty { text-align: center; padding: 40px 16px; color: var(--sp-muted); font-size: 14px; }
+    .empty { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 18px 16px; color: var(--sp-muted); font-size: 13px; }
+    .empty::before { content: '—'; opacity: .5; }
     .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--sp-navy); color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 14px; z-index: 50; display: none; max-width: 90vw; }
     [hidden] { display: none !important; }
 
@@ -635,9 +649,9 @@
        shell. Mobile: list first; .wa-shell.thread-open slides the thread
        pane over the list with a back button, no page navigation. ══════ */
     #pane-whatsapp { display: flex; flex-direction: column; height: calc(100dvh - 160px); min-height: 420px; }
-    .wa-shell { flex: 1; min-height: 0; display: flex; background: #fff; border-radius: 16px; box-shadow: var(--sp-shadow-sm); overflow: hidden; }
+    .wa-shell { flex: 1; min-height: 0; display: flex; background: #fff; border: 1px solid var(--sp-border); border-radius: 16px; box-shadow: var(--sp-shadow-sm); overflow: hidden; }
     .wa-list-pane { width: 100%; display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--sp-border); }
-    .wa-list-head { padding: 14px 16px; border-bottom: 1px solid var(--sp-border); font-size: 16px; font-weight: 700; color: var(--sp-text); }
+    .wa-list-head { padding: 13px 16px; border-bottom: 1px solid var(--sp-border); font-size: 14px; font-weight: 600; letter-spacing: -.01em; color: var(--sp-text); background: var(--sp-bg); }
     .wa-conv-list { flex: 1; overflow-y: auto; }
     .wa-conv-row { display: flex; flex-direction: column; gap: 3px; padding: 12px 16px; border-bottom: 1px solid var(--sp-border); cursor: pointer; }
     .wa-conv-row:hover { background: var(--sp-bg); }
@@ -811,6 +825,8 @@
       <div class="card">
         <div class="field" style="margin-bottom:0"><label for="f-source">How did the customer hear about us?</label>
           <select id="f-source"></select></div>
+        <div class="field" style="margin:14px 0 0"><label for="f-payment">Payment mode <span class="opt">(optional)</span></label>
+          <select id="f-payment"><option value="">Not decided</option><option value="cash">Cash</option><option value="card">Card</option><option value="pos">POS</option><option value="bank_transfer">Bank Transfer</option><option value="tabby">Tabby</option><option value="tamara">Tamara</option><option value="foc">FOC (Free of Charge)</option></select></div>
       </div>
 
       <div class="err" id="form-err" role="alert"></div>
@@ -1818,7 +1834,7 @@
         name, phone, address,
         regionId: $('f-region').value, cityName: $('f-city').value,
         floorNo: $('f-floor').value.trim(), flatNo: $('f-flat').value.trim(),
-        source: $('f-source').value, slotId: selectedSlot, promoCode: promo ? promo.code : '',
+        source: $('f-source').value, paymentMethod: $('f-payment').value, slotId: selectedSlot, promoCode: promo ? promo.code : '',
         latitude: gpsLat, longitude: gpsLon, leadId: pendingLeadId || undefined,
         items: basket.map((l) => ({ model: l.model, qty: l.qty, color: l.color }))
       });
@@ -1850,6 +1866,7 @@
   function resetForm() {
     ['f-name', 'f-phone', 'f-address', 'f-floor', 'f-flat'].forEach((id) => { $(id).value = ''; });
     $('f-source').selectedIndex = 0;
+    $('f-payment').selectedIndex = 0;
     basket = []; promo = null; promoMsg(''); $('f-promo').value = ''; selectedSlot = null; formError(''); pendingLeadId = null;
     resetLocation();
     renderBasket(); loadDates();

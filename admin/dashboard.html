@@ -2585,6 +2585,8 @@
       <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M11.795 21H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M14 18a4 4 0 1 0 8 0a4 4 0 1 0-8 0m1-15v4M7 3v4m-4 4h16"/><path d="M18 16.496V18l1 1"/></g></svg></span><span class="nav-label">Availability Slots</span></div>
     <div class="nav-item" tabindex="0" role="button" aria-label="Promo Codes" onclick="showPanel('promocodes', this)">
       <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4V7a2 2 0 0 1 2-2"/></svg></span><span class="nav-label">Promo Codes</span></div>
+    <div class="nav-item" tabindex="0" role="button" aria-label="Warehouses" onclick="showPanel('warehouses', this)">
+      <span class="nav-icon">🏬</span><span class="nav-label">Warehouses</span></div>
     <div class="nav-item" tabindex="0" role="button" aria-label="SMS Settings" onclick="showPanel('sms-settings', this)">
       <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.826-3.31 2.37-2.37c1 .608 2.296.07 2.572-1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0-6 0"/></g></svg></span><span class="nav-label">SMS Settings</span></div>
     <div class="nav-item" tabindex="0" role="button" aria-label="ZATCA E-Invoicing" onclick="showPanel('zatca', this)">
@@ -2946,6 +2948,7 @@
             <option value="repair">Repair</option>
             <option value="quarterly_service">Filter change</option>
             <option value="annual_service">Annual service</option>
+            <option value="general_service">Service</option>
             <option value="relocation">Relocation</option>
             <option value="inspection">Inspection</option>
           </select>
@@ -3210,6 +3213,7 @@
               <label style="display:flex;align-items:center;gap:8px;padding:5px 4px;cursor:pointer;font-size:13px;font-weight:400;text-transform:none;white-space:nowrap;"><input type="checkbox" class="sr-type-cb" value="installation" data-label="Installation" style="width:auto;" onchange="srTypeChanged()"> Installation</label>
               <label style="display:flex;align-items:center;gap:8px;padding:5px 4px;cursor:pointer;font-size:13px;font-weight:400;text-transform:none;white-space:nowrap;"><input type="checkbox" class="sr-type-cb" value="quarterly_service,maintenance" data-label="Filter Change" style="width:auto;" onchange="srTypeChanged()"> Filter Change</label>
               <label style="display:flex;align-items:center;gap:8px;padding:5px 4px;cursor:pointer;font-size:13px;font-weight:400;text-transform:none;white-space:nowrap;"><input type="checkbox" class="sr-type-cb" value="annual_service" data-label="Annual Service" style="width:auto;" onchange="srTypeChanged()"> Annual Service</label>
+              <label style="display:flex;align-items:center;gap:8px;padding:5px 4px;cursor:pointer;font-size:13px;font-weight:400;text-transform:none;white-space:nowrap;"><input type="checkbox" class="sr-type-cb" value="general_service" data-label="Service" style="width:auto;" onchange="srTypeChanged()"> Service</label>
               <label style="display:flex;align-items:center;gap:8px;padding:5px 4px;cursor:pointer;font-size:13px;font-weight:400;text-transform:none;white-space:nowrap;"><input type="checkbox" class="sr-type-cb" value="repair" data-label="Repair" style="width:auto;" onchange="srTypeChanged()"> Repair</label>
               <label style="display:flex;align-items:center;gap:8px;padding:5px 4px;cursor:pointer;font-size:13px;font-weight:400;text-transform:none;white-space:nowrap;"><input type="checkbox" class="sr-type-cb" value="relocation" data-label="Relocation" style="width:auto;" onchange="srTypeChanged()"> Relocation</label>
               <label style="display:flex;align-items:center;gap:8px;padding:5px 4px;cursor:pointer;font-size:13px;font-weight:400;text-transform:none;white-space:nowrap;"><input type="checkbox" class="sr-type-cb" value="inspection" data-label="Inspection" style="width:auto;" onchange="srTypeChanged()"> Inspection</label>
@@ -3419,6 +3423,20 @@
         </div>
       </div>
       </div><!-- /um-sales -->
+    </div>
+
+    <!-- WAREHOUSES PANEL -->
+    <div class="panel" id="panel-warehouses">
+      <div class="card" style="max-width:500px;">
+        <div class="card-header"><span class="card-title">Warehouses</span></div>
+        <div style="padding:16px;">
+          <div style="display:flex;gap:8px;margin-bottom:14px;">
+            <input class="form-input" id="wh-name" placeholder="New warehouse name" maxlength="60">
+            <button class="btn btn-primary" onclick="addWarehouse()" style="white-space:nowrap;">+ Add</button>
+          </div>
+          <div id="wh-list"></div>
+        </div>
+      </div>
     </div>
 
     <!-- PASSWORDS PANEL -->
@@ -4262,6 +4280,7 @@
           <option value="repair">🛠️ Repair / Fix</option>
           <option value="quarterly_service">🔄 Filter Change (quarterly)</option>
           <option value="annual_service">📅 Annual Service</option>
+          <option value="general_service">🔧 Service</option>
           <option value="inspection">🔍 Inspection / Site Visit</option>
         </select>
         <div style="font-size:11px;color:var(--muted);margin-top:4px;">Shown to the installer on the job card so they bring the right parts.</div>
@@ -4308,6 +4327,14 @@
         <label>Sales Agent</label>
         <select class="form-input" id="ab-sales-agent"></select>
         <div style="font-size:11px;color:var(--muted);margin-top:4px;">Defaults to you — change it if you're booking on behalf of a colleague.</div>
+      </div>
+      <div class="form-group">
+        <label>Payment Mode <span style="color:var(--muted);font-weight:400;">(optional)</span></label>
+        <select class="form-input" id="ab-payment"><option value="">Not decided</option><option value="cash">Cash</option><option value="card">Card</option><option value="pos">POS</option><option value="bank_transfer">Bank Transfer</option><option value="tabby">Tabby</option><option value="tamara">Tamara</option><option value="foc">FOC (Free of Charge)</option></select>
+      </div>
+      <div class="form-group">
+        <label>Paid Amount (SAR) <span style="color:var(--muted);font-weight:400;">(optional, advance already received)</span></label>
+        <input class="form-input" type="number" min="0" step="0.01" id="ab-paid" placeholder="0">
       </div>
       <div id="ab-error" style="display:none;background:#FEF2F2;border:1px solid #FECACA;color:#B71C1C;padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:12px;"></div>
       <div style="display:flex;gap:10px;justify-content:flex-end;">
@@ -4369,6 +4396,7 @@
           <select class="form-input" id="sb-jobtype" onchange="sbTypeChanged()">
             <option value="quarterly_service">🔄 Filter Change (quarterly)</option>
             <option value="annual_service">📅 Annual Service</option>
+            <option value="general_service">🔧 Service</option>
             <option value="repair">🛠️ Repair / Fix</option>
             <option value="relocation">🚚 Relocation (moving the unit)</option>
             <option value="inspection">🔍 Inspection / Site Visit</option>
@@ -4428,6 +4456,10 @@
           <label>Sales Agent</label>
           <select class="form-input" id="sb-sales-agent"></select>
         </div>
+        <div class="form-group">
+        <label>Payment Mode <span style="color:var(--muted);font-weight:400;">(optional)</span></label>
+        <select class="form-input" id="sb-payment"><option value="">Not decided</option><option value="cash">Cash</option><option value="card">Card</option><option value="pos">POS</option><option value="bank_transfer">Bank Transfer</option><option value="tabby">Tabby</option><option value="tamara">Tamara</option><option value="foc">FOC (Free of Charge)</option></select>
+        </div>
       </div>
 
       <div id="sb-error" style="display:none;background:#FEF2F2;border:1px solid #FECACA;color:#B71C1C;padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:12px;"></div>
@@ -4450,6 +4482,10 @@
         <div style="color:var(--muted);" id="pay-customer"></div>
       </div>
       <div id="pay-amc-banner" style="display:none;margin-bottom:14px;background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;padding:9px 12px;border-radius:9px;font-size:12px;font-weight:600;"></div>
+      <div class="form-group">
+        <label>Warehouse <span style="color:var(--muted);font-weight:400;">(optional)</span></label>
+        <select class="form-input" id="pay-warehouse"><option value="">Select…</option></select>
+      </div>
       <div class="form-group">
         <label>Payment Method</label>
         <select class="form-input" id="pay-method">
@@ -4586,6 +4622,10 @@
             <option value="bank_transfer">Bank Transfer</option><option value="tabby">Tabby</option>
             <option value="tamara">Tamara</option><option value="foc">FOC (Free of Charge)</option>
           </select></div>
+      </div>
+      <div class="form-group">
+        <label>Warehouse <span style="color:var(--muted);font-weight:400;">(optional)</span></label>
+        <select class="form-input" id="ni-warehouse"><option value="">Select…</option></select>
       </div>
       <div style="display:flex;gap:10px;">
         <div class="form-group" style="flex:1;"><label>Invoice Number</label>
@@ -4766,6 +4806,7 @@
           <div id="promo-services-list" style="display:none;margin:2px 0 4px 24px;">
             <label style="display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer;font-size:13px;font-weight:400;text-transform:none;"><input type="checkbox" class="promo-service-cb" value="quarterly_service,maintenance" style="width:auto;"> Filter Change</label>
             <label style="display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer;font-size:13px;font-weight:400;text-transform:none;"><input type="checkbox" class="promo-service-cb" value="annual_service" style="width:auto;"> Annual Service</label>
+            <label style="display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer;font-size:13px;font-weight:400;text-transform:none;"><input type="checkbox" class="promo-service-cb" value="general_service" style="width:auto;"> Service</label>
             <label style="display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer;font-size:13px;font-weight:400;text-transform:none;"><input type="checkbox" class="promo-service-cb" value="repair" style="width:auto;"> Repair</label>
           </div>
 
@@ -4953,6 +4994,7 @@
           <option value="repair">Repair</option>
           <option value="quarterly_service">Filter Change</option>
           <option value="annual_service">Annual Service</option>
+          <option value="general_service">Service</option>
           <option value="relocation">Relocation</option>
           <option value="inspection">Inspection</option>
         </select>
@@ -5667,6 +5709,7 @@ const panelTitles = {
   reminders: ['SMS Reminders', 'Filter, service and warranty reminders, 7 days before — sent once, every SMS recorded'],
   amc: ['AMC Contracts', 'Prepaid annual maintenance contracts — per unit'],
   promocodes: ['Promo Codes', 'Create and manage discount codes'],
+  warehouses: ['Warehouses', 'Places you can choose on an invoice'],
   invoices: ['Invoices', 'Tax invoices — from bookings and walk-in sales'],
   zatca: ['ZATCA E-Invoicing', 'Phase 2 status, onboarding and automatic submission'],
   'zatca-pending': ['ZATCA Pending', 'Invoices ZATCA has not accepted yet'],
@@ -5770,6 +5813,7 @@ function showPanel(name, el) {
   if (name === 'overview' && window.refreshReminderBadge) refreshReminderBadge();
   if (name === 'amc') loadAmc();
   if (name === 'promocodes') loadPromoCodes();
+  if (name === 'warehouses') loadWarehouses();
   if (name === 'products') loadProducts();
   if (name === 'invoices') loadInvoices();
   if (name === 'zatca') { loadZatcaPage(); toggleZatcaIntegrationControls(); }
@@ -6496,7 +6540,7 @@ function renderBookingsTable() {
     // text is left exactly as before.
     const ref2Clean = window.ACCESS.owner ? ref2 : (ref2 && ref2 !== '-' ? ref2 : '');
     const bookingLine2 = ref2Clean ? `${escB(ref2Clean)} · by ${escB(createdByText)}` : `by ${escB(createdByText)}`;
-    const statusHtml = `<span class="sd-status ${statusTone}">${statusTone === 'done' ? ICON_CHECK : ''}${getStatusLabel(b.status, b.booking_type)}</span>`;
+    const statusHtml = `<span class="sd-status ${statusTone}">${statusTone === 'done' ? ICON_CHECK : ''}${getStatusLabel(b.status, b.booking_type)}</span>${b.payment_method ? `<div class="sd-sub" style="margin-top:2px;">💳 ${escB(prettyMethod(b.payment_method))}</div>` : ''}`;
     const actionsHtml = `
           <button class="sd-icon-btn" onclick="viewBooking('${b.id}')" title="View booking" aria-label="View booking">${ICON_EYE}</button>
           <button class="sd-icon-btn" onclick="openRescheduleModal('${b.id}','${b.slot_date}',${b.slot_hour})" title="Reschedule" aria-label="Reschedule">${ICON_CALENDAR_SM}</button>
@@ -6721,7 +6765,7 @@ let appliedServicePromo = null;  // { code, discount_amount } once applied in th
 // Flat-rate service visits with no product sale attached — no basket total
 // to fall back on, so the invoice amount is just a fixed call-out fee.
 const SERVICE_VISIT_PRICES = { quarterly_service: 89, annual_service: 199 };
-const SERVICE_BOOKING_TYPES = ['quarterly_service', 'maintenance', 'annual_service', 'repair'];
+const SERVICE_BOOKING_TYPES = ['quarterly_service', 'maintenance', 'annual_service', 'repair', 'general_service'];
 
 async function adminMarkComplete(bookingId) {
   const { data: b } = await dbAdmin.from('bookings')
@@ -6782,6 +6826,8 @@ async function adminMarkComplete(bookingId) {
   // treatment as the AMC renewal amount.
   document.getElementById('pay-amount-group').style.display = window.ACCESS.owner ? '' : 'none';
   document.getElementById('pay-method').value = b.payment_method || (amc ? 'foc' : '');
+  const { data: whInv } = await dbAdmin.from('invoices').select('warehouse_name').eq('booking_id', bookingId).maybeSingle();
+  await fillWarehouseSelect('pay-warehouse', whInv?.warehouse_name);
   document.getElementById('pay-invoice-no').value = b.invoice_number || '';
   document.getElementById('pay-invoice-file').value = '';
   document.getElementById('pay-existing-file').innerHTML = b.invoice_url
@@ -6971,6 +7017,7 @@ async function submitPayment() {
       const { data: ins } = await dbAdmin.from('invoices').insert(invPayload).select('id').single();
       savedInvoiceId = ins?.id || null;
     }
+    await saveInvoiceWarehouse(savedInvoiceId, document.getElementById('pay-warehouse').value);
     // Automatic ZATCA submission (only when switched ON on the ZATCA page).
     // Fire-and-forget: never blocks or breaks completing the booking.
     if (savedInvoiceId) zatcaAutoSubmit(savedInvoiceId);
@@ -7041,6 +7088,7 @@ async function openServiceBookingModal() {
   document.getElementById('sb-new-address').value = '';
   document.getElementById('sb-newcust-error').style.display = 'none';
   sbCustomer = null; sbLocation = null; sbUnits = []; sbSelectedSlotId = null; sbForceBooking = false; sbNewCustPhone = null;
+  document.getElementById('sb-payment').value = '';
   await populateSalesAgentSelect('sb-sales-agent');
   document.getElementById('service-booking-modal').style.display = 'flex';
   setTimeout(() => document.getElementById('sb-phone').focus(), 150);
@@ -7510,6 +7558,8 @@ async function submitServiceBooking() {
         .filter(Boolean).join(' · ') || null
     };
     if (charge !== null) patch.order_total = charge;
+    const payMode = document.getElementById('sb-payment').value;
+    if (payMode) patch.payment_method = payMode;
     // Carry the known pin forward and record where it came from.
     if (lat != null) {
       patch.latitude = lat; patch.longitude = lng;
@@ -7541,7 +7591,7 @@ async function submitServiceBooking() {
     }
 
     const typeLabel = ({
-      quarterly_service: 'Filter Change', annual_service: 'Annual Service',
+      quarterly_service: 'Filter Change', annual_service: 'Annual Service', general_service: 'Service',
       repair: 'Repair', relocation: 'Relocation', inspection: 'Inspection'
     })[jobType] || 'Service Visit';
 
@@ -7961,6 +8011,8 @@ async function openAdminBookingModal() {
   document.getElementById('ab-status').value = 'upcoming';
   document.getElementById('ab-source').value = '';
   document.getElementById('ab-error').style.display = 'none';
+  document.getElementById('ab-payment').value = '';
+  document.getElementById('ab-paid').value = '';
   await populateSalesAgentSelect('ab-sales-agent');
   await abLoadDates();
   openModal('admin-booking-modal');
@@ -8171,6 +8223,11 @@ async function submitAdminBooking() {
   const subtotal = abBasket.reduce((s,l)=>s+(l.unit_price||0)*l.qty,0);
   const primary = abBasket.slice().sort((a,b)=>((b.unit_price||0)*b.qty)-((a.unit_price||0)*a.qty))[0];
 
+  const paid = Number(document.getElementById('ab-paid').value || 0);
+  const net = Math.max(0, subtotal - (abPromo ? abPromoDiscountFor(abBasket, abPromo) : 0));
+  if (!(paid >= 0)) return fail('Enter a correct paid amount.');
+  if (paid > net) return fail(`Paid amount cannot be more than SAR ${net}.`);
+
   const btn = document.getElementById('ab-save');
   btn.disabled = true; btn.textContent = 'Creating…';
   try {
@@ -8200,10 +8257,16 @@ async function submitAdminBooking() {
       created_by: 'admin',
       created_by_name: currentAdminDisplayName(),
       sales_agent: document.getElementById('ab-sales-agent').value || null,
-      referral_source: document.getElementById('ab-source').value || null
+      referral_source: document.getElementById('ab-source').value || null,
+      payment_method: document.getElementById('ab-payment').value || null
     };
     if (startStatus === 'installed') { patch.status = 'installed'; patch.installed_at = nowIso; patch.completed_by = 'admin'; }
     await dbAdmin.from('bookings').update(patch).eq('id', bkId);
+    // Paid amount is saved on its own, so a problem there never loses the details above.
+    if (paid > 0) {
+      const pd = await dbAdmin.from('bookings').update({ amount_paid: paid }).eq('id', bkId);
+      if (pd.error) { console.warn('Paid amount not saved:', pd.error.message); showToast('Booking created, but paid amount could not be saved', 'error'); }
+    }
     // Floor / flat get their own update so a problem there can never take down
     // the sales-agent / source / product save above.
     const floorNo = document.getElementById('ab-floor').value.trim();
@@ -8545,14 +8608,14 @@ const ICON_DEVICE_MOBILE = '<svg xmlns="http://www.w3.org/2000/svg" width="1em" 
 // 'quarterly_service' before both sides were made consistent; old rows still have it.
 function bookingTypeLabel(t) {
   return ({ installation:'Installation', repair:'Repair', quarterly_service:'Filter Change',
-    maintenance:'Filter Change', annual_service:'Annual Service', relocation:'Relocation', inspection:'Inspection' })[t] || (t || 'Installation');
+    maintenance:'Filter Change', annual_service:'Annual Service', general_service:'Service', relocation:'Relocation', inspection:'Inspection' })[t] || (t || 'Installation');
 }
 
 // ============================================================
 // VIEW BOOKING DETAIL
 // ============================================================
-// Non-owner select list omits order_total/discount_amount entirely — every
-// other field this detail view (and renderBookingWarrantyBlock/the name·
+// Non-owner select list omits order_total/discount_amount/amount_paid entirely —
+// every other field this detail view (and renderBookingWarrantyBlock/the name·
 // city·type·address·floor-flat edit helpers that read window.__lastViewedBooking
 // afterwards) actually uses is listed explicitly, verified against this file.
 const BOOKING_DETAIL_COLS_NO_MONEY = 'id, booking_reference, booking_type, city_name, completed_at, completed_by, ' +
@@ -8560,6 +8623,58 @@ const BOOKING_DETAIL_COLS_NO_MONEY = 'id, booking_reference, booking_type, city_
   'invoice_number, invoice_url, invoiced_at, location_address, location_updated_by, notes, payment_method, ' +
   'promo_code, proof_photo_url, proof_qr_code, proof_qr_url, referral_source, rescheduled_at, service_region_id, ' +
   'slot_date, slot_hour, status, installers(name)';
+
+// Payment mode in the booking popup. Editable until the booking is invoiced or
+// completed — after that the invoice holds its own copy, so it is view only.
+// Payment mode is not a money figure (no amount), so it's shown to every admin,
+// same as the existing "Paid via" line it replaces.
+function paymentModeRow(b) {
+  if (b.invoice_number || b.invoiced_at || b.status === 'completed') {
+    return `<div><span style="color:var(--muted);">Payment mode: </span><strong>${escB(prettyMethod(b.payment_method))}</strong></div>`;
+  }
+  const options = document.getElementById('pay-method').innerHTML.replace('Select…', 'Not decided');
+  return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <span style="color:var(--muted);">Payment mode: </span>
+    <select class="form-input" id="view-payment" data-value="${escB(b.payment_method || '')}" style="width:auto;">${options}</select>
+    <button class="btn btn-sm btn-primary" onclick="savePaymentMode('${b.id}')">Save</button>
+  </div>`;
+}
+
+async function savePaymentMode(bookingId) {
+  const value = document.getElementById('view-payment').value || null;
+  const { error } = await dbAdmin.from('bookings').update({ payment_method: value }).eq('id', bookingId);
+  if (error) { showToast('Payment mode not saved: ' + error.message, 'error'); return; }
+  showToast('Payment mode saved', 'success');
+  loadBookings();
+}
+
+// Money already collected (advance / part payment). Stays editable after the job
+// is completed, because a balance can be paid later; the invoice does not hold it.
+// Owner-only, same gate as every other money figure on this page — a non-owner
+// admin's `b` here never has order_total/amount_paid (BOOKING_DETAIL_COLS_NO_MONEY),
+// so this must not be offered to them even as a blind write.
+function paidAmountRow(b) {
+  if (!window.ACCESS.owner) return '';
+  const net = b.order_total != null ? Math.max(0, Number(b.order_total) - Number(b.discount_amount || 0)) : null;
+  return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <span style="color:var(--muted);">Paid amount (SAR): </span>
+    <input class="form-input" type="number" min="0" step="0.01" id="view-paid" value="${b.amount_paid != null ? Number(b.amount_paid) : ''}" placeholder="0" style="width:120px;">
+    <button class="btn btn-sm btn-primary" onclick="savePaidAmount('${b.id}', ${net})">Save</button>
+    ${net != null && b.amount_paid != null ? `<strong>Balance: SAR ${Math.max(0, net - Number(b.amount_paid)).toLocaleString('en-US')}</strong>` : ''}
+  </div>`;
+}
+
+async function savePaidAmount(bookingId, net) {
+  const raw = document.getElementById('view-paid').value.trim();
+  const value = raw === '' ? null : Number(raw);
+  if (value !== null && !(value >= 0)) { showToast('Enter a correct amount', 'error'); return; }
+  if (value !== null && net !== null && value > net) { showToast(`Paid amount cannot be more than SAR ${net}`, 'error'); return; }
+  const { error } = await dbAdmin.from('bookings').update({ amount_paid: value }).eq('id', bookingId);
+  if (error) { showToast('Paid amount not saved: ' + error.message, 'error'); return; }
+  showToast('Paid amount saved', 'success');
+  viewBooking(bookingId);
+}
+
 async function viewBooking(bookingId) {
   const W = window.SADA.Warranty;
   const detailCols = window.ACCESS.owner ? '*, installers(name)' : BOOKING_DETAIL_COLS_NO_MONEY;
@@ -8692,21 +8807,23 @@ async function viewBooking(bookingId) {
           <div><span style="color:var(--muted);">Invoiced: </span><strong>${b.invoiced_at ? sdDate(b.invoiced_at) : '—'}</strong></div>
         </div>
       </div>
-      ${(b.promo_code || b.payment_method || b.invoice_number || window.ACCESS.owner) ? `
       <div class="sd-bk-block">
         <div class="sd-bk-title">Payment & Invoice</div>
         <div style="display:grid; gap:8px; font-size:14px;">
           ${(window.ACCESS.owner && b.order_total != null) ? `<div><span style="color:var(--muted);">Order total: </span><strong>SAR ${Number(b.order_total).toLocaleString('en-US')}</strong></div>` : ''}
           ${(window.ACCESS.owner && b.order_total == null && b.status !== 'cancelled') ? `<div><span style="font-size:11px;color:#92400E;background:#FEF3C7;padding:2px 9px;border-radius:20px;font-weight:700;">Charge pending</span></div>` : ''}
           ${b.promo_code ? `<div><span style="color:var(--muted);">Promo: </span><strong>${W.esc(b.promo_code)}</strong>${(window.ACCESS.owner && b.discount_amount) ? ` <span style="color:#0d7a63;">(− SAR ${Number(b.discount_amount).toLocaleString('en-US')})</span>` : ''}</div>` : ''}
-          ${b.payment_method ? `<div><span style="color:var(--muted);">Paid via: </span><strong>${W.esc(prettyMethod(b.payment_method))}</strong></div>` : ''}
+          ${paymentModeRow(b)}
+          ${paidAmountRow(b)}
           ${b.invoice_number ? `<div><span style="color:var(--muted);">Invoice #: </span><strong>${W.esc(b.invoice_number)}</strong></div>` : ''}
           ${b.invoice_url ? `<div><a href="${b.invoice_url}" target="_blank" style="color:var(--water);">View invoice file</a></div>` : ''}
         </div>
-      </div>` : ''}
+      </div>
       <div id="booking-warranty-block"></div>
     </div>
   `;
+  const payPick = document.getElementById('view-payment');
+  if (payPick) payPick.value = payPick.dataset.value;
   document.getElementById('booking-modal').style.display = 'flex';
   renderBookingWarrantyBlock(b);
 }
@@ -9879,6 +9996,7 @@ function renderInvoices() {
     <td>${escB(inv.customer_name || '—')}<div style="font-size:11px;color:var(--muted);">${escB(inv.customer_phone || '')}</div></td>
     <td style="font-size:12px;">${inv.bookings?.booking_reference ? escB(inv.bookings.booking_reference) : '—'}</td>
     <td>${escB(prettyMethod(inv.payment_method))}</td>
+    <td style="font-size:12px;">${escB(inv.warehouse_name || '—')}</td>
     <td>${inv.total != null ? 'SAR ' + Number(inv.total).toLocaleString('en-US') : '—'}${inv.vat_amount != null ? `<div style="font-size:10px;color:var(--muted);">incl. VAT ${Number(inv.vat_amount).toLocaleString('en-US')}</div>` : ''}</td>
     <td style="font-size:12px;">${inv.issued_at ? sdDate(inv.issued_at) : '—'}</td>
     <td style="font-size:11px;white-space:nowrap;">${zatcaBadge(inv)}${!zatcaCanReport(inv) ? '' : ` <button class="btn btn-sm btn-ghost" style="margin-left:6px;" onclick="reportToZatca('${inv.id}')" title="Report this invoice to ZATCA">${inv.einvoice_status === 'failed' ? 'Retry' : 'Send to ZATCA'}</button>`}</td>
@@ -9889,7 +10007,7 @@ function renderInvoices() {
     </td>
   </tr>`).join('');
   host.innerHTML = `<div style="overflow-x:auto;"><table class="data-table" style="width:100%;">
-    <thead><tr><th>Invoice #</th><th>Customer</th><th>Booking</th><th>Method</th><th>Total</th><th>Issued</th><th>ZATCA</th><th></th></tr></thead>
+    <thead><tr><th>Invoice #</th><th>Customer</th><th>Booking</th><th>Method</th><th>Warehouse</th><th>Total</th><th>Issued</th><th>ZATCA</th><th></th></tr></thead>
     <tbody>${rows}</tbody></table></div>`;
 }
 
@@ -10232,10 +10350,60 @@ const NI_SERVICE_ITEMS = [
   { model_name: 'Repair / Service Visit', price_sar: null },
 ];
 // Booking type -> the service line on its invoice.
-const NI_SERVICE_LINE = { quarterly_service: 'Filter Change', maintenance: 'Filter Change', annual_service: 'Annual Service', repair: 'Repair / Service Visit' };
+const NI_SERVICE_LINE = { quarterly_service: 'Filter Change', maintenance: 'Filter Change', annual_service: 'Annual Service', repair: 'Repair / Service Visit', general_service: 'Service Visit' };
 
 function niLabel(b) {
   return `${b.booking_reference || '—'} · ${b.customer_name || ''} · ${b.customer_phone || ''}`;
+}
+
+// ── Warehouses (name only, no stock movement) ──
+async function fetchWarehouses() {
+  return dbAdmin.from('warehouses').select('id, name').order('id');
+}
+
+async function fillWarehouseSelect(selectId, current) {
+  const sel = document.getElementById(selectId);
+  const { data } = await fetchWarehouses();
+  const names = (data || []).map(w => w.name);
+  if (current && !names.includes(current)) names.push(current);
+  sel.innerHTML = '<option value="">Select…</option>' + names.map(n => `<option>${escB(n)}</option>`).join('');
+  sel.value = current || '';
+}
+
+// Saved on its own, so a problem here never blocks the invoice itself.
+async function saveInvoiceWarehouse(invoiceId, name) {
+  if (!invoiceId || !name) return;
+  const { error } = await dbAdmin.from('invoices').update({ warehouse_name: name }).eq('id', invoiceId);
+  if (error) showToast('Invoice saved, but warehouse could not be saved', 'error');
+}
+
+async function loadWarehouses() {
+  const host = document.getElementById('wh-list');
+  const { data, error } = await fetchWarehouses();
+  if (error) { host.innerHTML = '<div style="color:var(--muted);">Could not load. Run migration v139 first.</div>'; return; }
+  host.innerHTML = (data || []).map(w => `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);">
+      <span>${escB(w.name)}</span>
+      <button class="btn btn-sm btn-ghost" onclick="deleteWarehouse(${Number(w.id)})">Delete</button>
+    </div>`).join('') || '<div style="color:var(--muted);">No warehouses yet.</div>';
+}
+
+async function addWarehouse() {
+  const input = document.getElementById('wh-name');
+  const name = input.value.trim();
+  if (!name) { showToast('Enter a warehouse name', 'error'); return; }
+  const { error } = await dbAdmin.from('warehouses').insert({ name });
+  if (error) { showToast(/duplicate/i.test(error.message) ? 'That warehouse already exists' : 'Not saved: ' + error.message, 'error'); return; }
+  input.value = '';
+  showToast('Warehouse added', 'success');
+  loadWarehouses();
+}
+
+async function deleteWarehouse(id) {
+  if (!confirm('Delete this warehouse? Old invoices keep its name.')) return;
+  const { error } = await dbAdmin.from('warehouses').delete().eq('id', id);
+  if (error) { showToast('Not deleted: ' + error.message, 'error'); return; }
+  loadWarehouses();
 }
 
 async function openNewInvoice() {
@@ -10247,6 +10415,7 @@ async function openNewInvoice() {
   niCheckB2BAllowed();
   sddSetText(document.getElementById('ni-booking'), '', 'Select a booking…');
   document.getElementById('ni-method').value = '';
+  fillWarehouseSelect('ni-warehouse');
   const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
   document.getElementById('ni-date').value = now.toISOString().slice(0, 16);
   document.getElementById('ni-booking-info').style.display = 'none';
@@ -10590,6 +10759,7 @@ async function saveNewInvoice(print) {
       if (/line_items/i.test(error.message)) throw new Error('Run migration v121 first (adds invoices.line_items).');
       throw error;
     }
+    await saveInvoiceWarehouse(saved.id, document.getElementById('ni-warehouse').value);
     // Keep the booking's own invoice number in step, like completing a booking does.
     if (_niBookingId) await dbAdmin.from('bookings').update({ invoice_number: invoiceNo }).eq('id', _niBookingId);
 
@@ -14349,7 +14519,7 @@ const SALES_REPORT_STATUS = {
 // identical to a new-unit sale otherwise, since both just showed the product.
 function salesReportTypeLabel(t) {
   return ({ installation: 'Installation', repair: 'Repair', quarterly_service: 'Filter Change',
-    maintenance: 'Filter Change', annual_service: 'Annual Service', relocation: 'Relocation', inspection: 'Inspection' })[t] || (t || 'Installation');
+    maintenance: 'Filter Change', annual_service: 'Annual Service', general_service:'Service', relocation: 'Relocation', inspection: 'Inspection' })[t] || (t || 'Installation');
 }
 function salesReportTypeColor(t) {
   return ({
@@ -14358,6 +14528,7 @@ function salesReportTypeColor(t) {
     quarterly_service: { fg: '#0F766E', bg: '#CCFBF1' },
     maintenance:       { fg: '#0F766E', bg: '#CCFBF1' },
     annual_service:    { fg: '#5B21B6', bg: '#F3E8FF' },
+    general_service:   { fg:'#075985', bg:'#E0F2FE' },
     relocation:        { fg: '#9A3412', bg: '#FFEDD5' },
     inspection:        { fg: '#334155', bg: '#E2E8F0' }
   })[t] || { fg: '#1D4ED8', bg: '#DBEAFE' };
@@ -15103,7 +15274,7 @@ async function viewCustomerUnits(phone) {
                        address: pinSrc?.location_address || c.address || '' };
 
   const typeLabel = (t) => ({ installation:'Installation', repair:'Repair', quarterly_service:'Filter Change',
-    maintenance:'Filter Change', annual_service:'Annual Service', relocation:'Relocation', inspection:'Inspection' })[t] || (t || 'Visit');
+    maintenance:'Filter Change', annual_service:'Annual Service', general_service:'Service', relocation:'Relocation', inspection:'Inspection' })[t] || (t || 'Visit');
 
   // Which technician handled each unit (matched by the install that created it).
   const techFor = (u) => {
