@@ -2610,6 +2610,26 @@
       #global-search-wrap { display: block; position: relative; top: auto; right: auto; background: none; border: 0; box-shadow: none; padding: 0; }
       #global-search-wrap #global-results { right: auto; left: 0; }
     }
+
+    /* ============================================================
+       Navbar fix (title truncation / profile chip / icon-btn parity).
+       Style only — no tabs, menu items or logic changed.
+       ============================================================ */
+    /* 1) Title column sizes to its own text instead of the 1fr track
+       that let it shrink to 0 and clip ("Dashboarc"). The centre tab
+       pill is now the column that shrinks/scrolls (it already supports
+       horizontal scroll from the layout fix above). */
+    @media (min-width: 769px) { .topbar { grid-template-columns: max-content minmax(0, 1fr) max-content; } }
+    @media (max-width: 768px) { .topbar { grid-template-columns: max-content minmax(0, 1fr); } }
+    .topbar-left { min-width: max-content; overflow: visible; }
+    .topbar-titles { min-width: max-content; }
+    .topbar-title { overflow: visible; text-overflow: clip; }
+    .topbar-eyebrow { overflow: visible; text-overflow: clip; }
+
+    /* 2) Row-spacing / bell: identical plain 36px circles. The active
+       (compact-rows-on) state now reuses the same hover tone instead of
+       its own blue-tinted fill, so both buttons read as one family. */
+    .topbar-icon-btn.is-on { background: var(--bg); color: var(--deep); }
   </style>
 </head>
 <body>
@@ -2789,9 +2809,10 @@
         <button class="topbar-profile-btn" onclick="toggleProfileMenu()" aria-haspopup="true">
           <div class="admin-avatar-sm">A</div>
           <div style="text-align:left;">
-            <div style="font-weight:600; font-size:12.5px; color:var(--deep); line-height:1.3;" id="profile-role-label">Administrator</div>
-            <div style="font-size:10.5px; color:var(--muted); line-height:1.3;" id="admin-email">—</div>
+            <div style="font-weight:600; font-size:13px; color:var(--deep); line-height:1.3;" id="profile-name-label">—</div>
+            <div style="font-size:11px; color:var(--muted); line-height:1.3;" id="profile-role-label">Administrator</div>
           </div>
+          <div id="admin-email" style="display:none;">—</div>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted); flex-shrink:0;"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div class="topbar-profile-menu" id="topbar-profile-menu">
@@ -5508,6 +5529,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   window.ProfileMenu?.mount(db, { afterSignOutAllUrl: 'login.html' });
   document.getElementById('pm-header-email').textContent = session.user.email;
   document.getElementById('pm-header-name').textContent = session.user.email.split('@')[0];
+  document.getElementById('profile-name-label').textContent = session.user.email.split('@')[0];
   document.getElementById('pm-header-avatar').textContent = session.user.email[0].toUpperCase();
 
   // Admin permissions (RBAC, migration v131) — one call, right after sign-in,
