@@ -2109,37 +2109,65 @@
     #panel-bookings .sd-bk-filterbar .sd-date-range input[type=date]{ height:36px; }
     #panel-bookings .sd-bk-row1 > .sd-select{ flex:0 0 150px; }
     @container (max-width:660px){
-      #panel-bookings .sd-bk-frow{ flex-direction:column; align-items:stretch; }
-      #panel-bookings .sd-bk-row1 > .sd-select{ flex:1 1 100%; width:100%; }
-      #panel-bookings .sd-bk-filterbar .sd-date-range{ width:100%; flex-wrap:wrap; height:auto; row-gap:4px; }
-      #panel-bookings .sd-bk-filterbar .sd-date-range input[type=date]{ flex:1 1 120px; min-width:0; width:auto; }
+      /* Phone: search full width on top (forces a wrap), then time range +
+         dates share the next row, then the 4 remaining filters pair up
+         2-per-row in their existing DOM order (Status+Job type, City+
+         Installer) — no filter added, removed or reordered, only wrapped. */
+      #panel-bookings .sd-bk-frow{ flex-direction:row; flex-wrap:wrap; }
+      #panel-bookings .sd-bk-row1 .sd-search{ flex:1 1 100%; }
+      #panel-bookings .sd-bk-row1 > .sd-select{ flex:1 1 0; min-width:0; }
+      #panel-bookings .sd-bk-filterbar .sd-date-range{ flex:1 1 0; min-width:0; flex-wrap:wrap; height:auto; row-gap:4px; }
+      #panel-bookings .sd-bk-filterbar .sd-date-range input[type=date]{ flex:1 1 70px; min-width:0; width:auto; }
+      #panel-bookings .sd-bk-row2 > *{ flex:1 1 calc(50% - 4px); }
     }
 
-    /* Table: fixed, balanced columns; compact ~56px rows, 12px padding,
-       every cell vertically centred (native td vertical-align:middle,
-       already set by the shared .sd-ui .sd-table td rule above).
-       Horizontal scroll lives INSIDE the card (never hides a column);
-       Booking and Actions stay put while the middle columns scroll. */
-    #panel-bookings .sd-bk-table{ table-layout:fixed; }
-    #panel-bookings .sd-bk-table th, #panel-bookings .sd-bk-table td{ box-sizing:border-box; padding:12px; }
+    /* Table: fixed, balanced columns sized to fit the card's own inner
+       width at 1440 with the sidebar expanded (no horizontal scroll
+       needed there); only below that does .sd-scroll scroll sideways.
+       Compact ~56px rows, 12px padding, every cell vertically centred
+       (native td vertical-align:middle, already set by the shared
+       .sd-ui .sd-table td rule above). No vertical borders anywhere in
+       the table — only the existing horizontal row lines. */
+    #panel-bookings .sd-bk-table{ table-layout:fixed; width:1057px; max-width:none; }
+    #panel-bookings .sd-bk-table th, #panel-bookings .sd-bk-table td{ box-sizing:border-box; padding:12px; border-left:0; border-right:0; }
     #panel-bookings .sd-bk-table tbody tr{ height:56px; }
     #panel-bookings .sd-bk-table td .sd-name{ font-size:13px; }
     #panel-bookings .sd-bk-table td .sd-sub{ font-size:12px; }
-    #panel-bookings .sd-bk-table td.sd-bk-job-cell .sd-sub{ max-width:none; white-space:nowrap; }
-    #panel-bookings .sd-bk-job-line1{ display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
-    #panel-bookings .sd-bk-job-edit{ display:inline-flex; gap:2px; }
+    #panel-bookings .sd-bk-table td.sd-bk-job-cell .sd-sub{ max-width:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #panel-bookings .sd-bk-job-line1{ display:flex; align-items:center; gap:4px; flex-wrap:nowrap; overflow:hidden; }
+    #panel-bookings .sd-bk-job-line1 .sd-pill{ flex:none; overflow:hidden; text-overflow:ellipsis; }
+    /* Edit-type/edit-product pencils float over the cell's corner instead
+       of sitting inline, so they never force the two pills to wrap —
+       still hover/focus-reveal only (same opacity rule as before). */
+    #panel-bookings .sd-bk-job-cell{ position:relative; }
+    #panel-bookings .sd-bk-job-edit{ position:absolute; top:6px; right:6px; display:inline-flex; gap:2px; background:#fff; }
     #panel-bookings .sd-bk-actions{ gap:4px; }
     #panel-bookings .sd-bk-actions .sd-icon-btn{ width:26px; height:26px; flex:none; }
+    #panel-bookings .sd-bk-table td[data-label="City"]{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #panel-bookings .sd-bk-table td[data-label="Schedule"] .sd-name,
+    #panel-bookings .sd-bk-table td[data-label="Schedule"] .sd-sub{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     /* Header row: sticky, 11px uppercase muted, same padding as the cells.
        A bounded card height turns the table's own row list into the
        scrolling box (filter bar / stat cards above stay in place), which
        is what lets position:sticky actually hold the header in view. */
-    #panel-bookings .sd-bk-table th{ padding:12px; text-transform:uppercase; letter-spacing:.03em; position:sticky; top:0; z-index:2; }
+    #panel-bookings .sd-bk-table th{ padding:12px; text-transform:uppercase; letter-spacing:.03em; position:sticky; top:0; z-index:3; background:#fff; }
     #panel-bookings .sd-scroll{ max-height:70vh; overflow-y:auto; }
+    /* Sticky Booking (2nd column) / Actions (last column): opaque
+       background so the scrolled-under columns never show through, no
+       border line — a soft shadow appears only once .sd-scroll is
+       actually scrolled (see the scroll listener below), so nothing
+       overlaps at scroll position 0. */
+    #panel-bookings .sd-bk-table th:nth-child(2), #panel-bookings .sd-bk-table td:nth-child(2){ position:sticky; left:0; z-index:1; background:#fff; }
+    #panel-bookings .sd-bk-table th:last-child, #panel-bookings .sd-bk-table td:last-child{ position:sticky; right:0; z-index:1; background:#fff; }
+    #panel-bookings .sd-bk-table tbody tr:hover td:nth-child(2), #panel-bookings .sd-bk-table tbody tr:hover td:last-child{ background:var(--relay-subtle); }
+    #panel-bookings .sd-scroll.is-scrolled td:nth-child(2), #panel-bookings .sd-scroll.is-scrolled th:nth-child(2){ box-shadow:4px 0 8px -4px rgba(15,22,19,.15); }
+    #panel-bookings .sd-scroll.is-scrolled td:last-child, #panel-bookings .sd-scroll.is-scrolled th:last-child{ box-shadow:-4px 0 8px -4px rgba(15,22,19,.15); }
     @container (max-width:660px){
-      #panel-bookings .sd-bk-table{ table-layout:auto; }
+      #panel-bookings .sd-bk-table{ table-layout:auto; width:auto; }
       #panel-bookings .sd-bk-table tbody tr{ height:auto; }
       #panel-bookings .sd-scroll{ max-height:none; overflow-y:visible; }
+      #panel-bookings .sd-bk-table th:nth-child(2), #panel-bookings .sd-bk-table td:nth-child(2),
+      #panel-bookings .sd-bk-table th:last-child, #panel-bookings .sd-bk-table td:last-child{ position:static; box-shadow:none; }
     }
     /* Job column's edit-type/edit-product pencils only show on row hover/
        focus, at 24px (vs the Actions column's always-visible 28px ones). */
@@ -2152,19 +2180,10 @@
     /* Every cell: consistent padding, always vertically centred, no
        display/truncation class on the <td> itself (that's what broke
        "Created by"'s centring before — see the wrapper spans/divs in
-       renderBookingsTable() instead). */
-    .sd-ui .sd-bk-table{ table-layout:fixed; min-width:965px; }
-    /* Installer's button keeps its own 110px min-width (untouched — it's
-       the column this tier exists to stop hiding); Sales agent's button
-       below is shrunk to 44px since its label already ellipsis-truncates
-       (.sales-agent-btn-label) — see toggleSalesAgentDropdown()'s render.
-       Booking column: with white-space:nowrap below, a full
-       "SAMPLE-BK-000NNN" reference needs ~139px including padding —
-       124px clipped it. Padding below was tightened from 10px so the
-       Customer/Schedule/Status/Job/City/Sales-agent columns could shrink
-       enough to fit Installer in at 1280px without horizontal scroll or
-       hiding any column (previously needed ~1600-1920px). */
-    #bookings-table table.sd-bk-table td[data-label="Booking"] .sd-name{ white-space:nowrap; }
+       renderBookingsTable() instead). Column widths/padding/sticky
+       behaviour below (all #panel-bookings-scoped) are the one source of
+       truth for this table — see that block. */
+    #bookings-table table.sd-bk-table td[data-label="Booking"] .sd-name{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     /* Customer cell: name / city / phone stacked (city used to be its own
        column — see renderBookingsTable()). Each line truncates with an
        ellipsis inside its own fixed-width cell instead of overflowing
@@ -2173,27 +2192,11 @@
        text by default). */
     #bookings-table table.sd-bk-table td[data-label="Customer"] .sd-sub,
     #bookings-table table.sd-bk-table td[data-label="Customer"] .sd-phone{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
-    .sd-ui .sd-bk-table th, .sd-ui .sd-bk-table td{ padding:7px; vertical-align:middle; }
-    .sd-ui .sd-bk-table tr > :first-child, .sd-ui .sd-bk-table tr > :last-child{ padding-left:12px; padding-right:12px; }
-    .sd-ui .sd-bk-table tbody tr{ height:56px; }
-    .sd-ui .sd-bk-table th{ height:34px; font-size:11px; font-weight:500; text-transform:none; letter-spacing:normal; }
     .sd-ui .sd-clamp2{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
     .sd-ui .sd-skel{ height:13px; border-radius:6px; background:linear-gradient(90deg,#f0f2f1 25%,#e7eae8 37%,#f0f2f1 63%); background-size:400% 100%; animation:sd-skel-shine 1.4s ease infinite; }
     @keyframes sd-skel-shine{ 0%{background-position:100% 50%} 100%{background-position:0 50%} }
     .sd-ui .sd-card-foot{ border-top:1px solid #eef0ef; padding:10px 16px; display:flex; align-items:center; justify-content:space-between; font-size:12px; color:var(--relay-muted); }
     .sd-ui .sd-card-foot b{ color:var(--relay-text); font-weight:600; }
-    /* Booking stays pinned left, Actions pinned right — only while the card
-       is narrower than the table (660-1180px container); at ≥1180px the
-       whole table fits (1180px min-width ≤ the ~1189px card at 1536px with
-       the sidebar expanded), so nothing needs to stick or scroll, and the #
-       column (hidden only in this narrower tier) stays visible too. */
-    @container (min-width:661px) and (max-width:1180px){
-      .sd-ui .sd-bk-table colgroup col:first-child{ display:none; }
-      .sd-ui .sd-bk-table th:first-child, .sd-ui .sd-bk-table td:first-child{ display:none; }
-      .sd-ui .sd-bk-table th:nth-child(2), .sd-ui .sd-bk-table td:nth-child(2){ position:sticky; left:0; z-index:1; box-shadow:1px 0 0 #f0f2f1; background:#fff; }
-      .sd-ui .sd-bk-table th:last-child, .sd-ui .sd-bk-table td:last-child{ position:sticky; right:0; z-index:1; box-shadow:-1px 0 0 #f0f2f1; background:#fff; }
-      .sd-ui .sd-bk-table tbody tr:hover td:nth-child(2), .sd-ui .sd-bk-table tbody tr:hover td:last-child{ background:var(--relay-subtle); }
-    }
     /* Phone: each row becomes a card (CSS only — same <tr>/<td data-label>
        markup, just reflowed). # is dropped; Created-by now rides along on
        the Booking cell's own second line, so it needs no card line of its
@@ -6727,7 +6730,7 @@ function bookingsSkeletonHTML() {
   const cell = (w) => `<td><div class="sd-skel" style="width:${w}"></div></td>`;
   const row = `<tr>${cell('20px')}${cell('70%')}${cell('85%')}${cell('60%')}${cell('60%')}${cell('65%')}${cell('50%')}${cell('70%')}${cell('70%')}${cell('60%')}</tr>`;
   return `<div class="sd-card flush"><div class="sd-scroll"><table class="sd-table sd-bk-table">
-    <colgroup><col style="width:30px"><col style="width:140px"><col style="width:160px"><col style="width:80px"><col style="width:95px"><col style="width:155px"><col style="width:100px"><col style="width:115px"><col style="width:115px"><col style="width:140px"></colgroup>
+    <colgroup><col style="width:32px"><col style="width:120px"><col style="width:150px"><col style="width:85px"><col style="width:105px"><col style="width:150px"><col style="width:95px"><col style="width:95px"><col style="width:95px"><col style="width:130px"></colgroup>
     <tbody>${row.repeat(6)}</tbody>
   </table></div></div>`;
 }
@@ -6791,7 +6794,7 @@ function renderBookingsTable() {
     <tr>
       <td data-label="#"><span style="color:var(--relay-muted);font-size:11px;">${start + i + 1}</span></td>
       <td data-label="Booking">
-        <div class="sd-name" style="font-variant-numeric:tabular-nums;">${escB(ref1 || '—')}</div>
+        <div class="sd-name" style="font-variant-numeric:tabular-nums;" title="${escB(ref1 || '—')}">${escB(ref1 || '—')}</div>
         <div class="sd-sub sd-trunc" title="${escB(bookingLine2)}">${bookingLine2}</div>
       </td>
       <td data-label="Customer">
@@ -6802,7 +6805,7 @@ function renderBookingsTable() {
           </div>
         </div>
       </td>
-      <td data-label="City">${escB(b.city_name || '—')}</td>
+      <td data-label="City" title="${escB(b.city_name || '—')}">${escB(b.city_name || '—')}</td>
       <td data-label="Schedule">
         <div class="sd-name">${sdDate(b.slot_date)}</div>
         <div class="sd-sub">${bookingTimeCompact(b.slot_hour)}</div>
@@ -6837,8 +6840,8 @@ function renderBookingsTable() {
   container.innerHTML = `
     <div class="sd-card flush"><div class="sd-scroll"><table class="sd-table sd-bk-table">
       <colgroup>
-        <col style="width:30px"><col style="width:140px"><col style="width:160px"><col style="width:80px"><col style="width:95px">
-        <col style="width:155px"><col style="width:100px"><col style="width:115px"><col style="width:115px"><col style="width:140px">
+        <col style="width:32px"><col style="width:120px"><col style="width:150px"><col style="width:85px"><col style="width:105px">
+        <col style="width:150px"><col style="width:95px"><col style="width:95px"><col style="width:95px"><col style="width:130px">
       </colgroup>
       <thead>
         <tr>
@@ -6866,6 +6869,12 @@ function renderBookingsTable() {
     </div>
     </div>
   `;
+  // Sticky Booking/Actions columns show their shadow only once the card is
+  // actually scrolled sideways — nothing overlaps at scroll position 0.
+  const scrollEl = container.querySelector('.sd-scroll');
+  if (scrollEl) scrollEl.addEventListener('scroll', () => {
+    scrollEl.classList.toggle('is-scrolled', scrollEl.scrollLeft > 0);
+  });
 }
 
 // loadBookings() re-fetches silently (it's also what every filter's onchange
