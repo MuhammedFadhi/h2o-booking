@@ -133,6 +133,14 @@ SADA.InspectionReport = (function () {
     if (error) { console.error('[IR] loadReport', error); return null; }
     return data;
   }
+  // Columns the list row (rowHTML) and its search box actually read — not
+  // tech_signature/customer_signature (base64 images) or components/
+  // component_remarks, which select('*') on every row of list()/
+  // listByCustomerPhone() was pulling down for every report just to show a
+  // name/date/status line, and which is what stalled Inspection Reports
+  // ("Loading reports...") on dev. openView()/exportPDF() still fetch one
+  // full row by id (loadReport()) when a single report is actually opened.
+  const LIST_COLUMNS = 'id, booking_id, installer_id, customer_name, customer_phone, city_name, visit_date, visit_type, status, submitted_at, created_at';
   async function loadReportForBooking(bookingId) {
     const { data, error } = await window.db.from(TABLE).select('*')
       .eq('booking_id', bookingId).order('created_at', { ascending: false }).limit(1);
@@ -160,7 +168,7 @@ SADA.InspectionReport = (function () {
     return data;
   }
   async function list({ from, to, status, installerId } = {}) {
-    let q = window.db.from(TABLE).select('*');
+    let q = window.db.from(TABLE).select(LIST_COLUMNS);
     if (from)        q = q.gte('visit_date', from);
     if (to)          q = q.lte('visit_date', to);
     if (status)      q = q.eq('status', status);
@@ -178,7 +186,7 @@ SADA.InspectionReport = (function () {
     return data || [];
   }
   async function listByCustomerPhone(phone) {
-    const { data, error } = await window.db.from(TABLE).select('*')
+    const { data, error } = await window.db.from(TABLE).select(LIST_COLUMNS)
       .eq('customer_phone', phone).eq('status', 'submitted')
       .order('submitted_at', { ascending: false });
     if (error) throw error;
