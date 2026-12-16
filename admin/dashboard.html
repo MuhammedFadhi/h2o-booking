@@ -2109,15 +2109,17 @@
     #panel-bookings .sd-bk-filterbar .sd-date-range input[type=date]{ height:36px; }
     #panel-bookings .sd-bk-row1 > .sd-select{ flex:0 0 150px; }
     @container (max-width:660px){
-      /* Phone: search full width on top (forces a wrap), then time range +
-         dates share the next row, then the 4 remaining filters pair up
-         2-per-row in their existing DOM order (Status+Job type, City+
-         Installer) — no filter added, removed or reordered, only wrapped. */
+      /* Phone: search full width on top (forces a wrap), then "All time"
+         (#filter-range) full width on its own row, then From–To 50/50 with
+         the dash centred, then the 4 remaining filters pair up 2-per-row in
+         their existing DOM order (Status+Job type, City+Installer) — no
+         filter added, removed or reordered, only wrapped. */
       #panel-bookings .sd-bk-frow{ flex-direction:row; flex-wrap:wrap; }
       #panel-bookings .sd-bk-row1 .sd-search{ flex:1 1 100%; }
-      #panel-bookings .sd-bk-row1 > .sd-select{ flex:1 1 0; min-width:0; }
-      #panel-bookings .sd-bk-filterbar .sd-date-range{ flex:1 1 0; min-width:0; flex-wrap:wrap; height:auto; row-gap:4px; }
-      #panel-bookings .sd-bk-filterbar .sd-date-range input[type=date]{ flex:1 1 70px; min-width:0; width:auto; }
+      #panel-bookings .sd-bk-row1 > .sd-select{ flex:1 1 100%; min-width:0; }
+      #panel-bookings .sd-bk-filterbar .sd-date-range{ flex:1 1 100%; min-width:0; height:auto; }
+      #panel-bookings .sd-bk-filterbar .sd-date-range input[type=date]{ flex:1 1 0; min-width:0; width:auto; }
+      #panel-bookings .sd-bk-filterbar .sd-date-range span{ flex:0 0 auto; text-align:center; }
       #panel-bookings .sd-bk-row2 > *{ flex:1 1 calc(50% - 4px); }
     }
 
@@ -2214,30 +2216,48 @@
       #bookings-table table.sd-bk-table tr{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:#fff; border-radius:16px; padding:12px; margin-bottom:10px; box-shadow:inset 0 0 0 1px var(--relay-border); height:auto; }
       #bookings-table table.sd-bk-table td{ display:block; position:static !important; background:none !important; box-shadow:none !important; padding:0 !important; border:0 !important; text-align:left !important; }
       #bookings-table table.sd-bk-table td[data-label="#"]{ display:none; }
+      /* 1: Booking ID (bold) left + Status pill right, "by …" under the ID. */
       #bookings-table table.sd-bk-table td[data-label="Booking"]{ order:1; flex:1 1 auto; min-width:0; }
       #bookings-table table.sd-bk-table td[data-label="Status"]{ order:2; flex:0 0 auto; }
+      /* 2: Customer — avatar + name, phone underneath. */
       #bookings-table table.sd-bk-table td[data-label="Customer"]{ order:3; flex:1 1 100%; }
-      #bookings-table table.sd-bk-table td[data-label="Schedule"]{ order:4; flex:1 1 100%; display:flex !important; align-items:center; gap:6px; font-size:12px; }
+      #bookings-table table.sd-bk-table td[data-label="Customer"]::before{ content:'Customer'; display:block; font-size:11px; color:var(--relay-muted); margin-bottom:2px; }
+      /* 3: Schedule — date · time on one line. */
+      #bookings-table table.sd-bk-table td[data-label="Schedule"]{ order:4; flex:1 1 100%; }
+      #bookings-table table.sd-bk-table td[data-label="Schedule"]::before{ content:'Schedule'; display:block; font-size:11px; color:var(--relay-muted); margin-bottom:2px; }
       #bookings-table table.sd-bk-table td[data-label="Schedule"] .sd-name, #bookings-table table.sd-bk-table td[data-label="Schedule"] .sd-sub{ display:inline; font-size:12px; }
-      /* City used to be its own order:4 card item here — removed as a
-         separate column (see renderBookingsTable()'s Customer cell), city
-         now rides along under the customer's name on every width,
-         including phone, instead of duplicating it in its own slot. */
-      #bookings-table table.sd-bk-table td[data-label="Job"]{ order:5; flex:1 1 100%; }
-      #bookings-table table.sd-bk-table td[data-label="Job"] .sd-row-actions{ opacity:1; }
-      #bookings-table table.sd-bk-table td[data-label="Sales agent"], #bookings-table table.sd-bk-table td[data-label="Installer"]{ order:6; flex:1 1 calc(50% - 5px); min-width:0; }
+      #bookings-table table.sd-bk-table td[data-label="Schedule"] .sd-sub::before{ content:' · '; }
+      /* 4: City — its own line (not merged under Customer any more). */
+      #bookings-table table.sd-bk-table td[data-label="City"]{ order:5; flex:1 1 100%; display:block !important; }
+      #bookings-table table.sd-bk-table td[data-label="City"]::before{ content:'City'; display:block; font-size:11px; color:var(--relay-muted); margin-bottom:2px; }
+      /* 5: Job — the two pills side by side, product underneath. The edit
+         pencils (floating on desktop) move into the Actions row instead —
+         see the Actions rule below and .sd-bk-job-edit-mobile. */
+      #bookings-table table.sd-bk-table td[data-label="Job"]{ order:6; flex:1 1 100%; }
+      #bookings-table table.sd-bk-table td[data-label="Job"]::before{ content:'Job'; display:block; font-size:11px; color:var(--relay-muted); margin-bottom:2px; }
+      #panel-bookings .sd-bk-job-edit{ display:none; }
+      /* 6: Sales agent / Installer selects, 50/50. */
+      #bookings-table table.sd-bk-table td[data-label="Sales agent"], #bookings-table table.sd-bk-table td[data-label="Installer"]{ order:7; flex:1 1 calc(50% - 5px); min-width:0; }
       #bookings-table table.sd-bk-table td[data-label="Sales agent"]::before{ content:'Sales agent'; display:block; font-size:11px; color:var(--relay-muted); margin-bottom:2px; }
       #bookings-table table.sd-bk-table td[data-label="Installer"]::before{ content:'Installer'; display:block; font-size:11px; color:var(--relay-muted); margin-bottom:2px; }
-      #bookings-table table.sd-bk-table td[data-label="Actions"]{ order:7; flex:1 1 100%; margin-top:4px; display:flex !important; align-items:center; justify-content:space-between; }
-      #bookings-table table.sd-bk-table td[data-label="Actions"] .sd-row-actions{ justify-content:flex-end !important; }
-      #bookings-table table.sd-bk-table td[data-label="Actions"] .sd-row-actions .sd-icon-btn{ width:32px; height:32px; }
       #bookings-table .sales-agent-btn, #bookings-table .installer-btn{ max-width:none; width:100%; }
+      /* 7: Actions — the two Job-edit pencils (moved here) plus the regular
+         actions, all one row, right-aligned, equal 8px gaps throughout. */
+      #bookings-table table.sd-bk-table td[data-label="Actions"]{ order:8; flex:1 1 100%; margin-top:4px; display:flex !important; align-items:center; justify-content:flex-end; gap:8px; }
+      #panel-bookings .sd-bk-job-edit-mobile{ display:inline-flex; gap:8px; }
+      #bookings-table table.sd-bk-table td[data-label="Actions"] .sd-row-actions.sd-bk-actions{ justify-content:flex-end !important; }
+      #bookings-table table.sd-bk-table td[data-label="Actions"] .sd-icon-btn{ width:32px; height:32px; }
       /* Primary action gets its own full-width row on top; the other two
          share a second row — matches the spec's phone header order. */
       #panel-bookings .sd-head-actions{ flex-wrap:wrap; width:100%; }
       #panel-bookings .sd-head-actions .sd-btn{ flex:1 1 calc(50% - 4px); width:auto; }
       #panel-bookings .sd-head-actions .sd-btn.primary{ order:-1; flex:1 1 100%; }
     }
+    /* .sd-bk-job-edit-mobile only exists for phone (duplicate of the same
+       two actions, same onclick handlers, so they can sit in the Actions
+       row there instead of floating over the Job cell's corner); hidden
+       at every other width. */
+    #panel-bookings .sd-bk-job-edit-mobile{ display:none; }
     .sd-ui .sd-menu{ position:absolute; z-index:40; min-width:200px; padding:6px; border-radius:14px; background:rgba(255,255,255,.97); backdrop-filter:blur(20px); box-shadow:var(--shadow-lg); }
     .sd-ui .sd-menu button, .sd-ui .sd-menu a{ display:flex; align-items:center; gap:8px; width:100%; min-height:32px; padding:6px 10px; border:0; border-radius:9px; background:none; font:inherit; font-size:13px; color:var(--relay-text); text-align:left; cursor:pointer; }
     .sd-ui .sd-menu button:hover, .sd-ui .sd-menu a:hover{ background:var(--relay-bg); }
@@ -6830,7 +6850,11 @@ function renderBookingsTable() {
       <td data-label="Sales agent">${salesAgentDropdown(b)}</td>
       <td data-label="Installer">${installerDropdown(b)}</td>
       <td data-label="Actions">
-        <div class="sd-row-actions sd-bk-actions" style="display:flex;gap:4px;flex-wrap:nowrap;justify-content:flex-end;">${actionsHtml}</div>
+        <span class="sd-row-actions sd-bk-job-edit-mobile">
+          <button class="sd-icon-btn" onclick="editBookingType('${b.id}','${b.booking_type || ''}')" title="Edit service type" aria-label="Edit service type">${ICON_PENCIL}</button>
+          <button class="sd-icon-btn" onclick="editBookingProduct('${b.id}')" title="Edit product" aria-label="Edit product">${ICON_PENCIL}</button>
+        </span>
+        <div class="sd-row-actions sd-bk-actions" style="display:flex;flex-wrap:nowrap;justify-content:flex-end;">${actionsHtml}</div>
       </td>
     </tr>
   `; }).join('');
