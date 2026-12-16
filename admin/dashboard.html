@@ -4661,14 +4661,14 @@
 <!-- NEW INVOICE MODAL (from a booking, or a walk-in sale) -->
 <div class="modal-overlay sd-skin" id="new-invoice-modal" style="display:none;">
   <div class="modal" style="max-width:760px;">
-    <div class="modal-header"><span class="modal-title">New Invoice</span>
+    <div class="modal-header"><span class="modal-title" id="ni-title">New Invoice</span>
       <button class="modal-close" onclick="closeModal('new-invoice-modal')">&times;</button></div>
     <div class="modal-body">
       <div class="form-group">
         <label>Booking <span style="color:var(--muted);font-weight:400;">(optional — pick one to fill everything in, or leave empty for a walk-in sale)</span></label>
         <div style="display:flex;gap:8px;">
           <button class="form-input sdd-btn" id="ni-booking" type="button" onclick="niOpenBookingPicker(this)"><span class="sdd-text sdd-ph">Select a booking…</span></button>
-          <button class="btn btn-ghost" type="button" onclick="niClearBooking()" title="Unlink booking" style="flex:0 0 auto;">✕</button>
+          <button class="btn btn-ghost" id="ni-booking-clear" type="button" onclick="niClearBooking()" title="Unlink booking" style="flex:0 0 auto;">✕</button>
         </div>
         <div id="ni-booking-info" style="display:none;font-size:12px;margin-top:6px;padding:8px 12px;border-radius:8px;background:var(--foam,#E3F2FD);"></div>
       </div>
@@ -4755,7 +4755,7 @@
         <div class="form-group" style="flex:1;"><label>Invoice Number</label>
           <div style="display:flex;gap:8px;">
             <input class="form-input" id="ni-number" placeholder="Auto-generated on save">
-            <button class="btn btn-ghost" type="button" onclick="niGenNumber()" title="Generate the next sequential number now" style="flex:0 0 auto;">↻</button>
+            <button class="btn btn-ghost" id="ni-number-gen" type="button" onclick="niGenNumber()" title="Generate the next sequential number now" style="flex:0 0 auto;">↻</button>
           </div></div>
         <div class="form-group" style="flex:1;"><label>Issue Date</label>
           <input class="form-input" id="ni-date" type="datetime-local"></div>
@@ -10017,6 +10017,10 @@ function zatcaIsPhase1(inv) {
   const p2 = _zatcaCtx?.state?.phase2_start_date;
   return !!(p2 && zatcaDay(inv.issued_at) < p2);
 }
+// An invoice ZATCA has accepted (in any environment) is a legal record: never editable.
+function ivCanEdit(inv) {
+  return !['reported', 'cleared'].includes(inv.einvoice_status);
+}
 // Show the ⚡ button only where a submission could actually be accepted.
 function zatcaCanReport(inv) {
   return !zatcaAccepted(inv) && !zatcaOtherTaxpayer(inv) && !zatcaIsPhase1(inv) && inv.total != null;
@@ -10163,6 +10167,9 @@ function renderInvoices() {
     <td style="font-size:11px;white-space:nowrap;">${zatcaBadge(inv)}${!zatcaCanReport(inv) ? '' : ` <button class="btn btn-sm btn-ghost" style="margin-left:6px;" onclick="reportToZatca('${inv.id}')" title="Report this invoice to ZATCA">${inv.einvoice_status === 'failed' ? 'Retry' : 'Send to ZATCA'}</button>`}</td>
     <td style="text-align:right;white-space:nowrap;">
       <button class="btn btn-sm btn-primary" onclick="printInvoice('${inv.id}')" title="View / print invoice">View</button>
+      ${ivCanEdit(inv)
+        ? `<button class="btn btn-sm btn-ghost" onclick="openEditInvoice('${inv.id}')" title="Edit this invoice before it is sent to ZATCA">Edit</button>`
+        : '<button class="btn btn-sm btn-ghost" disabled style="opacity:.45;cursor:not-allowed;" title="Already sent to ZATCA — it can no longer be changed">Edit</button>'}
       ${inv.file_url ? `<a class="btn btn-sm btn-ghost" href="${inv.file_url}" target="_blank" title="Open the uploaded file">File</a>` : ''}
       <button class="btn btn-sm btn-ghost" onclick="smsInvoice('${inv.id}')" title="SMS invoice to customer">SMS</button>
     </td>
@@ -10394,6 +10401,7 @@ window.printInvoice = printInvoice;
 // ---------------------------------------------------------------------------
 let _niBookings = [];      // bookings offered in the picker
 let _niBookingId = null;   // booking linked to the invoice being created
+let _niEdit = null;        // the invoice being edited (null = creating a new one)
 
 // ---------------------------------------------------------------------------
 // Searchable dropdown. sddOpen(anchor, options, onPick) shows one shared panel
@@ -10569,6 +10577,7 @@ async function deleteWarehouse(id) {
 
 async function openNewInvoice() {
   if (!(await ensureSession())) return;
+  niSetMode(null);
   _niBookingId = null;
   ['ni-name', 'ni-phone', 'ni-address', 'ni-discount', 'ni-number', ...NI_B2B_INPUTS].forEach(id => { document.getElementById(id).value = ''; });
   document.getElementById('ni-b2b').checked = false;
@@ -10585,17 +10594,99 @@ async function openNewInvoice() {
   niAddRow();
   openModal('new-invoice-modal');
 
-  // Products for the item dropdowns (picking one fills its price).
-  _niProducts = NI_SERVICE_ITEMS.slice();
-  getCatalogue().then(cat => {
-    _niProducts = NI_SERVICE_ITEMS.concat((cat || []).filter(p => p && p.model_name && !NI_SERVICE_ITEMS.some(x => x.model_name === p.model_name)));
-    document.querySelectorAll('#ni-items tr').forEach(niFillProductSelect);
-  });
+  niLoadProducts();
   // Recent bookings for the picker (newest first).
   const { data } = await dbAdmin.from('bookings')
     .select('id, booking_reference, customer_name, customer_phone, location_address, city_name, order_total, discount_amount, booking_type, status, payment_method, invoice_number, slot_date, created_at')
     .neq('status', 'cancelled').order('created_at', { ascending: false }).limit(3000);
   _niBookings = data || [];
+}
+
+// Products for the item dropdowns (picking one fills its price).
+function niLoadProducts() {
+  _niProducts = NI_SERVICE_ITEMS.slice();
+  getCatalogue().then(cat => {
+    _niProducts = NI_SERVICE_ITEMS.concat((cat || []).filter(p => p && p.model_name && !NI_SERVICE_ITEMS.some(x => x.model_name === p.model_name)));
+    document.querySelectorAll('#ni-items tr').forEach(niFillProductSelect);
+  });
+}
+
+// The form creates a new invoice (inv = null) or edits `inv`. While editing, the
+// invoice number and its booking stay as issued.
+function niSetMode(inv) {
+  _niEdit = inv;
+  document.getElementById('ni-title').textContent = inv ? 'Edit Invoice ' + inv.invoice_number : 'New Invoice';
+  document.getElementById('ni-save').textContent = inv ? 'Save changes' : 'Save';
+  ['ni-booking', 'ni-booking-clear', 'ni-number-gen', 'ni-number'].forEach(id => {
+    const el = document.getElementById(id); el.disabled = !!inv; el.style.opacity = inv ? '.6' : '';
+  });
+}
+
+function niLocalDateTime(iso) {
+  const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
+// Edit an invoice that has not been sent to ZATCA yet (Edit button in the list).
+async function openEditInvoice(invoiceId) {
+  if (!(await ensureSession())) return;
+  // Read it again: it may have been sent or changed since the list was loaded.
+  const { data: inv, error } = await dbAdmin.from('invoices').select('*').eq('id', invoiceId).maybeSingle();
+  if (error || !inv) { showToast('Could not open the invoice' + (error ? ': ' + error.message : ''), 'error'); return; }
+  if (!ivCanEdit(inv)) { showToast('This invoice was already sent to ZATCA — it can no longer be changed', 'error'); loadInvoices(); return; }
+
+  let booking = null, lines = [];
+  if (inv.booking_id) {
+    const { data: b, error: bErr } = await dbAdmin.from('bookings')
+      .select('id, booking_reference, customer_name, customer_phone, booking_type, status, city_name').eq('id', inv.booking_id).maybeSingle();
+    if (bErr) { showToast('Could not read the booking: ' + bErr.message, 'error'); return; }
+    booking = b;
+  }
+  const total = inv.total != null ? Number(inv.total) : null;
+  if (Array.isArray(inv.line_items) && inv.line_items.length) {
+    lines = inv.line_items.map(r => ({ d: r.description || 'Item', q: Number(r.qty) || 1, p: Number(r.unitInclVat) || 0 }));
+  } else {
+    if (inv.booking_id) {
+      const { data: bi, error: iErr } = await dbAdmin.from('booking_items').select('product_model, qty, unit_price').eq('booking_id', inv.booking_id);
+      if (iErr) { showToast('Could not read the booking items: ' + iErr.message, 'error'); return; }
+      lines = (bi || []).map(r => ({ d: r.product_model || 'Item', q: Number(r.qty) || 1, p: Number(r.unit_price) || 0 }));
+    }
+    // A service visit's items are the unit that was serviced (no charge): the
+    // line is the service itself, at the invoice total.
+    if (lines.reduce((t, l) => t + l.q * l.p, 0) <= 0) {
+      lines = [{ d: NI_SERVICE_LINE[booking?.booking_type] || (lines.length === 1 ? lines[0].d : 'Installation / Service'), q: 1, p: total != null ? total : '' }];
+    }
+  }
+
+  niSetMode(inv);
+  _niBookingId = inv.booking_id || null;
+  const set = (id, v) => { document.getElementById(id).value = v == null ? '' : v; };
+  set('ni-name', inv.customer_name); set('ni-phone', inv.customer_phone); set('ni-address', inv.buyer_address);
+  set('ni-number', inv.invoice_number); set('ni-method', inv.payment_method);
+  set('ni-b-vat', inv.buyer_vat_number); set('ni-b-idtype', inv.buyer_id_scheme); set('ni-b-idno', inv.buyer_id_number);
+  set('ni-b-street', inv.buyer_street); set('ni-b-building', inv.buyer_building_no); set('ni-b-addno', inv.buyer_additional_no);
+  set('ni-b-district', inv.buyer_district); set('ni-b-city', inv.buyer_city); set('ni-b-postal', inv.buyer_postal_code);
+  document.getElementById('ni-b2b').checked = inv.invoice_kind === 'standard';
+  niToggleB2B();
+  niCheckB2BAllowed();
+  set('ni-date', inv.issued_at ? niLocalDateTime(inv.issued_at) : '');
+  await fillWarehouseSelect('ni-warehouse', inv.warehouse_name || '');   // filled before anyone can press Save
+  sddSetText(document.getElementById('ni-booking'), booking ? niLabel(booking) : '', 'No booking (walk-in sale)');
+
+  document.getElementById('ni-items').innerHTML = '';
+  set('ni-discount', '');
+  lines.forEach(l => niAddRow(l.d, l.q, l.p));
+  const gross = niTotals().gross;
+  if (total != null && gross > total + 0.01) set('ni-discount', Math.round((gross - total) * 100) / 100);
+  niRecalc();
+  const info = document.getElementById('ni-booking-info');
+  const mismatch = total != null && gross < total - 0.01;
+  info.style.display = mismatch ? 'block' : 'none';
+  info.style.background = mismatch ? '#FEF3C7' : '';
+  info.textContent = mismatch ? `The saved invoice total is SAR ${total.toFixed(2)}, but its items add up to SAR ${gross.toFixed(2)}. Correct the item prices before saving.` : '';
+  document.getElementById('ni-error').style.display = 'none';
+  openModal('new-invoice-modal');
+  niLoadProducts();
 }
 
 function niAddRow(desc = '', qty = 1, price = '') {
@@ -10715,7 +10806,7 @@ async function niPickBooking(b) {
   const existing = allInvoices.find(x => x.booking_id === b.id);
   if (existing) {
     info.style.background = '#FEF3C7';
-    info.innerHTML += `<br>⚠️ This booking already has invoice <strong>${escB(existing.invoice_number)}</strong>. Print it from the list, or edit it from the booking's 🧾 button.`;
+    info.innerHTML += `<br>⚠️ This booking already has invoice <strong>${escB(existing.invoice_number)}</strong>. View or edit it from the Invoices list.`;
   } else {
     info.style.background = '';
   }
@@ -10778,6 +10869,8 @@ async function niCheckB2BAllowed() {
     const ctx = await loadZatcaContext();
     allowed = !!(ctx.relay && ctx.relay.onboarded && String(ctx.relay.invoiceTypes || '0100')[0] === '1');
   } catch (e) { allowed = false; }
+  // Editing a B2B invoice: never turn it into B2C because the service is unreachable.
+  if (_niEdit && _niEdit.invoice_kind === 'standard') allowed = true;
   box.disabled = !allowed;
   if (!allowed) { box.checked = false; niToggleB2B(); }
   document.getElementById('ni-b2b-locked').style.display = allowed ? 'none' : '';
@@ -10880,8 +10973,9 @@ async function saveNewInvoice(print) {
   const isB2B = document.getElementById('ni-b2b').checked && !document.getElementById('ni-b2b').disabled;
   const buyer = isB2B ? niBuyerFields() : null;
   if (isB2B) { const bi = niBuyerIssue(buyer); if (bi) return fail(bi); }
-  if (_niBookingId && allInvoices.some(x => x.booking_id === _niBookingId)) {
-    return fail('This booking already has an invoice. Edit it from the booking instead of creating a second one.');
+  const edit = _niEdit;
+  if (!edit && _niBookingId && allInvoices.some(x => x.booking_id === _niBookingId)) {
+    return fail('This booking already has an invoice. Edit that one from the Invoices list instead of creating a second one.');
   }
 
   const btns = ['ni-save', 'ni-save-print'].map(id => document.getElementById(id));
@@ -10894,12 +10988,17 @@ async function saveNewInvoice(print) {
       invoiceNo = data;
     }
     const dateVal = document.getElementById('ni-date').value;
-    const issuedAt = dateVal ? new Date(dateVal).toISOString() : new Date().toISOString();
+    // An edit that leaves the date alone keeps the exact original time (the box has no seconds).
+    const issuedAt = edit && edit.issued_at && (!dateVal || dateVal === niLocalDateTime(edit.issued_at)) ? edit.issued_at
+      : dateVal ? new Date(dateVal).toISOString() : new Date().toISOString();
 
     const cs = await loadCompanySettings();
-    const sellerName = cs.seller_name_ar || cs.seller_name_en || "SA'DA H₂O Water Purifiers";
+    // An edited invoice keeps the seller it was issued under.
+    const keepSeller = !!(edit && edit.seller_vat_number);
+    const sellerVat = keepSeller ? edit.seller_vat_number : (cs.vat_number || null);
+    const sellerName = (keepSeller && edit.seller_name) || cs.seller_name_ar || cs.seller_name_en || "SA'DA H₂O Water Purifiers";
     const qrPayload = window.SADAInvoice
-      ? window.SADAInvoice.buildQrPayload({ sellerName, vatNumber: cs.vat_number || '', timestamp: issuedAt, total: t.total, vatTotal: t.vat })
+      ? window.SADAInvoice.buildQrPayload({ sellerName, vatNumber: sellerVat || '', timestamp: issuedAt, total: t.total, vatTotal: t.vat })
       : null;
 
     const row = {
@@ -10909,23 +11008,44 @@ async function saveNewInvoice(print) {
       buyer_address: document.getElementById('ni-address').value.trim() || null,
       amount: t.net, vat_amount: t.vat, total: t.total, payment_method: method,
       issued_at: issuedAt,
-      seller_name: sellerName, seller_vat_number: cs.vat_number || null, qr_payload: qrPayload,
+      seller_name: sellerName, seller_vat_number: sellerVat, qr_payload: qrPayload,
       line_items: t.items.map(i => ({ description: i.description, qty: i.qty, unitInclVat: i.unitInclVat }))
     };
     if (isB2B) Object.assign(row, { invoice_kind: 'standard' }, buyer);
-    const { data: saved, error } = await dbAdmin.from('invoices').insert(row).select('id').single();
+    else if (edit && edit.invoice_kind === 'standard') {
+      // Changed from B2B to B2C: drop the company buyer details.
+      Object.assign(row, { invoice_kind: 'simplified', buyer_vat_number: null, buyer_id_scheme: null, buyer_id_number: null, buyer_street: null,
+        buyer_building_no: null, buyer_additional_no: null, buyer_district: null, buyer_city: null, buyer_postal_code: null, buyer_country: null });
+    }
+    let saved, error;
+    if (edit) {
+      // Number and booking never change. The filter refuses the save if ZATCA
+      // accepted the invoice while the form was open.
+      delete row.booking_id; delete row.invoice_number;
+      const r = await dbAdmin.from('invoices').update(row).eq('id', edit.id)
+        .or('einvoice_status.is.null,einvoice_status.not.in.(reported,cleared)').select('id');
+      error = r.error; saved = r.data && r.data[0];
+      if (!error && !saved) { loadInvoices(); throw new Error('Not saved: this invoice was already sent to ZATCA, so it can no longer be changed.'); }
+    } else {
+      ({ data: saved, error } = await dbAdmin.from('invoices').insert(row).select('id').single());
+    }
     if (error) {
       if (/invoice_kind|buyer_(vat|id|street|building|additional|district|city|postal|country)/i.test(error.message)) throw new Error('Run migration v127 first (adds the B2B buyer fields).');
       if (/invoices_number_uidx|duplicate key/i.test(error.message)) throw new Error(`Invoice number ${invoiceNo} is already used.`);
       if (/line_items/i.test(error.message)) throw new Error('Run migration v121 first (adds invoices.line_items).');
       throw error;
     }
-    await saveInvoiceWarehouse(saved.id, document.getElementById('ni-warehouse').value);
+    const wh = document.getElementById('ni-warehouse').value;
+    if (edit && edit.warehouse_name && !wh) {
+      const { error: whErr } = await dbAdmin.from('invoices').update({ warehouse_name: null }).eq('id', saved.id);
+      if (whErr) showToast('Invoice saved, but warehouse could not be cleared', 'error');
+    } else await saveInvoiceWarehouse(saved.id, wh);
     // Keep the booking's own invoice number in step, like completing a booking does.
-    if (_niBookingId) await dbAdmin.from('bookings').update({ invoice_number: invoiceNo }).eq('id', _niBookingId);
+    if (_niBookingId && !edit) await dbAdmin.from('bookings').update({ invoice_number: invoiceNo }).eq('id', _niBookingId);
 
-    logActivity('invoice.create', `Created ${isB2B ? 'B2B tax ' : ''}invoice ${invoiceNo} · SAR ${t.total.toFixed(2)}${_niBookingId ? '' : ' (walk-in)'}`, 'invoice', saved.id);
-    showToast(`Invoice ${invoiceNo} saved`, 'success');
+    if (edit) logActivity('invoice.edit', `Edited invoice ${invoiceNo} · SAR ${edit.total != null ? Number(edit.total).toFixed(2) : '—'} → ${t.total.toFixed(2)}`, 'invoice', saved.id);
+    else logActivity('invoice.create', `Created ${isB2B ? 'B2B tax ' : ''}invoice ${invoiceNo} · SAR ${t.total.toFixed(2)}${_niBookingId ? '' : ' (walk-in)'}`, 'invoice', saved.id);
+    showToast(`Invoice ${invoiceNo} ${edit ? 'updated' : 'saved'}`, 'success');
     closeModal('new-invoice-modal');
     // Send to ZATCA first (only when automatic submission is ON) so the invoice
     // opens with the ZATCA QR and its signed XML for the PDF/A-3.
