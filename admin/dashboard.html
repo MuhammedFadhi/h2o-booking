@@ -2108,7 +2108,19 @@
     #panel-bookings .sd-bk-filterbar .sd-date-range{ height:36px; flex:none; }
     #panel-bookings .sd-bk-filterbar .sd-date-range input[type=date]{ height:36px; }
     #panel-bookings .sd-bk-row1 > .sd-select{ flex:0 0 150px; }
-    @container (max-width:660px){
+    /* Phone-card breakpoint: the table's own column minimums sum to 1144px
+       (see below) — this threshold must be >= that, or the table would
+       render narrower than its own content and get cut, which the old
+       sideways-scroll fallback used to catch (now removed, see below). 1180
+       gives a small buffer. Using the panel's own container width (not the
+       raw window width) means this correctly accounts for the sidebar being
+       open/collapsed, which a plain viewport media query can't do — at a
+       1280px-wide window with the sidebar OPEN there's only ~950px of
+       actual panel width (260px sidebar + 24px rail margins + 48px content
+       padding eat the rest), so that specific combination lands in the
+       phone-card view below rather than a sideways-scrolling table; with
+       the sidebar collapsed, 1280px comfortably clears it. */
+    @container (max-width:1180px){
       /* Phone: search full width on top (forces a wrap), then "All time"
          (#filter-range) full width on its own row, then From–To 50/50 with
          the dash centred, then the 4 remaining filters pair up 2-per-row in
@@ -2124,19 +2136,19 @@
     }
 
     /* Table: minimum per-column widths that fill the FULL card width —
-       # /City/Schedule/Status/Sales agent/Installer/Actions are literal px
-       (stay at their minimum always); Booking/Customer/Job are percentages
-       of the table's own width, so they're the ones that grow into any
-       extra space (table-layout:fixed with mixed px+% columns divides
-       space exactly this way). The table's width is whichever is larger —
-       100% of the card, or the sum of all ten minimums (1277px) — so on a
-       narrower card it pins to that floor and .sd-scroll scrolls sideways
-       instead of squeezing any column below its minimum. Compact ~56px
-       rows, 12px padding, every cell vertically centred (native td
-       vertical-align:middle, already set by the shared .sd-ui .sd-table
-       td rule above). No vertical borders anywhere — only the existing
-       horizontal row lines. */
-    #panel-bookings .sd-bk-table{ table-layout:fixed; width:max(100%, 1277px); max-width:none; }
+       #/City/Schedule/Status/Assigned/Actions are literal px (stay at their
+       minimum always); Booking/Customer/Job are percentages of the table's
+       own width, so they're the ones that grow into any extra space
+       (table-layout:fixed with mixed px+% columns divides space exactly
+       this way). No sideways scroll and no sticky columns any more — below
+       the 1180px container breakpoint the whole panel switches to the phone
+       card layout instead (see that block), which is what now guarantees
+       nothing ever scrolls sideways or gets cut. Compact ~56px rows, 12px
+       padding, every cell vertically centred (native td vertical-
+       align:middle, already set by the shared .sd-ui .sd-table td rule
+       above). No vertical borders anywhere — only the existing horizontal
+       row lines. */
+    #panel-bookings .sd-bk-table{ table-layout:fixed; width:100%; max-width:none; }
     #panel-bookings .sd-bk-table th, #panel-bookings .sd-bk-table td{ box-sizing:border-box; padding:12px; border-left:0; border-right:0; }
     #panel-bookings .sd-bk-table tbody tr{ height:56px; }
     #panel-bookings .sd-bk-table td .sd-name{ font-size:13px; }
@@ -2151,30 +2163,28 @@
        hover/focus-reveal only (same opacity rule as before). */
     #panel-bookings .sd-bk-job-cell{ position:relative; }
     #panel-bookings .sd-bk-job-edit{ position:absolute; top:6px; right:6px; display:inline-flex; gap:2px; background:#fff; }
+    /* Assigned column: Sales agent + Installer selects stacked in one cell,
+       each with its own small muted label — same selects, same onchange
+       behaviour, just sharing one column instead of two. At least 12px
+       clear of the Actions column's first icon (the column's own 12px cell
+       padding plus the Actions column's own left edge already gives that). */
+    #panel-bookings .sd-bk-assigned-row + .sd-bk-assigned-row{ margin-top:4px; }
+    #panel-bookings .sd-bk-assigned-row > span{ display:block; font-size:10.5px; color:var(--relay-muted); margin-bottom:1px; }
+    #panel-bookings .sd-bk-assigned-row .sales-agent-btn, #panel-bookings .sd-bk-assigned-row .installer-btn{ width:100%; max-width:none; }
     #panel-bookings .sd-bk-actions{ gap:8px; }
     #panel-bookings .sd-bk-actions .sd-icon-btn{ width:26px; height:26px; flex:none; }
     /* Header row: sticky, 11px uppercase muted, same padding as the cells.
        A bounded card height turns the table's own row list into the
        scrolling box (filter bar / stat cards above stay in place), which
-       is what lets position:sticky actually hold the header in view. */
+       is what lets position:sticky actually hold the header in view. This
+       is a VERTICAL scroll only (max-height + overflow-y) — no horizontal
+       overflow is set anywhere on this element any more. */
     #panel-bookings .sd-bk-table th{ padding:12px; text-transform:uppercase; letter-spacing:.03em; position:sticky; top:0; z-index:3; background:#fff; }
-    #panel-bookings .sd-scroll{ max-height:70vh; overflow-y:auto; }
-    /* Sticky Booking (2nd column) / Actions (last column): opaque
-       background so the scrolled-under columns never show through, no
-       border line — a soft shadow appears only once .sd-scroll is
-       actually scrolled (see the scroll listener below), so nothing
-       overlaps at scroll position 0. */
-    #panel-bookings .sd-bk-table th:nth-child(2), #panel-bookings .sd-bk-table td:nth-child(2){ position:sticky; left:0; z-index:1; background:#fff; }
-    #panel-bookings .sd-bk-table th:last-child, #panel-bookings .sd-bk-table td:last-child{ position:sticky; right:0; z-index:1; background:#fff; }
-    #panel-bookings .sd-bk-table tbody tr:hover td:nth-child(2), #panel-bookings .sd-bk-table tbody tr:hover td:last-child{ background:var(--relay-subtle); }
-    #panel-bookings .sd-scroll.is-scrolled td:nth-child(2), #panel-bookings .sd-scroll.is-scrolled th:nth-child(2){ box-shadow:4px 0 8px -4px rgba(15,22,19,.15); }
-    #panel-bookings .sd-scroll.is-scrolled td:last-child, #panel-bookings .sd-scroll.is-scrolled th:last-child{ box-shadow:-4px 0 8px -4px rgba(15,22,19,.15); }
-    @container (max-width:660px){
+    #panel-bookings .sd-scroll{ max-height:70vh; overflow-y:auto; overflow-x:visible; }
+    @container (max-width:1180px){
       #panel-bookings .sd-bk-table{ table-layout:auto; width:auto; }
       #panel-bookings .sd-bk-table tbody tr{ height:auto; }
       #panel-bookings .sd-scroll{ max-height:none; overflow-y:visible; }
-      #panel-bookings .sd-bk-table th:nth-child(2), #panel-bookings .sd-bk-table td:nth-child(2),
-      #panel-bookings .sd-bk-table th:last-child, #panel-bookings .sd-bk-table td:last-child{ position:static; box-shadow:none; }
     }
     /* Job column's edit-type/edit-product pencils only show on row hover/
        focus, at 24px (vs the Actions column's always-visible 28px ones). */
@@ -2208,7 +2218,7 @@
        the Booking cell's own second line, so it needs no card line of its
        own either. Everything else re-ordered via flexbox order, two-up
        pairs via flex-basis:50%, matching the spec's 6-line card exactly. */
-    @container (max-width:660px){
+    @container (max-width:1180px){
       #bookings-table .sd-scroll{ overflow-x:visible; }
       #bookings-table table.sd-bk-table{ min-width:0 !important; width:100%; }
       #bookings-table table.sd-bk-table thead{ display:none; }
@@ -2236,10 +2246,10 @@
       #bookings-table table.sd-bk-table td[data-label="Job"]{ order:6; flex:1 1 100%; }
       #bookings-table table.sd-bk-table td[data-label="Job"]::before{ content:'Job'; display:block; font-size:11px; color:var(--relay-muted); margin-bottom:2px; }
       #panel-bookings .sd-bk-job-edit{ display:none; }
-      /* 6: Sales agent / Installer selects, 50/50. */
-      #bookings-table table.sd-bk-table td[data-label="Sales agent"], #bookings-table table.sd-bk-table td[data-label="Installer"]{ order:7; flex:1 1 calc(50% - 5px); min-width:0; }
-      #bookings-table table.sd-bk-table td[data-label="Sales agent"]::before{ content:'Sales agent'; display:block; font-size:11px; color:var(--relay-muted); margin-bottom:2px; }
-      #bookings-table table.sd-bk-table td[data-label="Installer"]::before{ content:'Installer'; display:block; font-size:11px; color:var(--relay-muted); margin-bottom:2px; }
+      /* 6: Assigned — the Agent/Installer selects, stacked (each already
+         has its own "Agent"/"Installer" label from .sd-bk-assigned-row). */
+      #bookings-table table.sd-bk-table td[data-label="Assigned"]{ order:7; flex:1 1 100%; }
+      #bookings-table table.sd-bk-table td[data-label="Assigned"] .sd-bk-assigned-row > span{ flex:0 0 56px; }
       #bookings-table .sales-agent-btn, #bookings-table .installer-btn{ max-width:none; width:100%; }
       /* 7: Actions — the two Job-edit pencils (moved here) plus the regular
          actions, all one row, right-aligned, equal 8px gaps throughout. */
@@ -6752,9 +6762,9 @@ function bookingTimeCompact(hour) {
 // jumps the page once real rows replace them.
 function bookingsSkeletonHTML() {
   const cell = (w) => `<td><div class="sd-skel" style="width:${w}"></div></td>`;
-  const row = `<tr>${cell('20px')}${cell('70%')}${cell('85%')}${cell('60%')}${cell('60%')}${cell('65%')}${cell('50%')}${cell('70%')}${cell('70%')}${cell('60%')}</tr>`;
+  const row = `<tr>${cell('20px')}${cell('70%')}${cell('85%')}${cell('60%')}${cell('60%')}${cell('65%')}${cell('50%')}${cell('70%')}${cell('70%')}</tr>`;
   return `<div class="sd-card flush"><div class="sd-scroll"><table class="sd-table sd-bk-table">
-    <colgroup><col style="width:32px"><col style="width:11.75%"><col style="width:13.31%"><col style="width:100px"><col style="width:115px"><col style="width:15.66%"><col style="width:110px"><col style="width:120px"><col style="width:120px"><col style="width:160px"></colgroup>
+    <colgroup><col style="width:32px"><col style="width:12.24%"><col style="width:14.86%"><col style="width:95px"><col style="width:112px"><col style="width:16.61%"><col style="width:105px"><col style="width:150px"><col style="width:150px"></colgroup>
     <tbody>${row.repeat(6)}</tbody>
   </table></div></div>`;
 }
@@ -6847,8 +6857,10 @@ function renderBookingsTable() {
         <div class="sd-sub sd-trunc" title="${escB(productText)}">${escB(productText)}</div>
       </td>
       <td data-label="Status">${statusHtml}</td>
-      <td data-label="Sales agent">${salesAgentDropdown(b)}</td>
-      <td data-label="Installer">${installerDropdown(b)}</td>
+      <td data-label="Assigned">
+        <div class="sd-bk-assigned-row"><span>Agent</span>${salesAgentDropdown(b)}</div>
+        <div class="sd-bk-assigned-row"><span>Installer</span>${installerDropdown(b)}</div>
+      </td>
       <td data-label="Actions">
         <span class="sd-row-actions sd-bk-job-edit-mobile">
           <button class="sd-icon-btn" onclick="editBookingType('${b.id}','${b.booking_type || ''}')" title="Edit service type" aria-label="Edit service type">${ICON_PENCIL}</button>
@@ -6868,8 +6880,8 @@ function renderBookingsTable() {
   container.innerHTML = `
     <div class="sd-card flush"><div class="sd-scroll"><table class="sd-table sd-bk-table">
       <colgroup>
-        <col style="width:32px"><col style="width:11.75%"><col style="width:13.31%"><col style="width:100px"><col style="width:115px">
-        <col style="width:15.66%"><col style="width:110px"><col style="width:120px"><col style="width:120px"><col style="width:160px">
+        <col style="width:32px"><col style="width:12.24%"><col style="width:14.86%"><col style="width:95px"><col style="width:112px">
+        <col style="width:16.61%"><col style="width:105px"><col style="width:150px"><col style="width:150px">
       </colgroup>
       <thead>
         <tr>
@@ -6880,8 +6892,7 @@ function renderBookingsTable() {
           ${thSort('Schedule', 'schedule')}
           <th>Job</th>
           ${thSort('Status', 'status')}
-          ${thSort('Sales agent', 'sales_agent')}
-          ${thSort('Installer', 'installer')}
+          ${thSort('Assigned', 'sales_agent')}
           <th>Actions</th>
         </tr>
       </thead>
@@ -6897,12 +6908,6 @@ function renderBookingsTable() {
     </div>
     </div>
   `;
-  // Sticky Booking/Actions columns show their shadow only once the card is
-  // actually scrolled sideways — nothing overlaps at scroll position 0.
-  const scrollEl = container.querySelector('.sd-scroll');
-  if (scrollEl) scrollEl.addEventListener('scroll', () => {
-    scrollEl.classList.toggle('is-scrolled', scrollEl.scrollLeft > 0);
-  });
 }
 
 // loadBookings() re-fetches silently (it's also what every filter's onchange
