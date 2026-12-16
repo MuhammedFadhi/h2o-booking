@@ -536,7 +536,12 @@
     #topnav .topnav-tab[hidden],#topnav .topnav-badge[hidden]{display:none!important}
     #topnav .topnav-caret{width:12px;height:12px;margin-left:-3px;opacity:.65;transition:transform .2s ease}
     #topnav .topnav-tab[aria-expanded="true"] .topnav-caret{transform:rotate(180deg)}
-    .topnav-pop{position:absolute;top:calc(100% + 8px);left:0;min-width:224px;padding:6px;background:#fff;border:1px solid #e7eae8;border-radius:14px;box-shadow:0 1px 2px rgba(15,22,19,.04),0 14px 34px -10px rgba(15,22,19,.22);z-index:60}
+    /* position:fixed (not absolute) — #topnav can now be an overflow-x:auto
+       scroll container (see the ".topnav{flex:0 1 auto}" fix below), which
+       would clip an absolutely-positioned popup extending past its own box.
+       Fixed positioning escapes that; topnavMenuOpen() sets real viewport
+       coordinates via getBoundingClientRect() instead of offsetLeft. */
+    .topnav-pop{position:fixed;min-width:224px;padding:6px;background:#fff;border:1px solid #e7eae8;border-radius:14px;box-shadow:0 1px 2px rgba(15,22,19,.04),0 14px 34px -10px rgba(15,22,19,.22);z-index:60}
     .topnav-pop[hidden]{display:none}
     .topnav-pop-item{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 10px;border:0;border-radius:9px;background:transparent;font:500 13px/1 'Public Sans',sans-serif;color:#0f1613;cursor:pointer;text-align:left;white-space:nowrap}
     #topnav .topnav-pop-item svg{width:16px;height:16px;color:#6b7470;flex:0 0 auto}
@@ -547,13 +552,7 @@
     @media (prefers-reduced-motion: reduce){ #topnav .topnav-caret{transition:none} }
     @container (max-width:1700px){ .topnav-tab{padding:0 10px;gap:6px} }
     @container (max-width:1440px){ .topnav-tab{padding:0 9px;gap:5px} #topnav{gap:1px} }
-    @container (max-width:1180px){
-      .topnav-tab:not([aria-current="page"]) .topnav-label{ display:none; }
-      .topnav-tab:not([aria-current="page"]){ padding:0; width:38px; justify-content:center; }
-      .topnav-tab:not([aria-current="page"]) .topnav-badge{position:absolute;top:1px;right:-2px;margin:0;box-shadow:0 0 0 2px #fff}
-      .topnav-tab:not([aria-current="page"]) .topnav-caret{display:none}
-    }
-    @container (max-width:860px){ #topnav{ display:none; } }
+    @container (max-width:850px){ #topnav{ display:none; } }
     @media (max-width:768px){ #topnav{ display:none; } }
     /* header tab bar (active tab keeps its white icon) and the Reports menu */
     #topnav .topnav-tab:not([aria-current="page"]) .nav-icon{color:var(--ic,currentColor)}
@@ -632,7 +631,6 @@
     #global-search-wrap.mobile-search-open input#global-search{ width:240px; }
     #mobile-search-btn{ display:flex; }
     @container (max-width:1700px){
-      .topbar-profile-btn > div:not(.admin-avatar-sm){ display:none; }
       .topbar-sub{ display:none; }
     }
     @container (max-width:1180px){
@@ -703,7 +701,6 @@
     #topbar-actions:empty{display:none}
     .topbar-icon-btn.is-on{background:#eef1f8;color:#1D3566}
     .topbar-profile-btn{height:38px;padding:3px 12px 3px 3px;box-sizing:border-box}
-    @container (max-width:1700px){ .topbar-profile-btn{padding:3px} }
 
     .topbar-welcome{gap:8px}
     .topbar-welcome .avatar{width:34px;height:34px;font-size:12.5px}
@@ -2094,6 +2091,56 @@
     .sd-ui .sd-table th.sortb .sortb-ic{ display:inline-block; width:12px; height:12px; vertical-align:-2px; margin-left:2px; transition:transform .15s; }
     .sd-ui .sd-table th.sortb.active.desc .sortb-ic{ transform:rotate(180deg); }
     .sd-ui .sd-table th.sortb:not(.active) .sortb-ic{ opacity:.35; }
+
+    /* ============================================================
+       All Bookings — layout-only pass (#panel-bookings scoped, so
+       nothing else sharing the .sd-ui kit is affected). No column,
+       filter, button, pill, icon or field added/removed; only
+       reordered, resized and aligned.
+       ============================================================ */
+    /* Filter bar: one card, two rows, aligned to the table card's own
+       left/right edges (same 16px inset as .sd-card). */
+    #panel-bookings .sd-bk-filterbar{ background:#fff; border-radius:20px; box-shadow:var(--shadow-sm); padding:14px 16px; margin-bottom:12px; display:flex; flex-direction:column; gap:8px; }
+    #panel-bookings .sd-bk-frow{ display:flex; align-items:center; gap:8px; flex-wrap:nowrap; }
+    #panel-bookings .sd-bk-row2 > *{ flex:1 1 0; min-width:0; }
+    #panel-bookings .sd-bk-filterbar .sd-search{ height:36px; flex:1 1 auto; max-width:none; }
+    #panel-bookings .sd-bk-filterbar select.sd-select{ height:36px; min-width:0; max-width:none; }
+    #panel-bookings .sd-bk-filterbar .sd-date-range{ height:36px; flex:none; }
+    #panel-bookings .sd-bk-filterbar .sd-date-range input[type=date]{ height:36px; }
+    #panel-bookings .sd-bk-row1 > .sd-select{ flex:0 0 150px; }
+    @container (max-width:660px){
+      #panel-bookings .sd-bk-frow{ flex-direction:column; align-items:stretch; }
+      #panel-bookings .sd-bk-row1 > .sd-select{ flex:1 1 100%; width:100%; }
+      #panel-bookings .sd-bk-filterbar .sd-date-range{ width:100%; flex-wrap:wrap; height:auto; row-gap:4px; }
+      #panel-bookings .sd-bk-filterbar .sd-date-range input[type=date]{ flex:1 1 120px; min-width:0; width:auto; }
+    }
+
+    /* Table: fixed, balanced columns; compact ~56px rows, 12px padding,
+       every cell vertically centred (native td vertical-align:middle,
+       already set by the shared .sd-ui .sd-table td rule above).
+       Horizontal scroll lives INSIDE the card (never hides a column);
+       Booking and Actions stay put while the middle columns scroll. */
+    #panel-bookings .sd-bk-table{ table-layout:fixed; }
+    #panel-bookings .sd-bk-table th, #panel-bookings .sd-bk-table td{ box-sizing:border-box; padding:12px; }
+    #panel-bookings .sd-bk-table tbody tr{ height:56px; }
+    #panel-bookings .sd-bk-table td .sd-name{ font-size:13px; }
+    #panel-bookings .sd-bk-table td .sd-sub{ font-size:12px; }
+    #panel-bookings .sd-bk-table td.sd-bk-job-cell .sd-sub{ max-width:none; white-space:nowrap; }
+    #panel-bookings .sd-bk-job-line1{ display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
+    #panel-bookings .sd-bk-job-edit{ display:inline-flex; gap:2px; }
+    #panel-bookings .sd-bk-actions{ gap:4px; }
+    #panel-bookings .sd-bk-actions .sd-icon-btn{ width:26px; height:26px; flex:none; }
+    /* Header row: sticky, 11px uppercase muted, same padding as the cells.
+       A bounded card height turns the table's own row list into the
+       scrolling box (filter bar / stat cards above stay in place), which
+       is what lets position:sticky actually hold the header in view. */
+    #panel-bookings .sd-bk-table th{ padding:12px; text-transform:uppercase; letter-spacing:.03em; position:sticky; top:0; z-index:2; }
+    #panel-bookings .sd-scroll{ max-height:70vh; overflow-y:auto; }
+    @container (max-width:660px){
+      #panel-bookings .sd-bk-table{ table-layout:auto; }
+      #panel-bookings .sd-bk-table tbody tr{ height:auto; }
+      #panel-bookings .sd-scroll{ max-height:none; overflow-y:visible; }
+    }
     /* Job column's edit-type/edit-product pencils only show on row hover/
        focus, at 24px (vs the Actions column's always-visible 28px ones). */
     .sd-ui .sd-table td[data-label="Job"] .sd-row-actions{ opacity:0; transition:opacity .15s; }
@@ -2157,7 +2204,7 @@
       #bookings-table table.sd-bk-table{ min-width:0 !important; width:100%; }
       #bookings-table table.sd-bk-table thead{ display:none; }
       #bookings-table table.sd-bk-table, #bookings-table table.sd-bk-table tbody{ display:block; }
-      #bookings-table table.sd-bk-table tr{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; background:#fff; border-radius:16px; padding:14px; margin-bottom:10px; box-shadow:inset 0 0 0 1px var(--relay-border); height:auto; }
+      #bookings-table table.sd-bk-table tr{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:#fff; border-radius:16px; padding:12px; margin-bottom:10px; box-shadow:inset 0 0 0 1px var(--relay-border); height:auto; }
       #bookings-table table.sd-bk-table td{ display:block; position:static !important; background:none !important; box-shadow:none !important; padding:0 !important; border:0 !important; text-align:left !important; }
       #bookings-table table.sd-bk-table td[data-label="#"]{ display:none; }
       #bookings-table table.sd-bk-table td[data-label="Booking"]{ order:1; flex:1 1 auto; min-width:0; }
@@ -2581,33 +2628,17 @@
        ============================================================ */
     .topbar { background: transparent; border-bottom: 0; box-shadow: none; }
     .topbar-brand-stack { display: none; }
-    /* The profile chip's name/role previously disappeared under a 1700px
-       CONTAINER width (i.e. almost always, once the sidebar takes its own
-       share) — the reference (and this fix) keeps name + role visible at
-       normal desktop/tablet widths; only true phone (<=768px, untouched
-       below) hides them. */
-    @container (max-width: 1700px) { .topbar-profile-btn > div:not(.admin-avatar-sm) { display: block; } }
     .topbar-titles { display: flex; flex-direction: column; gap: 1px; }
     .topbar-titles #topbar-title { order: 1; }
     .topbar-titles #topbar-eyebrow { order: 2; font-size: 11px; font-weight: 600; }
     .topbar-titles .topbar-crumb-sep, .topbar-titles #topbar-sub { display: none; }
     .topbar-right { background: #fff; }
-    /* Tabs always show icon + label; the pill scrolls sideways instead of
-       shrinking tabs to icon-only when it doesn't fit. */
-    .topnav { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-    .topnav::-webkit-scrollbar { display: none; }
-    @container (max-width: 1180px) {
-      .topnav-tab:not([aria-current="page"]) .topnav-label { display: inline; }
-      .topnav-tab:not([aria-current="page"]) { padding: 0 9px; width: auto; justify-content: flex-start; }
-      .topnav-tab:not([aria-current="page"]) .topnav-badge { position: static; margin-left: 2px; box-shadow: none; }
-      .topnav-tab:not([aria-current="page"]) .topnav-caret { display: inline-block; }
-    }
     /* Search: an always-visible inline pill (not an icon-triggered popover)
        at desktop/tablet widths; unchanged (icon + popover) below 768px. */
     @media (min-width: 769px) {
       #mobile-search-btn { display: none; }
       .search-anchor { position: relative; }
-      #global-search-wrap { display: block; position: relative; top: auto; right: auto; background: none; border: 0; box-shadow: none; padding: 0; }
+      #global-search-wrap, #global-search-wrap.mobile-search-open { display: block; position: relative; top: auto; right: auto; background: none; border: 0; box-shadow: none; padding: 0; z-index: auto; }
       #global-search-wrap #global-results { right: auto; left: 0; }
     }
 
@@ -2615,16 +2646,70 @@
        Navbar fix (title truncation / profile chip / icon-btn parity).
        Style only — no tabs, menu items or logic changed.
        ============================================================ */
-    /* 1) Title column sizes to its own text instead of the 1fr track
-       that let it shrink to 0 and clip ("Dashboarc"). The centre tab
-       pill is now the column that shrinks/scrolls (it already supports
-       horizontal scroll from the layout fix above). */
-    @media (min-width: 769px) { .topbar { grid-template-columns: max-content minmax(0, 1fr) max-content; } }
-    @media (max-width: 768px) { .topbar { grid-template-columns: max-content minmax(0, 1fr); } }
-    .topbar-left { min-width: max-content; overflow: visible; }
-    .topbar-titles { min-width: max-content; }
-    .topbar-title { overflow: visible; text-overflow: clip; }
-    .topbar-eyebrow { overflow: visible; text-overflow: clip; }
+    /* 1) Responsive row. Title and tabs keep their full size; the right-hand
+       controls give way as the bar narrows, in the steps below. The tab pill
+       must stay overflow:visible — any scroll/clip on it also clips the
+       Reports dropdown, which is positioned inside it. */
+    .topbar { display: flex; gap: 12px; }
+    .topbar-left { flex: none; overflow: visible; }
+    /* flex-shrink:1 (not none) + min-width:0 so .topnav shrinks into its
+       own overflow-x:auto scroll once the bar is too narrow for every tab
+       (e.g. "Reports" clipped at 1440px before this) instead of overflowing
+       past its siblings; margin-inline:auto still centres it when there's
+       slack. Nothing else about the navbar changes. */
+    .topnav { flex: 0 1 auto; min-width: 0; margin-inline: auto; }
+    .topbar-right { flex: 0 1 auto; min-width: 0; margin-left: auto; }
+    .topbar-right > * { flex: none; }
+
+    /* Profile button: exactly as wide as avatar + name/role + arrow. */
+    .topbar-profile-btn { gap: 7px; padding: 4px 6px 4px 4px; }
+    .topbar-profile-btn .admin-avatar-sm { width: 28px; height: 28px; }
+    .topbar-profile-text { max-width: 140px; text-align: left; line-height: 1.3; }
+    .topbar-profile-text > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #profile-name-label { font-weight: 600; font-size: 12.5px; color: var(--deep); }
+    #profile-role-label { font-size: 10.5px; color: var(--muted); }
+    .topbar-profile-caret { width: 10px; height: 10px; margin-left: -3px; flex: none; color: var(--muted); }
+    /* Its menu: as wide as its longest line, not a fixed 240px. */
+    .topbar-profile-menu { width: max-content; min-width: 0; max-width: min(260px, calc(100vw - 32px)); }
+
+    /* Steps, by the bar's own width (so collapsing the sidebar counts too).
+       Each one is sized for the longest page title plus both tab badges:
+         over 1165px   everything; search flexes between 124 and 220px
+         under 1165px  search becomes an icon that opens the same box
+         under 1070px  profile becomes avatar + arrow (name/role hide)
+         under 985px   tabs tighten up
+         under 940px   tabs drop their labels, icons stay (title/aria-label
+                        tooltips already on every .topnav-tab button) —
+                        active tab keeps its filled indicator either way
+         under 850px   tabs hidden (sidebar covers them), all else returns */
+    @media (min-width: 769px) {
+      .topbar-right > .search-anchor { flex: 0 1 auto; width: 220px; min-width: 124px; }
+      #global-search-wrap, #global-search-wrap.mobile-search-open { flex: 1 1 auto; min-width: 0; }
+      #global-search-wrap input#global-search { width: 100% !important; }
+      @container (min-width: 850.02px) and (max-width: 1165px) {
+        .topbar-right > .search-anchor { flex: none; width: auto; min-width: 0; }
+        #mobile-search-btn { display: flex; }
+        #global-search-wrap { display: none; }
+        #global-search-wrap.mobile-search-open { display: block; position: absolute; top: calc(100% + 10px); right: 0; width: 360px; padding: 12px; z-index: 250; background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 16px 36px rgba(15,23,42,.16); }
+        #global-search-wrap.mobile-search-open > svg { left: 24px !important; }
+        #global-search-wrap #global-results { left: auto; right: 0; }
+      }
+      @container (min-width: 850.02px) and (max-width: 1070px) {
+        .topbar-profile-text { display: none; }
+        .topbar-profile-caret { margin-left: -2px; }
+      }
+      @container (max-width: 985px) { .topnav-tab { padding: 0 7px; gap: 4px; font-size: 12px; } }
+      @container (max-width: 940px) { .topnav-tab { padding: 0 9px; } #topnav .topnav-tab .topnav-label { display: none; } }
+    }
+    @media (max-width: 768px) {
+      /* Phones: avatar only, and a long title shortens with "…" instead of
+         running underneath the controls. */
+      .topbar-left { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+      .topbar-right { flex: none; }
+      .topbar-profile-btn { height: 36px; padding: 4px; }
+      .topbar-profile-text, .topbar-profile-caret { display: none; }
+      #global-search-wrap > svg { left: 24px !important; }
+    }
 
     /* 2) Row-spacing / bell: identical plain 36px circles. The active
        (compact-rows-on) state now reuses the same hover tone instead of
@@ -2806,14 +2891,14 @@
       </button>
       <div class="topbar-divider" aria-hidden="true"></div>
       <div class="topbar-profile">
-        <button class="topbar-profile-btn" onclick="toggleProfileMenu()" aria-haspopup="true">
+        <button class="topbar-profile-btn" onclick="toggleProfileMenu()" aria-haspopup="true" aria-label="Profile menu" title="Profile menu">
           <div class="admin-avatar-sm">A</div>
-          <div style="text-align:left;">
-            <div style="font-weight:600; font-size:13px; color:var(--deep); line-height:1.3;" id="profile-name-label">—</div>
-            <div style="font-size:11px; color:var(--muted); line-height:1.3;" id="profile-role-label">Administrator</div>
+          <div class="topbar-profile-text">
+            <div id="profile-name-label">—</div>
+            <div id="profile-role-label">Administrator</div>
           </div>
           <div id="admin-email" style="display:none;">—</div>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted); flex-shrink:0;"><path d="m6 9 6 6 6-6"/></svg>
+          <svg class="topbar-profile-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div class="topbar-profile-menu" id="topbar-profile-menu">
           <div class="pm-header">
@@ -3017,24 +3102,12 @@
         </a>
       </div>
 
-      <div class="sd-toolbar sd-bk-toolbar">
-        <span class="sd-bk-fgroup">
-          <span class="sd-search" style="flex:1 1 220px;max-width:340px;">
+      <div class="sd-bk-filterbar">
+        <div class="sd-bk-frow sd-bk-row1">
+          <span class="sd-search">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0"/><path d="M21 21l-6-6"/></svg>
             <input type="text" id="search-bookings" placeholder="Search by name or phone..." oninput="loadBookings()">
           </span>
-          <select class="sd-select" id="filter-status" onchange="loadBookings()">
-            <option value="">All statuses</option>
-            <option value="upcoming">Upcoming</option>
-            <option value="in_progress">In progress</option>
-            <option value="pending">Pending (upcoming + in progress)</option>
-            <option value="installed">Installed</option>
-            <option value="serviced">Serviced</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-        </span>
-        <span class="sd-bk-fgroup">
           <select class="sd-select" id="filter-range" onchange="loadBookings()" title="Show bookings within a time window">
             <option value="today">Today</option>
             <option value="month">Next 30 days</option>
@@ -3048,10 +3121,17 @@
             <span>–</span>
             <input type="date" id="filter-date-to" onchange="loadBookings()" title="To date">
           </span>
-        </span>
-        <span class="sd-bk-fgroup">
-          <select class="sd-select" id="filter-city" onchange="loadBookings()">
-            <option value="">All cities</option>
+        </div>
+        <div class="sd-bk-frow sd-bk-row2">
+          <select class="sd-select" id="filter-status" onchange="loadBookings()">
+            <option value="">All statuses</option>
+            <option value="upcoming">Upcoming</option>
+            <option value="in_progress">In progress</option>
+            <option value="pending">Pending (upcoming + in progress)</option>
+            <option value="installed">Installed</option>
+            <option value="serviced">Serviced</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
           </select>
           <select class="sd-select" id="filter-type" onchange="loadBookings()">
             <option value="">All job types</option>
@@ -3064,15 +3144,18 @@
             <option value="relocation">Relocation</option>
             <option value="inspection">Inspection</option>
           </select>
+          <select class="sd-select" id="filter-city" onchange="loadBookings()">
+            <option value="">All cities</option>
+          </select>
           <select class="sd-select" id="filter-installer" onchange="loadBookings()">
             <option value="">All installers</option>
             <option value="unassigned">Unassigned</option>
           </select>
-        </span>
-        <button class="sd-btn ghost sm" onclick="refreshBookings()" title="Refresh with current filters" style="display:none;">
-          <svg class="sd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2M20 19v-4h-4"/></svg>
-          Refresh
-        </button>
+          <button class="sd-btn ghost sm" onclick="refreshBookings()" title="Refresh with current filters" style="display:none;">
+            <svg class="sd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2M20 19v-4h-4"/></svg>
+            Refresh
+          </button>
+        </div>
       </div>
       <div id="bookings-table">
         <div class="loading"><div class="spinner"></div> Loading bookings...</div>
@@ -5847,7 +5930,7 @@ document.addEventListener('click', (e) => {
   if (!e.target.closest('.topbar-profile')) document.getElementById('topbar-profile-menu')?.classList.remove('show');
 });
 
-// Mobile-only: the search box becomes this icon button (see the ≤768px CSS);
+// Phones and narrower desktops: the search box becomes this icon button;
 // it just reveals the exact same input/#global-results, nothing duplicated.
 function toggleMobileSearch() {
   const wrap = document.getElementById('global-search-wrap');
@@ -5857,7 +5940,6 @@ function toggleMobileSearch() {
   if (open) document.getElementById('global-search').focus();
 }
 document.addEventListener('click', (e) => {
-  if (window.innerWidth > 768) return;
   if (!e.target.closest('#global-search-wrap') && !e.target.closest('#mobile-search-btn')) {
     document.getElementById('global-search-wrap')?.classList.remove('mobile-search-open');
     document.getElementById('mobile-search-btn')?.setAttribute('aria-expanded', 'false');
@@ -6061,10 +6143,12 @@ function topnavMenuOpen(tab, focusFirst) {
   if (!nav || !pop) return;
   topnavMenuClose();
   pop.hidden = false;
-  let left = tab.offsetLeft;
-  const over = nav.getBoundingClientRect().left + left + pop.offsetWidth - (window.innerWidth - 12);
+  const tabRect = tab.getBoundingClientRect();
+  pop.style.top = `${tabRect.bottom + 8}px`;
+  let left = tabRect.left;
+  const over = left + pop.offsetWidth - (window.innerWidth - 12);
   if (over > 0) left -= over;
-  pop.style.left = `${left}px`;
+  pop.style.left = `${Math.max(12, left)}px`;
   tab.setAttribute('aria-expanded', 'true');
   if (focusFirst) pop.querySelector('.topnav-pop-item:not([hidden])')?.focus();
 }
@@ -6218,6 +6302,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }));
   document.addEventListener('click', (e) => { if (!e.target.closest('#topnav')) topnavMenuClose(); });
   window.addEventListener('resize', () => topnavMenuClose());
+  // #topnav can now scroll sideways (see ".topnav{flex:0 1 auto}") — the
+  // Reports popup is position:fixed with coordinates computed at open time,
+  // so close it on scroll instead of letting it go stale.
+  nav.addEventListener('scroll', () => topnavMenuClose());
   new ResizeObserver(topnavSync).observe(nav);
 });
 
@@ -6637,9 +6725,9 @@ function bookingTimeCompact(hour) {
 // jumps the page once real rows replace them.
 function bookingsSkeletonHTML() {
   const cell = (w) => `<td><div class="sd-skel" style="width:${w}"></div></td>`;
-  const row = `<tr>${cell('20px')}${cell('70%')}${cell('85%')}${cell('60%')}${cell('60%')}${cell('50%')}${cell('65%')}${cell('70%')}${cell('70%')}${cell('60%')}</tr>`;
+  const row = `<tr>${cell('20px')}${cell('70%')}${cell('85%')}${cell('60%')}${cell('60%')}${cell('65%')}${cell('50%')}${cell('70%')}${cell('70%')}${cell('60%')}</tr>`;
   return `<div class="sd-card flush"><div class="sd-scroll"><table class="sd-table sd-bk-table">
-    <colgroup><col style="width:32px"><col style="width:160px"><col style="width:170px"><col style="width:110px"><col style="width:95px"><col style="width:110px"><col style="width:170px"><col style="width:115px"><col style="width:135px"><col style="width:140px"></colgroup>
+    <colgroup><col style="width:30px"><col style="width:140px"><col style="width:160px"><col style="width:80px"><col style="width:95px"><col style="width:155px"><col style="width:100px"><col style="width:115px"><col style="width:115px"><col style="width:140px"></colgroup>
     <tbody>${row.repeat(6)}</tbody>
   </table></div></div>`;
 }
@@ -6693,9 +6781,8 @@ function renderBookingsTable() {
                ${b.status === 'installed' ? `<button class="sd-icon-btn" onclick="adminUndoComplete('${b.id}')" title="Reopen — resets to upcoming and lets the installer redo the inspection report" aria-label="Reopen">${ICON_UNDO}</button>` : ''}`}
           ${b.status !== 'cancelled' && b.status !== 'completed' ? `<button class="sd-icon-btn danger" onclick="releaseSlot('${b.id}','${b.slot_id}')" title="Release slot" aria-label="Release slot">${ICON_XCIRCLE}</button>` : ''}
           <button class="sd-icon-btn danger" onclick="deleteBookingPermanently('${b.id}','${b.customer_name}','${b.booking_reference}')" title="Delete permanently" aria-label="Delete permanently">${ICON_TRASH}</button>`;
-    // New order: # · Booking · Customer · Schedule · Status · Job · City ·
-    // Sales agent · Installer · Actions — Status moved next to Schedule so
-    // it's visible without scrolling right. Every <td> wraps its content in
+    // Column order: # · Booking · Customer · City · Schedule · Job · Status ·
+    // Sales agent · Installer · Actions. Every <td> wraps its content in
     // a span/div instead of carrying display/truncation classes itself
     // (a <td class="sd-trunc"> used to switch the cell to display:block,
     // breaking its own vertical centring — that was the "Created by"
@@ -6720,21 +6807,23 @@ function renderBookingsTable() {
         <div class="sd-name">${sdDate(b.slot_date)}</div>
         <div class="sd-sub">${bookingTimeCompact(b.slot_hour)}</div>
       </td>
-      <td data-label="Status">${statusHtml}</td>
-      <td data-label="Job">
-        <span class="sd-pill ${bookingTypeTone(b.booking_type)}">${bookingJobLabel(b.booking_type)}</span>
-        <div class="sd-sub" style="max-width:150px;white-space:normal;" title="${escB(productText)}">${escB(productText)}</div>
-        <div class="sd-row-actions" style="display:flex;gap:2px;margin-top:2px;">
-          <button class="sd-icon-btn" onclick="editBookingType('${b.id}','${b.booking_type || ''}')" title="Edit service type" aria-label="Edit service type">${ICON_PENCIL}</button>
-          <button class="sd-icon-btn" onclick="editBookingProduct('${b.id}')" title="Edit product" aria-label="Edit product">${ICON_PENCIL}</button>
+      <td data-label="Job" class="sd-bk-job-cell">
+        <div class="sd-bk-job-line1">
+          <span class="sd-pill ${bookingTypeTone(b.booking_type)}">${bookingJobLabel(b.booking_type)}</span>
+          ${b.promo_code ? (() => { const pc = W.colorForCode(b.promo_code); return `<span class="sd-pill" style="color:${pc.fg};background:${pc.bg};" title="${b.discount_amount ? `− SAR ${Number(b.discount_amount).toLocaleString('en-US')}` : 'Promo applied'}">${escB(b.promo_code)}</span>`; })() : ''}
+          ${(window.ACCESS.owner && b.order_total == null && b.status !== 'cancelled') ? `<span class="sd-pill" style="color:#92400E;background:#FEF3C7;" title="No charge set yet for this visit">Charge pending</span>` : ''}
+          <span class="sd-row-actions sd-bk-job-edit">
+            <button class="sd-icon-btn" onclick="editBookingType('${b.id}','${b.booking_type || ''}')" title="Edit service type" aria-label="Edit service type">${ICON_PENCIL}</button>
+            <button class="sd-icon-btn" onclick="editBookingProduct('${b.id}')" title="Edit product" aria-label="Edit product">${ICON_PENCIL}</button>
+          </span>
         </div>
-        ${b.promo_code ? (() => { const pc = W.colorForCode(b.promo_code); return `<span class="sd-pill" style="color:${pc.fg};background:${pc.bg};margin-top:2px;" title="${b.discount_amount ? `− SAR ${Number(b.discount_amount).toLocaleString('en-US')}` : 'Promo applied'}">${escB(b.promo_code)}</span>`; })() : ''}
-        ${(window.ACCESS.owner && b.order_total == null && b.status !== 'cancelled') ? `<span class="sd-pill" style="color:#92400E;background:#FEF3C7;margin-top:2px;" title="No charge set yet for this visit">Charge pending</span>` : ''}
+        <div class="sd-sub sd-trunc" title="${escB(productText)}">${escB(productText)}</div>
       </td>
+      <td data-label="Status">${statusHtml}</td>
       <td data-label="Sales agent">${salesAgentDropdown(b)}</td>
       <td data-label="Installer">${installerDropdown(b)}</td>
       <td data-label="Actions">
-        <div class="sd-row-actions" style="display:flex;gap:2px;flex-wrap:nowrap;justify-content:flex-end;">${actionsHtml}</div>
+        <div class="sd-row-actions sd-bk-actions" style="display:flex;gap:4px;flex-wrap:nowrap;justify-content:flex-end;">${actionsHtml}</div>
       </td>
     </tr>
   `; }).join('');
@@ -6748,8 +6837,8 @@ function renderBookingsTable() {
   container.innerHTML = `
     <div class="sd-card flush"><div class="sd-scroll"><table class="sd-table sd-bk-table">
       <colgroup>
-        <col style="width:32px"><col style="width:160px"><col style="width:170px"><col style="width:110px"><col style="width:95px">
-        <col style="width:110px"><col style="width:170px"><col style="width:115px"><col style="width:135px"><col style="width:140px">
+        <col style="width:30px"><col style="width:140px"><col style="width:160px"><col style="width:80px"><col style="width:95px">
+        <col style="width:155px"><col style="width:100px"><col style="width:115px"><col style="width:115px"><col style="width:140px">
       </colgroup>
       <thead>
         <tr>
@@ -6758,8 +6847,8 @@ function renderBookingsTable() {
           ${thSort('Customer', 'customer')}
           ${thSort('City', 'city')}
           ${thSort('Schedule', 'schedule')}
-          ${thSort('Status', 'status')}
           <th>Job</th>
+          ${thSort('Status', 'status')}
           ${thSort('Sales agent', 'sales_agent')}
           ${thSort('Installer', 'installer')}
           <th>Actions</th>
