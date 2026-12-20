@@ -7378,7 +7378,11 @@ async function openNewInvoice() {
   openModal('new-invoice-modal');
 
   niLoadProducts();
-  // Recent bookings for the picker (newest first).
+  await niLoadBookings();
+}
+
+// Recent bookings for the picker (newest first).
+async function niLoadBookings() {
   const { data } = await dbAdmin.from('bookings')
     .select('id, booking_reference, customer_name, customer_phone, location_address, city_name, order_total, discount_amount, booking_type, status, payment_method, invoice_number, slot_date, created_at')
     .neq('status', 'cancelled').order('created_at', { ascending: false }).limit(3000);
@@ -7395,12 +7399,12 @@ function niLoadProducts() {
 }
 
 // The form creates a new invoice (inv = null) or edits `inv`. While editing, the
-// invoice number and its booking stay as issued.
+// invoice number stays as issued.
 function niSetMode(inv) {
   _niEdit = inv;
   document.getElementById('ni-title').textContent = inv ? 'Edit Invoice ' + inv.invoice_number : 'New Invoice';
   document.getElementById('ni-save').textContent = inv ? 'Save changes' : 'Save';
-  ['ni-booking', 'ni-booking-clear', 'ni-number-gen', 'ni-number'].forEach(id => {
+  ['ni-number-gen', 'ni-number'].forEach(id => {
     const el = document.getElementById(id); el.disabled = !!inv; el.style.opacity = inv ? '.6' : '';
   });
 }
@@ -7470,6 +7474,7 @@ async function openEditInvoice(invoiceId) {
   document.getElementById('ni-error').style.display = 'none';
   openModal('new-invoice-modal');
   niLoadProducts();
+  await niLoadBookings();
 }
 
 function niAddRow(desc = '', qty = 1, price = '') {
@@ -7579,6 +7584,8 @@ function niOpenBookingPicker(btn) {
 
 async function niPickBooking(b) {
   if (!b) return;
+  // Editing: choosing the booking it already has must not reset what was typed.
+  if (_niEdit && b.id === _niBookingId) return;
   _niBookingId = b.id;
   sddSetText(document.getElementById('ni-booking'), niLabel(b), 'Select a booking…');
   const info = document.getElementById('ni-booking-info');
@@ -7586,7 +7593,7 @@ async function niPickBooking(b) {
   info.innerHTML = `Linked to booking <strong>${escB(b.booking_reference || '')}</strong> · ${escB(b.status || '')}${b.city_name ? ' · ' + escB(b.city_name) : ''}`;
 
   // An invoice already on this booking? Then don't make a second one.
-  const existing = allInvoices.find(x => x.booking_id === b.id);
+  const existing = allInvoices.find(x => x.booking_id === b.id && x.id !== _niEdit?.id);
   if (existing) {
     info.style.background = '#FEF3C7';
     info.innerHTML += `<br>⚠️ This booking already has invoice <strong>${escB(existing.invoice_number)}</strong>. View or edit it from the Invoices list.`;
@@ -7757,7 +7764,8 @@ async function saveNewInvoice(print) {
   const buyer = isB2B ? niBuyerFields() : null;
   if (isB2B) { const bi = niBuyerIssue(buyer); if (bi) return fail(bi); }
   const edit = _niEdit;
-  if (!edit && _niBookingId && allInvoices.some(x => x.booking_id === _niBookingId)) {
+  const bookingId = _niBookingId;
+  if (bookingId && allInvoices.some(x => x.booking_id === bookingId && x.id !== edit?.id)) {
     return fail('This booking already has an invoice. Edit that one from the Invoices list instead of creating a second one.');
   }
 
@@ -7785,7 +7793,7 @@ async function saveNewInvoice(print) {
       : null;
 
     const row = {
-      booking_id: _niBookingId, invoice_number: invoiceNo,
+      booking_id: bookingId, invoice_number: invoiceNo,
       customer_name: name,
       customer_phone: document.getElementById('ni-phone').value.trim() || null,
       buyer_address: document.getElementById('ni-address').value.trim() || null,
@@ -7802,9 +7810,15 @@ async function saveNewInvoice(print) {
     }
     let saved, error;
     if (edit) {
-      // Number and booking never change. The filter refuses the save if ZATCA
-      // accepted the invoice while the form was open.
-      delete row.booking_id; delete row.invoice_number;
+      // Moved to another booking? Check the database too: one invoice per booking.
+      if (bookingId && bookingId !== edit.booking_id) {
+        const { data: other, error: oErr } = await dbAdmin.from('invoices').select('id, invoice_number').eq('booking_id', bookingId);
+        if (oErr) throw oErr;
+        if (other && other.length) throw new Error(`This booking already has invoice ${other[0].invoice_number}.`);
+      }
+      // The number never changes. The filter refuses the save if ZATCA accepted
+      // the invoice while the form was open.
+      delete row.invoice_number;
       const r = await dbAdmin.from('invoices').update(row).eq('id', edit.id)
         .or('einvoice_status.is.null,einvoice_status.not.in.(reported,cleared)').select('id');
       error = r.error; saved = r.data && r.data[0];
@@ -7824,10 +7838,19 @@ async function saveNewInvoice(print) {
       if (whErr) showToast('Invoice saved, but warehouse could not be cleared', 'error');
     } else await saveInvoiceWarehouse(saved.id, wh);
     // Keep the booking's own invoice number in step, like completing a booking does.
-    if (_niBookingId && !edit) await dbAdmin.from('bookings').update({ invoice_number: invoiceNo }).eq('id', _niBookingId);
+    if (!edit) {
+      if (bookingId) await dbAdmin.from('bookings').update({ invoice_number: invoiceNo }).eq('id', bookingId);
+    } else if (bookingId !== (edit.booking_id || null)) {
+      // The invoice moved: free the old booking (it goes back to Pending) and mark the new one.
+      const res = [];
+      if (edit.booking_id) res.push(await dbAdmin.from('bookings').update({ invoice_number: null, invoiced_at: null }).eq('id', edit.booking_id).eq('invoice_number', invoiceNo));
+      if (bookingId) res.push(await dbAdmin.from('bookings').update({ invoice_number: invoiceNo }).eq('id', bookingId));
+      const bad = res.find(r => r.error);
+      if (bad) showToast('Invoice saved, but the booking could not be updated: ' + bad.error.message, 'error');
+    }
 
-    if (edit) logActivity('invoice.edit', `Edited invoice ${invoiceNo} · SAR ${edit.total != null ? Number(edit.total).toFixed(2) : '—'} → ${t.total.toFixed(2)}`, 'invoice', saved.id);
-    else logActivity('invoice.create', `Created ${isB2B ? 'B2B tax ' : ''}invoice ${invoiceNo} · SAR ${t.total.toFixed(2)}${_niBookingId ? '' : ' (walk-in)'}`, 'invoice', saved.id);
+    if (edit) logActivity('invoice.edit', `Edited invoice ${invoiceNo} · SAR ${edit.total != null ? Number(edit.total).toFixed(2) : '—'} → ${t.total.toFixed(2)}${bookingId !== (edit.booking_id || null) ? ' · booking changed' : ''}`, 'invoice', saved.id);
+    else logActivity('invoice.create', `Created ${isB2B ? 'B2B tax ' : ''}invoice ${invoiceNo} · SAR ${t.total.toFixed(2)}${bookingId ? '' : ' (walk-in)'}`, 'invoice', saved.id);
     showToast(`Invoice ${invoiceNo} ${edit ? 'updated' : 'saved'}`, 'success');
     closeModal('new-invoice-modal');
     // Send to ZATCA first (only when automatic submission is ON) so the invoice
