@@ -497,7 +497,7 @@ SADA.InspectionReport = (function () {
       </div>
       <div id="ir-unit-note" style="display:none;font-size:12.5px;color:#3730A3;background:#E0E7FF;border-radius:8px;padding:10px 12px;margin-top:10px;"></div>`;
 
-    const isRelocation = jt === 'relocation';
+    const isRelocation = jt === 'relocation' || (b.extra_services || []).includes('relocation');   // v144: may be a second service
     const isAdminBooking = b.created_by === 'admin' || isRelocation;
     const location = `
       <div id="ir-loc-note" style="font-size:12px;color:var(--ir-muted);margin-bottom:10px;">${

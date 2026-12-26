@@ -830,6 +830,7 @@
   <div class="side-group-title"><span>Booking</span></div>
   <button class="side-link" id="side-new" type="button" data-view="new" title="Add Booking"><span class="side-ic"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2Z"/><path d="M3 10h18"/><path d="M8 2.5V5"/><path d="M16 2.5V5"/><path d="m9 15.5 2 2 4 -4"/></g></svg></span><span class="side-label">Add Booking <span class="side-badge" id="side-count-new"></span></span></button>
   <button class="side-link" id="side-mine" type="button" data-view="mine" title="My Booking"><span class="side-ic"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm12-4v4M8 3v4m-4 4h16"/><path d="M8 15h2v2H8z"/></g></svg></span><span class="side-label">My Booking <span class="side-badge" id="side-count-mine"></span></span></button>
+  <button class="side-link" id="side-due" type="button" data-view="due" title="Due Customers"><span class="side-ic"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g></svg></span><span class="side-label">Due Customers <span class="side-badge" id="side-count-due"></span></span></button>
   <div class="side-group-title"><span>Report</span></div>
   <button class="side-link" id="side-report" type="button" data-view="report" title="My Report"><span class="side-ic"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-6M22 20H2"/></g></svg></span><span class="side-label">My Report</span></button>
   <div class="side-group-title"><span>Wallet</span></div>
@@ -1095,6 +1096,22 @@
       </colgroup>
       <thead><tr><th>Customer</th><th>Ref</th><th>Source</th><th>When</th><th>Where</th><th>Products</th><th>Total</th><th>Status</th><th></th></tr></thead>
       <tbody id="bk-list"></tbody>
+    </table></div>
+  </section>
+
+  <!-- ═════════ DUE CUSTOMERS (filter change due — my own customers) ═════════ -->
+  <section id="pane-due" class="sp-page" hidden>
+    <div class="bk-head sp-filter-bar">
+      <input id="due-search" class="sp-search" type="search" placeholder="Search name, phone, city…" autocomplete="off">
+      <div class="sp-actions"><button class="btn btn-ghost btn-sm" id="due-refresh-btn" type="button">Refresh</button></div>
+    </div>
+    <div class="count" id="due-count"></div>
+    <div class="sp-table-wrap"><table class="sp-table sp-table-fixed">
+      <colgroup>
+        <col style="width:22%"><col style="width:12%"><col style="width:16%"><col style="width:20%"><col style="width:16%"><col style="width:14%">
+      </colgroup>
+      <thead><tr><th>Customer</th><th>City</th><th>Product</th><th>Filter due</th><th>Booking</th><th></th></tr></thead>
+      <tbody id="due-list"></tbody>
     </table></div>
   </section>
 
@@ -1599,7 +1616,7 @@
   // ── tabs ───────────────────────────────────────────────────────────────────
   // 'analytics' was merged into 'dashboard' — any old link/state naming it
   // falls through the VIEWS.includes() check below and lands on 'dashboard'.
-  const VIEWS = ['dashboard', 'new', 'mine', 'lead-add', 'lead-mine', 'report', 'wallet', 'whatsapp'];
+  const VIEWS = ['dashboard', 'new', 'mine', 'due', 'lead-add', 'lead-mine', 'report', 'wallet', 'whatsapp'];
   // Mirrors the sidebar's own group/title pairs (its .side-group-title text
   // and each .side-link's title attribute) — shown in the topbar as
   // "GROUP / Page title", same pattern as admin/dashboard.html's eyebrow.
@@ -1610,6 +1627,7 @@
     whatsapp: { group: 'Lead', title: 'WhatsApp' },
     new: { group: 'Booking', title: 'Add Booking' },
     mine: { group: 'Booking', title: 'My Booking' },
+    due: { group: 'Booking', title: 'Due Customers' },
     report: { group: 'Report', title: 'My Report' },
     wallet: { group: 'Wallet', title: 'My Wallet' }
   };
@@ -1622,6 +1640,7 @@
     $('pane-dashboard').hidden = name !== 'dashboard';
     $('pane-new').hidden = name !== 'new';
     $('pane-mine').hidden = name !== 'mine';
+    $('pane-due').hidden = name !== 'due';
     $('pane-lead-add').hidden = name !== 'lead-add';
     $('pane-lead-mine').hidden = name !== 'lead-mine';
     $('pane-report').hidden = name !== 'report';
@@ -1631,6 +1650,7 @@
     $('side-wallet').classList.toggle('active', name === 'wallet');
     $('side-new').classList.toggle('active', name === 'new');
     $('side-mine').classList.toggle('active', name === 'mine');
+    $('side-due').classList.toggle('active', name === 'due');
     $('side-lead-add').classList.toggle('active', name === 'lead-add');
     $('side-lead-mine').classList.toggle('active', name === 'lead-mine');
     $('side-report').classList.toggle('active', name === 'report');
@@ -1640,6 +1660,7 @@
     $('stats-row').classList.toggle('sp-form-page-wide', name === 'new');
     if (name === 'dashboard') { loadDashboard(); loadAnalyticsView(); }
     if (name === 'mine') loadMine();
+    if (name === 'due') loadDue();
     if (name === 'lead-mine') loadLeads();
     if (name === 'report') loadReportView();
     if (name === 'wallet') Wallet.render($('pane-wallet')).then(showWalletDue);
@@ -2107,6 +2128,40 @@
         <td class="ellip" title="${esc(total)}">${esc(total)}</td>
         <td class="sp-td-pills"><span class="pill" style="background:${spStatusColor(b.status)}">${esc(getStatusLabel(b.status))}</span></td>
         <td class="sp-td-actions"></td>
+      </tr>`;
+    }).join('');
+  }
+
+  // ── due customers (filter change due, my own customers) ────────────────────
+  let dueRows = null;
+  async function loadDue(force) {
+    $('due-list').innerHTML = spEmptyRow(6, 'Loading…'); $('due-count').textContent = '';
+    try {
+      if (!dueRows || force) dueRows = (await api('my-due-customers')).customers || [];
+      $('side-count-due').textContent = dueRows.length || '';
+      renderDue();
+    } catch (e) { $('due-list').innerHTML = spEmptyRow(6, e.message); }
+  }
+
+  function renderDue() {
+    const q = $('due-search').value.trim().toLowerCase();
+    const rows = (dueRows || []).filter((c) => !q ||
+      [c.name, c.phone, c.city, c.product].some((v) => String(v || '').toLowerCase().includes(q)));
+    $('due-count').textContent = `${rows.length} customer${rows.length === 1 ? '' : 's'} with a filter change due`;
+    if (!rows.length) { $('due-list').innerHTML = spEmptyRow(6, dueRows && dueRows.length ? 'No customers match your search.' : 'None of your customers have a filter change due right now.'); return; }
+    $('due-list').innerHTML = rows.map((c) => {
+      const dueTxt = c.days < 0 ? `Overdue by ${-c.days} day${c.days === -1 ? '' : 's'}` : c.days === 0 ? 'Due today' : `Due in ${c.days} day${c.days === 1 ? '' : 's'}`;
+      const dueColor = c.days < 0 ? '#DC2626' : '#D97706';
+      const booking = c.booked
+        ? `<span class="pill" style="background:#16A34A">Booked</span><div class="sp-td-sub">${esc(formatDateFull(c.booked_date))}, ${esc(formatHour(c.booked_hour))}</div>`
+        : `<span class="pill" style="background:#D97706">Not booked</span>`;
+      return `<tr>
+        <td class="sp-td-name ellip" title="${esc(c.name)}"><div>${esc(spTrunc(c.name || '—'))}</div><div class="sp-td-sub">${esc(c.phone || '')}</div></td>
+        <td class="ellip">${esc(c.city || '—')}</td>
+        <td class="ellip" title="${esc(c.product)}">${esc(c.product || '—')}</td>
+        <td><div style="font-weight:700;color:${dueColor};">${esc(dueTxt)}</div><div class="sp-td-sub">${esc(formatDateFull(c.filter_expiry))}</div></td>
+        <td class="sp-td-pills">${booking}</td>
+        <td class="sp-td-actions">${c.phone ? `<a class="btn btn-ghost btn-sm" href="tel:${esc(c.phone)}">Call</a>` : ''}</td>
       </tr>`;
     }).join('');
   }
@@ -3032,6 +3087,8 @@
   $('another-btn').addEventListener('click', resetForm);
   $('view-mine-btn').addEventListener('click', () => { resetForm(); showView('mine'); });
   $('search').addEventListener('input', () => { if (myBookings) renderMine(); });
+  $('due-search').addEventListener('input', () => { if (dueRows) renderDue(); });
+  $('due-refresh-btn').addEventListener('click', () => loadDue(true));
   $('lead-search').addEventListener('input', () => { if (leads) renderLeads(); });
   $('refresh-btn').addEventListener('click', () => loadMine(true));
   $('signout-btn').addEventListener('click', async () => { await db.auth.signOut(); window.location.href = '../admin/login.html'; });

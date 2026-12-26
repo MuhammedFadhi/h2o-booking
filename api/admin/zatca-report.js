@@ -61,6 +61,11 @@ module.exports = async function handler(req, res) {
       .select('*, bookings(booking_reference, city_name)').eq('id', invoiceId).maybeSingle();
     if (!inv) return res.status(404).json({ error: 'Invoice not found' });
     if (inv.total == null) return res.status(400).json({ error: 'Invoice has no total — cannot e-invoice.' });
+    // Free-of-charge (FOC) invoices have their own FOC- number series and are never reported.
+    if (inv.payment_method === 'foc' || /^FOC-/i.test(inv.invoice_number || '')) {
+      if (auto) return skip('foc', 'Free-of-charge invoice.');
+      return res.status(400).json({ error: 'This is a free-of-charge (FOC) invoice. FOC invoices are not reported to ZATCA.' });
+    }
     if (inv.einvoice_env === env && ['reported', 'cleared'].includes(inv.einvoice_status)) {
       return res.status(200).json({ already: true, status: inv.einvoice_status, qr: inv.zatca_qr });
     }

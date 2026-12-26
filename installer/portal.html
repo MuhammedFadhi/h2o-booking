@@ -808,8 +808,12 @@ function uvBadges(b) {
 }
 
 function jobTypeOf(b) {
-  return JOB_TYPES[(b.booking_type || 'installation')] ||
-    { label: String(b.booking_type || 'VISIT').replace(/_/g,' ').toUpperCase(), icon: '📌', bg: '#F1F5F9', fg: '#475569' };
+  const of = t => JOB_TYPES[t] ||
+    { label: String(t || 'VISIT').replace(/_/g,' ').toUpperCase(), icon: '📌', bg: '#F1F5F9', fg: '#475569' };
+  const main = of(b.booking_type || 'installation');
+  // More than one service on this visit (v144): show them all in the label.
+  const extra = (b.extra_services || []).filter(t => t && t !== b.booking_type);
+  return extra.length ? { ...main, label: [main.label, ...extra.map(t => of(t).label)].join(' + ') } : main;
 }
 // ---- What the installer must load in the van for this job.
 function equipmentPanel(b) {
@@ -838,7 +842,7 @@ function equipmentPanel(b) {
        </div>`).join('')
     : `<div style="font-size:12px;color:#B45309;">No product recorded — call the office before you go.</div>`;
 
-  const note = type === 'relocation'
+  const note = (type === 'relocation' || (b.extra_services || []).includes('relocation'))
     ? `<div style="font-size:11px;color:#BE123C;margin-top:7px;">Relocation — uninstall at the old address and refit at the new one. Bring fittings and spare tubing, and re-capture the location on site.</div>`
     : isService
     ? `<div style="font-size:11px;color:#92400E;margin-top:7px;">Service visit — bring the matching filter set / spares for the unit above.</div>`

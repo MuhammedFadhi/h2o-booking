@@ -1,5 +1,5 @@
 // /api/sales/ops — the ONLY way a sales user reads or writes data.
-// Actions: me | my-bookings | check-promo | create-booking |
+// Actions: me | my-bookings | my-due-customers | check-promo | create-booking |
 //          my-leads | create-lead | mark-lead-lost |
 //          my-lead-followups | add-lead-followup | set-lead-followup-status |
 //          delete-lead-followup | my-dashboard
@@ -642,6 +642,75 @@ async function myDashboard(user) {
   };
 }
 
+// ── my-due-customers ───────────────────────────────────────────────────────
+// The salesman's own customers whose filter change is due (past due, or due
+// within 7 days) — the same "Pending services" rule as the admin Active Units
+// page. A unit is "his" when its install booking was made by him in this
+// portal, or names him as the sales agent. Scoped to the caller only: the
+// browser never sends an id or a name, both come from the verified login.
+// Units with no booking (a customer scan only) are not shown to anyone here.
+const DUE_SOON_DAYS = 7;
+const SERVICE_BOOKING_TYPES = ['quarterly_service', 'maintenance', 'annual_service', 'general_service'];
+async function myDueCustomers(user) {
+  const bookingIds = new Set();
+  const own = await paginate((offset, limit) =>
+    `/rest/v1/bookings?created_by_user=eq.${user.userId}&select=id&order=id&limit=${limit}&offset=${offset}`);
+  own.forEach((b) => bookingIds.add(b.id));
+  const name = clean(user.name, 120);
+  if (name) {
+    // ilike with no wildcard = a case-insensitive exact match; a name that
+    // itself holds a wildcard character falls back to a plain exact match.
+    const op = /[%_*\\]/.test(name) ? 'eq' : 'ilike';
+    const named = await paginate((offset, limit) =>
+      `/rest/v1/bookings?sales_agent=${op}.${encodeURIComponent(name)}&select=id&order=id&limit=${limit}&offset=${offset}`);
+    named.forEach((b) => bookingIds.add(b.id));
+  }
+  if (!bookingIds.size) return { customers: [] };
+
+  const today = riyadhNow().today;
+  const dueBy = sdbAddDays(today, DUE_SOON_DAYS);
+  const ids = [...bookingIds];
+  const units = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const chunk = ids.slice(i, i + 100);
+    const rows = await sb('GET',
+      `/rest/v1/warranties?booking_id=in.(${chunk.join(',')})&status=in.(active,paused)` +
+      `&filter_expiry=not.is.null&filter_expiry=lte.${dueBy}` +
+      '&select=id,product_type,filter_expiry,customers(name,phone,city)&limit=1000');
+    units.push(...(rows || []));
+  }
+  if (!units.length) return { customers: [] };
+
+  // Already booked: an open service booking exists for the unit.
+  const booked = new Map();
+  const unitIds = units.map((u) => u.id);
+  for (let i = 0; i < unitIds.length; i += 100) {
+    const chunk = unitIds.slice(i, i + 100);
+    const rows = await sb('GET',
+      `/rest/v1/bookings?warranty_id=in.(${chunk.join(',')})&status=in.(upcoming,in_progress)` +
+      `&booking_type=in.(${SERVICE_BOOKING_TYPES.join(',')})&select=warranty_id,slot_date,slot_hour&limit=1000`);
+    (rows || []).forEach((b) => { if (!booked.has(b.warranty_id)) booked.set(b.warranty_id, b); });
+  }
+
+  const dayDiff = (d) => Math.round((Date.parse(d + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86400000);
+  const customers = units.map((u) => {
+    const bk = booked.get(u.id);
+    return {
+      id: u.id,
+      name: u.customers ? u.customers.name : null,
+      phone: u.customers ? u.customers.phone : null,
+      city: u.customers ? u.customers.city : null,
+      product: u.product_type,
+      filter_expiry: u.filter_expiry,
+      days: dayDiff(u.filter_expiry),
+      booked: !!bk,
+      booked_date: bk ? bk.slot_date : null,
+      booked_hour: bk ? bk.slot_hour : null
+    };
+  }).sort((a, b) => a.days - b.days);
+  return { customers };
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -659,6 +728,7 @@ module.exports = async function handler(req, res) {
         return res.status(200).json({ code: p.code, discount_type: p.discount_type, discount_value: Number(p.discount_value), applicable_products: p.applicable_products || null, discounts_products: p.discounts_products !== false, applies_to_services: !!p.applies_to_services });
       }
       case 'my-bookings': return res.status(200).json(await myBookings(user));
+      case 'my-due-customers': return res.status(200).json(await myDueCustomers(user));
       case 'my-leads': return res.status(200).json(await myLeads(user));
       case 'create-lead': return res.status(201).json(await createLead(user, body));
       case 'update-lead': return res.status(200).json(await updateLead(user, body));

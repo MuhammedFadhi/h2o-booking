@@ -3682,7 +3682,7 @@
     <!-- SMS REMINDERS PANEL (filled by sms-reminders.js) -->
     <div class="panel" id="panel-reminders"></div>
     <div class="panel" id="panel-warranties">
-      <div class="stat-grid stat-grid-5" id="warranty-stats" style="margin-bottom:12px;"></div>
+      <div class="stat-grid" id="warranty-stats" style="margin-bottom:12px;"></div>
       <div class="stat-grid" id="warranty-region-stats" style="margin-bottom:16px;"></div>
       <div class="card">
         <div class="card-header">
@@ -3707,10 +3707,12 @@
                 <option value="an_exp_60">Active, due in 31-60 days</option>
                 <option value="an_exp_90">Active, due in 61-90 days</option>
               </optgroup>
-              <optgroup label="Filter (90-day)">
+              <optgroup label="Pending bookings">
                 <option value="filter_past">Filter — past due</option>
                 <option value="filter_soon">Filter — due soon (7d)</option>
                 <option value="filter_due">Filter — past or due soon</option>
+                <option value="bk_confirmed">Bookings confirmed (filter due, booking made)</option>
+                <option value="bk_due">Bookings due (filter due, no booking yet)</option>
               </optgroup>
               <optgroup label="Service (365-day)">
                 <option value="service_past">Service — past due</option>
@@ -3722,12 +3724,16 @@
                 <option value="expiring">Warranty expiring (30d)</option>
               </optgroup>
               <option value="deactivated">Deactivated units</option>
+              <option value="inactive">Inactive warranties (installed, not activated)</option>
             </select>
             <select id="war-region" onchange="onWarRegionChange()">
               <option value="">All Regions</option>
             </select>
             <select id="war-city" onchange="renderWarranties()">
               <option value="">All Cities</option>
+            </select>
+            <select id="war-salesman" onchange="renderWarranties()" title="Show only this salesman's customers">
+              <option value="">All Salesmen</option>
             </select>
             <span class="search-wrap"><span class="search-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0"/><path d="M21 21l-6-6"/></g></svg></span><input type="text" id="war-search" placeholder="QR, name, phone, model..."
                    oninput="renderWarranties()" autocomplete="off" name="war_search_q"
@@ -4516,8 +4522,17 @@
         <div id="sb-customer-card" style="background:#F0F6FF;border:1px solid #DBEAFE;border-radius:12px;padding:14px;margin-bottom:16px;"></div>
 
         <div class="form-group">
-          <label>Type of Visit</label>
-          <select class="form-input" id="sb-jobtype" onchange="sbTypeChanged()">
+          <label>Type of Visit <span style="color:var(--muted);font-weight:400;">(tick one or more)</span></label>
+          <div style="display:flex;flex-wrap:wrap;gap:8px 18px;">
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:400;text-transform:none;"><input type="checkbox" class="sb-type-cb" value="quarterly_service" style="width:auto;" onchange="sbPickTypes(this)" checked> 🔄 Filter Change (quarterly)</label>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:400;text-transform:none;"><input type="checkbox" class="sb-type-cb" value="annual_service" style="width:auto;" onchange="sbPickTypes(this)"> 📅 Annual Service</label>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:400;text-transform:none;"><input type="checkbox" class="sb-type-cb" value="general_service" style="width:auto;" onchange="sbPickTypes(this)"> 🔧 Service</label>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:400;text-transform:none;"><input type="checkbox" class="sb-type-cb" value="repair" style="width:auto;" onchange="sbPickTypes(this)"> 🛠️ Repair / Fix</label>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:400;text-transform:none;"><input type="checkbox" class="sb-type-cb" value="relocation" style="width:auto;" onchange="sbPickTypes(this)"> 🚚 Relocation (moving the unit)</label>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:400;text-transform:none;"><input type="checkbox" class="sb-type-cb" value="inspection" style="width:auto;" onchange="sbPickTypes(this)"> 🔍 Inspection / Site Visit</label>
+          </div>
+          <!-- Holds the MAIN type (set by sbPickTypes from the ticks above). -->
+          <select class="form-input" id="sb-jobtype" style="display:none;">
             <option value="quarterly_service">🔄 Filter Change (quarterly)</option>
             <option value="annual_service">📅 Annual Service</option>
             <option value="general_service">🔧 Service</option>
@@ -6740,7 +6755,7 @@ function renderBookingsTable() {
       </td>
       <td data-label="Status">${statusHtml}</td>
       <td data-label="Job">
-        <span class="sd-pill ${bookingTypeTone(b.booking_type)}">${bookingJobLabel(b.booking_type)}</span>
+        <span class="sd-pill ${bookingTypeTone(b.booking_type)}">${[b.booking_type, ...bookingExtraTypes(b)].map(t => bookingJobLabel(t)).join(' + ')}</span>
         <div class="sd-sub" style="max-width:150px;white-space:normal;" title="${escB(productText)}">${escB(productText)}</div>
         <div class="sd-row-actions" style="display:flex;gap:2px;margin-top:2px;">
           <button class="sd-icon-btn" onclick="editBookingType('${b.id}','${b.booking_type || ''}')" title="Edit service type" aria-label="Edit service type">${ICON_PENCIL}</button>
@@ -7076,8 +7091,9 @@ async function submitPayment() {
     // sequential numbering; a number is only minted here, on actual completion,
     // so the sequence stays gapless.
     if (!invoiceNo) {
-      const { data: gen, error: gErr } = await dbAdmin.rpc('next_invoice_number');
-      if (gErr || !gen) throw new Error('Could not generate an invoice number. Please try again.');
+      // Free-of-charge invoices use their own FOC- series (never reported to ZATCA).
+      const { data: gen, error: gErr } = await mintInvoiceNumber(method);
+      if (gErr || !gen) throw new Error(mintInvoiceError(gErr, method));
       invoiceNo = gen;
     }
 
@@ -7181,7 +7197,7 @@ async function submitPayment() {
     await saveInvoiceWarehouse(savedInvoiceId, document.getElementById('pay-warehouse').value);
     // Automatic ZATCA submission (only when switched ON on the ZATCA page).
     // Fire-and-forget: never blocks or breaks completing the booking.
-    if (savedInvoiceId) zatcaAutoSubmit(savedInvoiceId);
+    if (savedInvoiceId && method !== 'foc') zatcaAutoSubmit(savedInvoiceId);   // FOC: never sent to ZATCA
 
     if (await isSMSEnabled('completion')) {
       await sendAdminSMS(b.customer_phone, `SA'DA H₂O: Dear ${b.customer_name}, your installation (Ref: ${b.booking_reference}) is complete. Thank you for choosing SA'DA H₂O — The Art of Purity! For any questions: https://api.whatsapp.com/send/?phone=966547989055`);
@@ -7235,6 +7251,8 @@ async function openServiceBookingModal() {
   document.getElementById('sb-address-new').value = '';
   document.getElementById('sb-notes').value = '';
   document.getElementById('sb-charge').value = '';
+  document.querySelectorAll('.sb-type-cb').forEach(c => { c.checked = c.value === 'quarterly_service'; });
+  document.getElementById('sb-jobtype').value = 'quarterly_service';
   // This charge has no automatic calculation anywhere in the app (it's a
   // free-typed flat visit fee) — unlike order_total/AMC, there is no
   // existing logic to fall back on, so for non-owners it's simply hidden
@@ -7509,9 +7527,25 @@ function sbToggleLoc() {
 }
 
 // Relocation always means the address changed — pre-open the new-location fields.
+// One visit can carry several services. The MAIN one (first in this order) is
+// saved as booking_type, so Filter Change / Annual Service still reset the
+// filter date on completion; the rest go to bookings.extra_services (v144).
+const SB_TYPE_ORDER = ['annual_service', 'quarterly_service', 'general_service', 'repair', 'relocation', 'inspection'];
+function sbTickedTypes() {
+  const on = new Set([...document.querySelectorAll('.sb-type-cb:checked')].map(c => c.value));
+  return SB_TYPE_ORDER.filter(t => on.has(t));
+}
+function sbPickTypes(box) {
+  if (!sbTickedTypes().length && box) box.checked = true;   // at least one stays ticked
+  document.getElementById('sb-jobtype').value = sbTickedTypes()[0] || 'quarterly_service';
+  sbTypeChanged();
+}
+function bookingExtraTypes(b) {
+  return (b?.extra_services || []).filter(t => t && t !== b.booking_type);
+}
+
 function sbTypeChanged() {
-  const t = document.getElementById('sb-jobtype').value;
-  if (t === 'relocation') {
+  if (sbTickedTypes().includes('relocation')) {
     document.getElementById('sb-loc-change').checked = true;
     document.getElementById('sb-loc-new-wrap').style.display = 'block';
   }
@@ -7729,6 +7763,12 @@ async function submitServiceBooking() {
     }
     if (locChangedByAdmin) patch.location_address = address;
     await dbAdmin.from('bookings').update(patch).eq('id', bkId);
+    // Saved on its own, so a database without v144 still gets everything above.
+    const extraTypes = sbTickedTypes().filter(t => t !== jobType);
+    if (extraTypes.length) {
+      const { error: exErr } = await dbAdmin.from('bookings').update({ extra_services: extraTypes }).eq('id', bkId);
+      if (exErr) alert(`Booking ${ref} was created, but the extra service was not saved (run migration v144). Saved as ${bookingTypeLabel(jobType)} only.`);
+    }
 
     // New customer (added inline above) — create their profile row. Existing
     // customer — just keep the address current if it moved.
@@ -10023,11 +10063,12 @@ function ivCanEdit(inv) {
 }
 // Show the ⚡ button only where a submission could actually be accepted.
 function zatcaCanReport(inv) {
-  return !zatcaAccepted(inv) && !zatcaOtherTaxpayer(inv) && !zatcaIsPhase1(inv) && inv.total != null;
+  return !isFocInvoice(inv) && !zatcaAccepted(inv) && !zatcaOtherTaxpayer(inv) && !zatcaIsPhase1(inv) && inv.total != null;
 }
 function zatcaBadge(inv) {
   const pill = (t, bg, fg, title) => `<span title="${escB(title || '')}" style="display:inline-block;padding:2px 8px;border-radius:20px;font-weight:700;background:${bg};color:${fg};">${t}</span>`;
   const ctx = _zatcaCtx;
+  if (isFocInvoice(inv)) return pill('FOC', '#F1F5F9', '#64748B', 'Free of charge — not reported to ZATCA');
   if (zatcaOtherTaxpayer(inv)) return pill('N/A', '#F1F5F9', '#64748B', `Issued under VAT ${inv.seller_vat_number} — another company, not sent under this certificate`);
   const sameEnv = !ctx || inv.einvoice_env === ctx.env;
   if (sameEnv && inv.einvoice_status === 'reported') return pill('Reported', '#DCFCE7', '#15803D', 'Reported to ZATCA');
@@ -10316,9 +10357,25 @@ async function smsInvoice(invoiceId) {
 // payment modal). Leaving the field blank also auto-mints one on save.
 async function genInvoiceNumber() {
   if (!(await ensureSession())) return;
-  const { data, error } = await dbAdmin.rpc('next_invoice_number');
-  if (error || !data) { showToast('Could not generate a number', 'error'); return; }
+  const method = document.getElementById('pay-method').value;
+  if (!method) { showToast('Choose the payment method first (FOC has its own number series).', 'error'); return; }
+  const { data, error } = await mintInvoiceNumber(method);
+  if (error || !data) { showToast(mintInvoiceError(error, method), 'error'); return; }
   document.getElementById('pay-invoice-no').value = data;
+}
+
+// Next invoice number. FOC (free of charge) has its own FOC-YYYY-NNNNNN series so the
+// INV- numbers that go to ZATCA stay gapless (migration v143).
+function mintInvoiceNumber(method) {
+  return dbAdmin.rpc(method === 'foc' ? 'next_foc_invoice_number' : 'next_invoice_number');
+}
+function mintInvoiceError(error, method) {
+  if (method === 'foc' && /next_foc_invoice_number/i.test(error?.message || '')) return 'Run migration v143 first (adds the FOC invoice numbers).';
+  return 'Could not generate an invoice number' + (error?.message ? ': ' + error.message : '. Please try again.');
+}
+// Free-of-charge invoices are never reported to ZATCA.
+function isFocInvoice(inv) {
+  return !!inv && (inv.payment_method === 'foc' || /^FOC-/i.test(inv.invoice_number || ''));
 }
 
 // Seller/tax identity for the invoice document + QR. Cached for the session.
@@ -10517,9 +10574,11 @@ const NI_SERVICE_ITEMS = [
   { model_name: 'Filter Change', price_sar: 89 },
   { model_name: 'Annual Service', price_sar: 199 },
   { model_name: 'Repair / Service Visit', price_sar: null },
+  // Mostly free, sometimes charged: starts at 0, type the price when it is charged.
+  { model_name: 'Relocation', price_sar: 0 },
 ];
 // Booking type -> the service line on its invoice.
-const NI_SERVICE_LINE = { quarterly_service: 'Filter Change', maintenance: 'Filter Change', annual_service: 'Annual Service', repair: 'Repair / Service Visit', general_service: 'Service Visit' };
+const NI_SERVICE_LINE = { quarterly_service: 'Filter Change', maintenance: 'Filter Change', annual_service: 'Annual Service', repair: 'Repair / Service Visit', general_service: 'Service Visit', relocation: 'Relocation' };
 
 function niLabel(b) {
   return `${b.booking_reference || '—'} · ${b.customer_name || ''} · ${b.customer_phone || ''}`;
@@ -10602,7 +10661,9 @@ async function openNewInvoice() {
 async function niLoadBookings() {
   const { data } = await dbAdmin.from('bookings')
     .select('id, booking_reference, customer_name, customer_phone, location_address, city_name, order_total, discount_amount, booking_type, status, payment_method, invoice_number, slot_date, created_at')
-    .neq('status', 'cancelled').order('created_at', { ascending: false }).limit(3000);
+    // Upcoming bookings (visit not done yet) are left out — nobody is invoiced before
+    // the visit. A customer without a booking can still be entered by hand.
+    .neq('status', 'cancelled').neq('status', 'upcoming').order('created_at', { ascending: false }).limit(3000);
   _niBookings = data || [];
 }
 
@@ -10833,15 +10894,22 @@ async function niPickBooking(b) {
   const itemsGross = (bi || []).reduce((t, r) => t + (Number(r.qty) || 1) * (Number(r.unit_price) || 0), 0);
   const servicePrice = fallback > 0 ? fallback
     : (SERVICE_VISIT_PRICES[b.booking_type === 'maintenance' ? 'quarterly_service' : b.booking_type] || '');
-  if (serviceLine && itemsGross <= 0) {
+  if (serviceLine && (itemsGross <= 0 || b.booking_type === 'relocation')) {
     // Filter change / annual service / repair: the booking's items are the unit
     // that was serviced (no charge) — the invoice line is the service itself.
-    niAddRow(serviceLine, 1, servicePrice);
+    // Relocation: the unit is only being moved, never sold — always one
+    // "Relocation" line (its saved catalogue price is ignored).
+    niAddRow(serviceLine, 1, (servicePrice === '' && b.booking_type === 'relocation') ? 0 : servicePrice);   // relocation: free unless charged
   } else if (bi && bi.length) {
     bi.forEach(r => niAddRow(r.product_model || 'Item', r.qty || 1, Number(r.unit_price) || 0));
   } else {
     niAddRow((b.booking_type || 'Installation / Service').replace(/_/g, ' '), 1, servicePrice);
   }
+  // Extra services on the same visit (v144): one line each, at 0 — type the price
+  // if charged. Asked separately so a database without the column still works.
+  const { data: ex } = await dbAdmin.from('bookings').select('extra_services').eq('id', b.id).maybeSingle();
+  bookingExtraTypes({ booking_type: b.booking_type, extra_services: ex?.extra_services })
+    .forEach(t => niAddRow(NI_SERVICE_LINE[t] || bookingTypeLabel(t), 1, 0));
   // Booking-level discount: keep the invoice total equal to what the booking charged.
   const gross = niTotals().gross;
   const target = b.order_total != null ? (b.order_total - (b.discount_amount || 0)) : null;
@@ -10858,8 +10926,10 @@ function niClearBooking() {
 
 async function niGenNumber() {
   if (!(await ensureSession())) return;
-  const { data, error } = await dbAdmin.rpc('next_invoice_number');
-  if (error || !data) { showToast('Could not generate a number', 'error'); return; }
+  const method = document.getElementById('ni-method').value;
+  if (!method) { showToast('Choose the payment method first (FOC has its own number series).', 'error'); return; }
+  const { data, error } = await mintInvoiceNumber(method);
+  if (error || !data) { showToast(mintInvoiceError(error, method), 'error'); return; }
   document.getElementById('ni-number').value = data;
 }
 
@@ -10991,8 +11061,8 @@ async function saveNewInvoice(print) {
   try {
     let invoiceNo = document.getElementById('ni-number').value.trim();
     if (!invoiceNo) {
-      const { data, error } = await dbAdmin.rpc('next_invoice_number');
-      if (error || !data) throw new Error('Could not generate an invoice number' + (error ? ': ' + error.message : ''));
+      const { data, error } = await mintInvoiceNumber(method);
+      if (error || !data) throw new Error(mintInvoiceError(error, method));
       invoiceNo = data;
     }
     const dateVal = document.getElementById('ni-date').value;
@@ -11073,7 +11143,7 @@ async function saveNewInvoice(print) {
     // Send to ZATCA first (only when automatic submission is ON) so the invoice
     // opens with the ZATCA QR and its signed XML for the PDF/A-3.
     if (win && !win.closed) try { win.document.body.innerHTML = '<p style="font:16px sans-serif;padding:24px">Preparing invoice…</p>'; } catch (e) {}
-    await zatcaAutoSubmit(saved.id);
+    if (method !== 'foc') await zatcaAutoSubmit(saved.id);   // FOC: never sent to ZATCA
     await loadInvoices();
     if (win) await printInvoice(saved.id, win);
   } catch (e) {
@@ -11139,7 +11209,7 @@ async function loadZatcaContext(force) {
 // sent and rejected), oldest first, floored at the Phase 2 start date.
 async function zatcaPendingInvoices(ctx, from, to) {
   let q = dbAdmin.from('invoices')
-    .select('id, invoice_number, customer_name, customer_phone, booking_id, total, issued_at, seller_vat_number, einvoice_env, einvoice_status, einvoice_error, bookings(booking_reference)')
+    .select('id, invoice_number, customer_name, customer_phone, booking_id, total, issued_at, seller_vat_number, payment_method, einvoice_env, einvoice_status, einvoice_error, bookings(booking_reference)')
     .not('total', 'is', null)
     .order('issued_at', { ascending: true }).limit(2000);
   if (ctx.state.phase2_start_date) q = q.gte('issued_at', ctx.state.phase2_start_date + 'T00:00:00+03:00');
@@ -11151,6 +11221,8 @@ async function zatcaPendingInvoices(ctx, from, to) {
   const ourVat = (cs.vat_number || '').replace(/\s+/g, '');
   return (data || [])
     .filter(i => !(i.einvoice_env === ctx.env && ['reported', 'cleared'].includes(i.einvoice_status)))
+    // Free-of-charge (FOC) invoices are never reported to ZATCA.
+    .filter(i => !isFocInvoice(i))
     // An invoice issued under another VAT number is another taxpayer's: never ours to send.
     .filter(i => !i.seller_vat_number || !ourVat || i.seller_vat_number.replace(/\s+/g, '') === ourVat);
 }
@@ -11742,6 +11814,49 @@ async function setWarrantyStatus(id, status) {
   if (typeof loadWarranties === 'function' && document.getElementById('panel-warranties')?.classList.contains('active')) {
     loadWarranties();
   }
+}
+
+// Activate an INACTIVE warranty (status 'pending': installed, customer has not
+// scanned the QR) from the back end. The warranty starts on the INSTALLED date,
+// not today — same rule as migrations/v142_activate_inactive_warranties.sql.
+//   registration_date = install date; warranty_expiry = install date + warranty days
+//   filter / service dates are kept; only filled (install date + days) if empty.
+async function activateInactiveWarranty(id) {
+  if (!(await ensureSession())) return;
+  const w = (allWarranties || []).find(x => x.id === id);
+  if (!w || (w.status || 'active') !== 'pending') { showToast('This unit is not waiting for activation', 'error'); return; }
+
+  // Install date: the linked booking's installed_at (Riyadh day), else the unit's own registration date.
+  let installIso = null;
+  if (w.booking_id) {
+    const { data: bk } = await dbAdmin.from('bookings').select('installed_at').eq('id', w.booking_id).maybeSingle();
+    if (bk && bk.installed_at) installIso = new Date(bk.installed_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' });
+  }
+  if (!installIso) installIso = w.registration_date;
+  if (!installIso) { showToast('No installed date found for this unit', 'error'); return; }
+
+  const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const pm = w.product_models || {};
+  const wDays = pm.warranty_interval_days || 730;
+  const fDays = pm.filter_interval_days || 90;
+  const sDays = pm.service_interval_days || 365;
+  const wEnd = addDays(installIso, wDays);
+
+  if (!confirm(`Activate this warranty?\n\nInstalled: ${installIso}\nWarranty until: ${wEnd}`)) return;
+
+  const { error } = await dbAdmin.from('warranties').update({
+    status: 'active',
+    registration_date: installIso,
+    warranty_expiry: wEnd,
+    filter_expiry: w.filter_expiry || addDays(installIso, fDays),
+    service_expiry: w.service_expiry || addDays(installIso, sDays),
+    activated_by: 'admin (back end)',
+    activated_at: new Date().toISOString()
+  }).eq('id', id).eq('status', 'pending');
+  if (error) { showToast(error.message, 'error'); return; }
+  logActivity('warranty.activate', 'Warranty activated from back end (installed date)', 'warranty', id);
+  showToast('Warranty activated', 'success');
+  if (typeof loadWarranties === 'function') loadWarranties();
 }
 
 // Reset a warranty's QR back to "fresh/unused" — clears the serial and returns the
@@ -15690,6 +15805,7 @@ async function viewCustomerUnits(phone) {
  * ========================================================================*/
 let allWarranties = [];
 let warrantyAmcIds = new Set(); // warranty ids with an active AMC contract — see loadWarranties()
+let warrantyBookedIds = new Set(); // warranty ids that already have an open service booking — see loadWarranties()
 let allFollowups  = [];
 let warrantyCustomers = [];
 
@@ -17243,6 +17359,62 @@ async function loadWarranties() {
     .select('warranty_id').eq('status', 'active').gte('end_date', today);
   warrantyAmcIds = new Set((amcRows || []).map(r => r.warranty_id));
 
+  // Units that already have an open (upcoming / in progress) service booking.
+  // A unit counts as booked when a booking is linked to it by warranty_id, or —
+  // for bookings made without the "which unit?" picker — when the booking's
+  // phone matches a customer who has exactly one unit.
+  const { data: openBk, error: openBkErr } = await dbAdmin.from('bookings')
+    .select('warranty_id, customer_phone')
+    .in('status', ['upcoming', 'in_progress'])
+    .in('booking_type', ['quarterly_service', 'maintenance', 'annual_service', 'general_service']);
+  if (openBkErr) console.error('open bookings for units', openBkErr);
+  const last9 = p => String(p || '').replace(/\D/g, '').slice(-9);
+  const unitsByPhone = {};
+  allWarranties.forEach(w => { const k = last9(w.customers?.phone); if (k) (unitsByPhone[k] = unitsByPhone[k] || []).push(w.id); });
+  warrantyBookedIds = new Set();
+  (openBk || []).forEach(b => {
+    if (b.warranty_id) { warrantyBookedIds.add(b.warranty_id); return; }
+    const ids = unitsByPhone[last9(b.customer_phone)];
+    if (ids && ids.length === 1) warrantyBookedIds.add(ids[0]);
+  });
+
+  // Which salesman handles each unit: the salesman named on the unit's install
+  // booking. A unit with no booking (a scan-only unit) falls back to its
+  // customer's bookings, but only when they all name the same salesman.
+  // Read in pages of 1000 — one query is capped at 1000 rows.
+  const salesBk = [];
+  for (let from = 0; ; from += 1000) {
+    const { data: page, error: salesErr } = await dbAdmin.from('bookings')
+      .select('id, customer_phone, sales_agent').not('sales_agent', 'is', null).neq('sales_agent', '')
+      .order('id').range(from, from + 999);
+    if (salesErr) { console.error('salesman bookings', salesErr); break; }
+    salesBk.push(...(page || []));
+    if (!page || page.length < 1000) break;
+  }
+  const canonName = {};   // lower-case → the first spelling seen, so "Ali" / "ali " count once
+  const canon = n => { const t = String(n || '').trim(); if (!t) return ''; return canonName[t.toLowerCase()] || (canonName[t.toLowerCase()] = t); };
+  const salesByBooking = {}, salesByPhone = {};
+  salesBk.forEach(b => {
+    const n = canon(b.sales_agent);
+    if (!n) return;
+    salesByBooking[b.id] = n;
+    const k = last9(b.customer_phone);
+    if (k) (salesByPhone[k] = salesByPhone[k] || new Set()).add(n);
+  });
+  allWarranties.forEach(w => {
+    const viaPhone = salesByPhone[last9(w.customers?.phone)];
+    w._salesman = salesByBooking[w.booking_id] || (viaPhone && viaPhone.size === 1 ? [...viaPhone][0] : '');
+  });
+  const salesSel = document.getElementById('war-salesman');
+  if (salesSel) {
+    const keep = salesSel.value;
+    const names = [...new Set(allWarranties.map(w => w._salesman).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    salesSel.innerHTML = '<option value="">All Salesmen</option>'
+      + names.map(n => `<option value="${window.SADA.Warranty.esc(n)}">${window.SADA.Warranty.esc(n)}</option>`).join('')
+      + '<option value="__none__">— No salesman —</option>';
+    if ([...salesSel.options].some(o => o.value === keep)) salesSel.value = keep;
+  }
+
   renderWarrantyStats();
   renderWarrantyRegionStats();
   renderWarranties();
@@ -17251,13 +17423,22 @@ async function loadWarranties() {
 function renderWarrantyStats() {
   const W = window.SADA.Warranty;
   const f = warrantyFilterOf;
-  const total      = allWarranties.length;
-  const filterSoon = allWarranties.filter(w => f(w.filter_expiry)   === 'soon').length;
-  const filterPast = allWarranties.filter(w => f(w.filter_expiry)   === 'past').length;
+  // Deactivated units are left out of Registered Units and Pending bookings
+  // (and the two booking boxes split from it) — they show only under "Deactivated".
+  // Inactive warranties (status 'pending' = installed, QR not scanned yet) are
+  // also left out of these — they have their own box and list until activated.
+  const liveUnits  = allWarranties.filter(w => !['deactivated', 'pending'].includes(w.status || 'active'));
+  const total      = liveUnits.length;
+  const filterSoon = liveUnits.filter(w => f(w.filter_expiry)   === 'soon').length;
+  const filterPast = liveUnits.filter(w => f(w.filter_expiry)   === 'past').length;
   const svcSoon    = allWarranties.filter(w => f(w.service_expiry)  === 'soon').length;
   const svcPast    = allWarranties.filter(w => f(w.service_expiry)  === 'past').length;
-  const expired    = allWarranties.filter(w => f(w.warranty_expiry) === 'past').length;
   const deactivated = allWarranties.filter(w => (w.status || 'active') === 'deactivated').length;
+  const inactiveN   = allWarranties.filter(w => (w.status || 'active') === 'pending').length;
+  // Bookings confirmed + Bookings due always add up to Pending bookings.
+  const dueUnits    = liveUnits.filter(w => ['soon','past'].includes(f(w.filter_expiry)));
+  const bkConfirmed = dueUnits.filter(w => warrantyBookedIds.has(w.id)).length;
+  const bkDue       = dueUnits.length - bkConfirmed;
 
   const active = document.getElementById('war-filter')?.value || '';
   const card = (key, label, val, color, sub) => `
@@ -17271,10 +17452,12 @@ function renderWarrantyStats() {
 
   document.getElementById('warranty-stats').innerHTML =
     card('',            'Registered Units', total, 'var(--water)', 'All units — click to reset') +
-    card('filter_due',  'Filter Due',   filterSoon + filterPast, (filterSoon + filterPast) ? '#D97706' : 'var(--muted)', `${filterPast} past due · ${filterSoon} due soon`) +
+    card('filter_due',  'Pending bookings', filterSoon + filterPast, (filterSoon + filterPast) ? '#D97706' : 'var(--muted)', `${filterPast} past due · ${filterSoon} due soon`) +
+    card('bk_confirmed', 'Bookings confirmed', bkConfirmed, bkConfirmed ? '#16A34A' : 'var(--muted)', 'Filter due, booking made') +
+    card('bk_due',      'Bookings due', bkDue, bkDue ? '#DC2626' : 'var(--muted)', 'Filter due, no booking yet') +
     card('service_due', 'Service Due',  svcSoon + svcPast,       (svcSoon + svcPast) ? '#7C3AED' : 'var(--muted)',       `${svcPast} past due · ${svcSoon} due soon`) +
-    card('expired',     'Warranty Expired', expired,             expired ? '#DC2626' : 'var(--muted)', expired ? 'No longer covered' : 'All covered') +
-    card('deactivated', 'Deactivated', deactivated, deactivated ? '#991B1B' : 'var(--muted)', 'Click to show the list');
+    card('deactivated', 'Deactivated', deactivated, deactivated ? '#991B1B' : 'var(--muted)', 'Click to show the list') +
+    card('inactive',    'Inactive warranties', inactiveN, inactiveN ? '#C2410C' : 'var(--muted)', inactiveN ? 'Installed, not activated — click to activate' : 'None waiting');
 }
 
 /** Click a stat card → apply that filter to the table below, standalone
@@ -17355,7 +17538,14 @@ function renderWarranties() {
         if (f === 'an_exp_60') return min > 30 && min <= 60;
         return min > 60 && min <= 90; // an_exp_90
       }
-      case 'filter_due':  return ['soon','past'].includes(fOf(w.filter_expiry));
+      // Deactivated units never appear in Registered units / Pending bookings
+      // (nor the two booking lists split from it) — only under "Deactivated".
+      // Same for Inactive warranties (status 'pending') — only under their own box.
+      case '':            return !['deactivated','pending'].includes(w.status || 'active');
+      case 'filter_due':  return !['deactivated','pending'].includes(w.status || 'active') && ['soon','past'].includes(fOf(w.filter_expiry));
+      case 'bk_confirmed': return !['deactivated','pending'].includes(w.status || 'active') && ['soon','past'].includes(fOf(w.filter_expiry)) && warrantyBookedIds.has(w.id);
+      case 'bk_due':       return !['deactivated','pending'].includes(w.status || 'active') && ['soon','past'].includes(fOf(w.filter_expiry)) && !warrantyBookedIds.has(w.id);
+      case 'inactive':     return (w.status || 'active') === 'pending';
       case 'filter_past': return fOf(w.filter_expiry) === 'past';
       case 'filter_soon': return fOf(w.filter_expiry) === 'soon';
       case 'service_due':  return ['soon','past'].includes(fOf(w.service_expiry));
@@ -17371,7 +17561,7 @@ function renderWarranties() {
 
   if (q) {
     rows = rows.filter(w => {
-      const hay = [w.qr_code, w.product_type, w.client_code, w.customers?.name, w.customers?.phone, w.customers?.city]
+      const hay = [w.qr_code, w.product_type, w.client_code, w.customers?.name, w.customers?.phone, w.customers?.city, w._salesman]
         .filter(Boolean).join(' ').toLowerCase();
       return hay.includes(q);
     });
@@ -17381,6 +17571,9 @@ function renderWarranties() {
   const cityFilter = (document.getElementById('war-city')?.value || '').toLowerCase();
   if (regionId) rows = rows.filter(w => warCityRegionId[(w.customers?.city || '').toLowerCase()] === regionId);
   if (cityFilter) rows = rows.filter(w => (w.customers?.city || '').toLowerCase() === cityFilter);
+  const salesmanFilter = document.getElementById('war-salesman')?.value || '';
+  if (salesmanFilter === '__none__') rows = rows.filter(w => !w._salesman);
+  else if (salesmanFilter) rows = rows.filter(w => w._salesman === salesmanFilter);
 
   const nextDueDays = (w) => {
     const vals = [W.daysUntil(w.filter_expiry), W.daysUntil(w.service_expiry)].filter(d => d !== null);
@@ -17431,8 +17624,8 @@ function renderWarranties() {
 
   const activeLabel = {
     '': 'all units', attention: 'needs attention', any_past: 'anything past due',
-    needs_attention_today: 'needs action today', deactivated: 'deactivated',
-    filter_due: 'filter due', filter_past: 'filter past due', filter_soon: 'filter due soon',
+    needs_attention_today: 'needs action today', deactivated: 'deactivated', inactive: 'inactive warranties',
+    filter_due: 'pending bookings', bk_confirmed: 'bookings confirmed', bk_due: 'bookings due', filter_past: 'filter past due', filter_soon: 'filter due soon',
     service_due: 'service due', service_past: 'service past due', service_soon: 'service due soon',
     expired: 'warranty expired', expiring: 'warranty expiring',
     an_active: 'active units', an_exp_overdue: 'overdue', an_exp_30: 'expiring in 30 days',
@@ -17443,10 +17636,11 @@ function renderWarranties() {
           const stBadge = {
             active:      { bg:'#DCFCE7', fg:'#166534', t:'Active' },
             paused:      { bg:'#FEF3C7', fg:'#92400E', t:'Paused' },
-            deactivated: { bg:'#FEE2E2', fg:'#991B1B', t:'Off' }
+            deactivated: { bg:'#FEE2E2', fg:'#991B1B', t:'Off' },
+            pending:     { bg:'#FFEDD5', fg:'#C2410C', t:'Inactive' }
           }[w.status || 'active'] || { bg:'#F1F5F9', fg:'#475569', t:w.status };
           return `
-          <tr${w.status && w.status !== 'active' ? ' style="opacity:.6;"' : ''}>
+          <tr${w.status && w.status !== 'active' && w.status !== 'pending' ? ' style="opacity:.6;"' : ''}>
             <td><span style="font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:600;">${W.esc(w.qr_code || '— none —')}</span>
                 ${w.client_code ? `<div style="font-size:10px;color:var(--muted);">${W.esc(w.client_code)}</div>` : ''}
                 ${w.quantity > 1 ? `<div style="font-size:10px;color:#92400E;font-weight:700;">×${w.quantity} units</div>` : ''}
@@ -17464,6 +17658,7 @@ function renderWarranties() {
                 ${w.customers?.city ? `<div style="font-size:11px;color:var(--muted);">📍 ${W.esc(w.customers.city)}</div>` : ''}</td>
             <td style="font-size:12px;">${W.esc(w.product_type)}${w.quantity > 1 ? ` ×${w.quantity}` : ''}
               <button class="btn btn-ghost btn-sm" onclick="editWarrantyProduct('${w.id}')" title="Edit product / quantity" style="padding:0 5px;font-size:11px;">${ICON_PENCIL}</button></td>
+            <td style="font-size:12px;">${w._salesman ? W.esc(w._salesman) : '<span style="color:var(--muted);">—</span>'}</td>
             <td>${pill(w.filter_expiry)}</td>
             <td>${pill(w.service_expiry)}</td>
             <td>${w.warranty_expiry ? pill(w.warranty_expiry) : `<span style="background:#FFEDD5;color:#C2410C;font-size:11px;font-weight:700;padding:3px 8px;border-radius:9px;white-space:nowrap;display:inline-block;" title="Warranty starts when the customer scans the QR">Not activated</span>`}</td>
@@ -17476,7 +17671,9 @@ function renderWarranties() {
               ${(w.status || 'active') === 'active'
                 ? `<button class="btn btn-ghost btn-sm" onclick="setWarrantyStatus('${w.id}','paused')" title="Pause coverage">⏸</button>
                    <button class="btn btn-ghost btn-sm" onclick="setWarrantyStatus('${w.id}','deactivated')" title="Deactivate">✕</button>`
-                : `<button class="btn btn-success btn-sm" onclick="setWarrantyStatus('${w.id}','active')" title="Reactivate">✓</button>`}
+                : w.status === 'pending'
+                  ? `<button class="btn btn-success btn-sm" onclick="activateInactiveWarranty('${w.id}')" title="Activate this warranty from its installed date">Activate</button>`
+                  : `<button class="btn btn-success btn-sm" onclick="setWarrantyStatus('${w.id}','active')" title="Reactivate">✓</button>`}
               <button class="btn btn-ghost btn-sm" onclick="resetWarrantyQR('${w.id}')" title="Reset QR to unused / delete (for test scans)">🔄</button>
               <button class="btn btn-ghost btn-sm" onclick="adminCert('${w.id}')" title="Download warranty certificate">📄</button>
             </div></td>
@@ -17487,7 +17684,7 @@ function renderWarranties() {
     <div style="overflow-x:auto;">
     <table class="data-table">
       <thead><tr>
-        <th>QR / Serial</th><th>Customer</th><th>Model</th>
+        <th>QR / Serial</th><th>Customer</th><th>Model</th><th>Salesman</th>
         <th>Filter Due</th><th>Service Due</th><th>Warranty Until</th><th>Actions</th>
       </tr></thead>
       <tbody>${list.map(rowHtml).join('')}</tbody>
@@ -17503,7 +17700,7 @@ function renderWarranties() {
     + (activeRows.length ? tableOf(activeRows)
        : f === 'deactivated' ? '' : '<div style="text-align:center;padding:30px;color:var(--muted);">No active units match this filter.</div>')
     + deactivatedWidget
-    + `<div style="font-size:11px;color:var(--muted);margin-top:10px;">Showing ${activeRows.length} of ${allWarranties.length} units — ${W.esc(activeLabel)}${q ? ` matching "${W.esc(q)}"` : ''}${deactivatedRows.length ? ` (${deactivatedRows.length} deactivated, hidden above)` : ''}.</div>`;
+    + `<div style="font-size:11px;color:var(--muted);margin-top:10px;">Showing ${activeRows.length} of ${allWarranties.filter(w => !['deactivated','pending'].includes(w.status || 'active')).length} units — ${W.esc(activeLabel)}${q ? ` matching "${W.esc(q)}"` : ''}${deactivatedRows.length ? ` (${deactivatedRows.length} deactivated, hidden above)` : ''}.</div>`;
 }
 
 // Every filter-change occurrence from the unit's next due date through the
