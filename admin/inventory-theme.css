@@ -79,3 +79,8 @@
 .modal-overlay.inv-skin .modal-footer{border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
 @keyframes inv-dialog{from{opacity:0;transform:translateY(8px) scale(.97)}}
 @media (prefers-reduced-motion:reduce){.modal-overlay.inv-skin .modal{animation:none}.inv-skin .btn{transition:none}}
+
+/* Inventory dialog / drawer layer: the container fills the screen; the scrim, dialog and drawer inside it keep the standalone layout. */
+.inv-ov{position:fixed;inset:0;z-index:1000}
+.inv-ov .scrim{z-index:1}
+.inv-ov .dialog,.inv-ov .drawer{z-index:2}

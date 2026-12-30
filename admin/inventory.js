@@ -62,39 +62,23 @@
   }
 
   // ---------- small UI kit -----------------------------------------------------
+  const UI = window.InvUI;
   function banner() {
     const st = moduleState();
     const txt = st === 'off' ? 'The inventory module is <b>OFF</b>. You can configure warehouses, people and items; stock cannot be viewed or posted until it is switched on in Inventory Settings.'
       : st === 'read_only' ? 'The inventory module is <b>READ-ONLY</b>: stock can be viewed, not posted.'
       : 'The inventory module is <b>ON</b>.';
-    return `<div class="inv-note ${st === 'on' ? 'green' : 'amber'}">${txt}</div>`;
+    return `<div style="margin-bottom:14px">${UI.note(st === 'on' ? 'green' : 'amber', st === 'on' ? 'circle-check' : 'info', txt)}</div>`;
   }
-  const badge = (text, cls) => `<span class="status-badge ${cls}">${esc(text)}</span>`;
-  const empty = (msg) => `<div class="empty-state" style="padding:32px;"><div>${esc(msg)}</div></div>`;
-  const field = (label, html, hint) => `<div class="form-group"><label>${esc(label)}</label>${html}${hint ? `<div style="font-size:12px;color:var(--muted);margin-top:4px;">${esc(hint)}</div>` : ''}</div>`;
-  const reasonField = () => field('Reason (required, kept in the audit log)', '<input class="form-input" id="inv-m-reason" maxlength="300" placeholder="Why are you making this change?">');
+  const badge = (text, cls) => UI.chip(/completed|posted|approved|received|success/.test(cls) ? 'green' : /cancel|reject|fail/.test(cls) ? 'red' : /pending|submitted|partial/.test(cls) ? 'amber' : /installed|progress|transit|dispatch/.test(cls) ? 'blue' : '', text);
+  const empty = (msg) => `<div class="cb" style="padding:20px;"><span class="muted">${esc(msg)}</span></div>`;
+  const field = (label, html, hint) => `<div class="f"><span>${esc(label)}</span>${html}${hint ? `<span class="muted small">${esc(hint)}</span>` : ''}</div>`;
+  const reasonField = () => field('Reason (required, kept in the audit log)', '<input class="inp" id="inv-m-reason" maxlength="300" placeholder="Why are you making this change?">');
   const opts = (list, sel) => list.map(o => `<option value="${esc(o.v)}"${String(o.v) === String(sel) ? ' selected' : ''}>${esc(o.t)}</option>`).join('');
 
   // One reusable dialog. onOk(root) returns a promise; the dialog stays open if it rejects.
-  function dialog({ title, body, okLabel, onOk, wide, noFooter }) {
-    const ov = document.createElement('div');
-    ov.className = 'modal-overlay inv-skin'; ov.style.display = 'flex'; ov.dataset.inv = '1';
-    ov.innerHTML = `<div class="modal" style="${wide ? 'max-width:760px;' : ''}">
-      <div class="modal-header"><span class="modal-title">${esc(title)}</span><button class="modal-close" type="button" aria-label="Close">&times;</button></div>
-      <div class="inv-m-body">${body}</div>
-      <div class="modal-footer" style="${noFooter ? 'display:none;' : ''}"><button class="btn btn-ghost" type="button" data-x>Cancel</button><button class="btn btn-primary" type="button" data-ok>${esc(okLabel || 'Save')}</button></div></div>`;
-    const close = () => ov.remove();
-    ov.querySelector('.modal-close').onclick = close;
-    ov.querySelector('[data-x]').onclick = close;
-    ov.addEventListener('mousedown', e => { if (e.target === ov) close(); });
-    const ok = ov.querySelector('[data-ok]');
-    ok.onclick = async () => {
-      ok.disabled = true;
-      try { await onOk(ov); close(); } catch (e) { toastErr(e); } finally { ok.disabled = false; }
-    };
-    document.body.appendChild(ov);
-    const first = ov.querySelector('input,select,textarea'); if (first) first.focus();
-    return { close, root: ov };
+  function dialog({ title, sub, body, okLabel, onOk, wide, noFooter, drawer }) {
+    return UI.overlay({ title, sub, body, okLabel, onOk, wide, noFooter, drawer: drawer !== undefined ? drawer : !!(wide && noFooter), onError: toastErr });
   }
   const val = (root, id) => { const el = root.querySelector('#' + id); return el ? el.value : ''; };
   function needReason(root) {
@@ -102,12 +86,22 @@
     if (!r) throw new Error('Give a reason.');
     return r;
   }
+  const TITLES = {
+    'inv-warehouses': ['Warehouses', 'Create warehouses, choose which ones hold stock, and set the connections stock can move along.'],
+    'inv-products': ['Inventory items', 'The items that can be stocked, with their unit and serial tracking.'],
+    'inv-managers': ['Warehouse Managers', 'Accounts that hold the Warehouse Manager role.'],
+    'inv-access': ['User warehouse access', 'Which warehouses each person can work in, and what they may do.'],
+    'inv-stock': ['Warehouse stock', 'What each warehouse holds, and every stock movement.'],
+    'inv-docs': ['GRN, GIN and transfers', 'Goods received, goods issued, stock requests and transfers.'],
+    'inv-dn': ['Delivery notes', 'Created automatically when an external GIN is posted.'],
+    'inv-recon': ['Pending reconciliation', 'Installations whose stock could not be deducted automatically.'],
+    'inv-settings': ['Inventory settings', 'Module state, and the audit log of every change.']
+  };
+  function top(key, tiles) { const x = TITLES[key] || ['Inventory', '']; return UI.pageHead({ h: x[0], p: x[1] }) + banner() + (tiles ? UI.tiles(tiles) : ''); }
   const panelEl = name => document.getElementById('panel-' + name);
 
-  function head(title, rightHtml) {
-    return `<div class="card-header"><span class="card-title">${esc(title)}</span><div style="display:flex;gap:8px;flex-wrap:wrap;">${rightHtml || ''}</div></div>`;
-  }
-  const tableWrap = html => `<div style="overflow-x:auto;">${html}</div>`;
+  function head(title, rightHtml) { return UI.ch(title, rightHtml || ''); }
+  const tableWrap = html => `<div class="tw">${html}</div>`;
 
   // ---------- 1. Warehouses -----------------------------------------------------
   const W = { rows: [], routes: [], q: '' };
@@ -122,7 +116,7 @@
     const master = isMaster();
     const q = W.q.trim().toLowerCase();
     const rows = W.rows.filter(w => !q || (w.name + ' ' + (w.code || '')).toLowerCase().includes(q));
-    el.innerHTML = banner() + `<div class="card">${head('Warehouses', master ? '<button class="btn btn-primary btn-sm" id="inv-wh-new">+ New warehouse</button>' : '')}
+    el.innerHTML = top('inv-warehouses', [{ l: 'Warehouses', v: W.rows.length, s: 'visible to you', i: 'building-2' }, { l: 'Active', v: W.rows.filter(w => w.is_active).length, s: 'in use', i: 'circle-check' }, { l: 'Stock handling on', v: W.rows.filter(w => w.stock_enabled).length, s: 'hold stock', i: 'package-check' }, { l: 'Connections on', v: W.routes.filter(r => r.enabled).length, s: 'of ' + W.routes.length, i: 'cable' }]) + `<div class="card">${head('Warehouses', master ? '<button class="btn p sm" id="inv-wh-new">+ New warehouse</button>' : '')}
       <div style="padding:16px 24px 0;">
         <div class="filter-bar" style="margin-bottom:12px;"><input id="inv-wh-q" placeholder="Search warehouses" value="${esc(W.q)}" style="min-width:220px;"></div>
       </div>
@@ -132,17 +126,17 @@
         <td>${w.stock_enabled ? badge('Enabled', 'status-installed') : badge('Off', 'status-pending')}</td>
         <td>${esc(w.assignments)}</td>
         <td style="white-space:nowrap;text-align:right;">
-          <button class="btn btn-ghost btn-sm" data-act="view" data-id="${w.id}">View</button>
-          ${master ? `<button class="btn btn-ghost btn-sm" data-act="edit" data-id="${w.id}">Edit</button>
-          <button class="btn btn-ghost btn-sm" data-act="stock" data-id="${w.id}">${w.stock_enabled ? 'Stock off' : 'Stock on'}</button>
-          <button class="btn ${w.is_active ? 'btn-danger' : 'btn-success'} btn-sm" data-act="active" data-id="${w.id}">${w.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}
+          <button class="btn q sm" data-act="view" data-id="${w.id}">View</button>
+          ${master ? `<button class="btn q sm" data-act="edit" data-id="${w.id}">Edit</button>
+          <button class="btn q sm" data-act="stock" data-id="${w.id}">${w.stock_enabled ? 'Stock off' : 'Stock on'}</button>
+          <button class="btn ${w.is_active ? 'd' : ''} sm" data-act="active" data-id="${w.id}">${w.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}
         </td></tr>`).join('')}</tbody></table>`) : empty(W.rows.length ? 'No warehouse matches your search.' : 'No warehouses are visible to you.')}
     </div>
-    <div class="card" style="margin-top:20px;" id="inv-routes-card">${head('Transfer connections', master ? '<button class="btn btn-primary btn-sm" id="inv-rt-new">+ New connection</button>' : '')}
+    <div class="card" style="margin-top:20px;" id="inv-routes-card">${head('Transfer connections', master ? '<button class="btn p sm" id="inv-rt-new">+ New connection</button>' : '')}
       <div style="padding:12px 24px;font-size:13px;color:var(--muted);">A Stock Request or Stock Transfer can only run from one warehouse to another along a connection that is <b>switched on</b> here. A connection works in one direction only (sender → receiver). Receiving stock that is already in transit is never blocked. No connection exists until the Master Admin creates it.</div>
       ${W.routes.length ? tableWrap(`<table><thead><tr><th>From (sends)</th><th>To (receives)</th><th>Status</th><th>Reason</th>${master ? '<th></th>' : ''}</tr></thead><tbody>${W.routes.map(r => `<tr>
         <td><b>${esc(r.from_name)}</b></td><td><b>${esc(r.to_name)}</b></td><td>${r.enabled ? badge('On', 'status-completed') : badge('Off', 'status-cancelled')}</td><td style="font-size:12px;">${esc(r.reason || '')}</td>
-        ${master ? `<td style="text-align:right;white-space:nowrap;"><button class="btn ${r.enabled ? 'btn-danger' : 'btn-success'} btn-sm" data-rt="${esc(r.id)}">${r.enabled ? 'Switch off' : 'Switch on'}</button></td>` : ''}</tr>`).join('')}</tbody></table>`) : empty('No transfer connections have been set up yet.')}
+        ${master ? `<td style="text-align:right;white-space:nowrap;"><button class="btn ${r.enabled ? 'd' : ''} sm" data-rt="${esc(r.id)}">${r.enabled ? 'Switch off' : 'Switch on'}</button></td>` : ''}</tr>`).join('')}</tbody></table>`) : empty('No transfer connections have been set up yet.')}
     </div>`;
     el.querySelector('#inv-wh-q').oninput = e => { W.q = e.target.value; const pos = e.target.selectionStart; renderWarehouses(); const i = el.querySelector('#inv-wh-q'); i.focus(); i.setSelectionRange(pos, pos); };
     const nw = el.querySelector('#inv-wh-new'); if (nw) nw.onclick = () => warehouseForm(null);
@@ -162,8 +156,8 @@
     const act = W.rows.filter(w => w.is_active && w.stock_enabled).map(w => ({ v: w.id, t: w.name }));
     dialog({ title: 'New transfer connection', okLabel: 'Switch on',
       body: (act.length < 2 ? '<div style="font-size:13px;color:#9A3412;margin-bottom:12px;">At least two active, stock-enabled warehouses are needed.</div>' : '')
-        + field('From (sends the stock)', `<select class="form-input" id="inv-r-from">${opts(act, '')}</select>`)
-        + field('To (receives the stock)', `<select class="form-input" id="inv-r-to">${opts(act, act[1] ? act[1].v : '')}</select>`, 'One direction only. Create the opposite connection separately if stock may also move back.')
+        + field('From (sends the stock)', `<select class="sel" id="inv-r-from">${opts(act, '')}</select>`)
+        + field('To (receives the stock)', `<select class="sel" id="inv-r-to">${opts(act, act[1] ? act[1].v : '')}</select>`, 'One direction only. Create the opposite connection separately if stock may also move back.')
         + reasonField(),
       onOk: async (root) => { await rpc('inv_set_route', { p_from: parseInt(val(root, 'inv-r-from'), 10), p_to: parseInt(val(root, 'inv-r-to'), 10), p_enabled: true, p_reason: needReason(root) }); showToast('Connection created', 'success'); await showWarehouses(); } });
   }
@@ -171,8 +165,8 @@
     const editing = !!w;
     dialog({
       title: editing ? `Edit warehouse — ${w.name}` : 'New warehouse', okLabel: editing ? 'Save changes' : 'Create warehouse',
-      body: field('Name', `<input class="form-input" id="inv-f-name" maxlength="60" value="${esc(w ? w.name : '')}">`, 'The name is also what the invoice warehouse list shows. Old invoices keep the name they were saved with.')
-        + field('Code (optional)', `<input class="form-input" id="inv-f-code" maxlength="20" value="${esc(w ? (w.code || '') : '')}">`)
+      body: field('Name', `<input class="inp" id="inv-f-name" maxlength="60" value="${esc(w ? w.name : '')}">`, 'The name is also what the invoice warehouse list shows. Old invoices keep the name they were saved with.')
+        + field('Code (optional)', `<input class="inp" id="inv-f-code" maxlength="20" value="${esc(w ? (w.code || '') : '')}">`)
         + (editing ? '' : field('Stock handling', '<label style="text-transform:none;font-weight:500;"><input type="checkbox" id="inv-f-stock"> Enable stock handling</label>'))
         + reasonField(),
       onOk: async (root) => {
@@ -225,14 +219,14 @@
     let items;
     try { items = await rpc('inv_list_items') || []; } catch (e) { el.innerHTML = `<div class="card"><div style="padding:24px;">${esc(e.message)}</div></div>`; return; }
     const master = isMaster();
-    el.innerHTML = banner() + `<div class="card">${head('Inventory items', master ? '<button class="btn btn-primary btn-sm" id="inv-it-map">+ Map H2O product</button><button class="btn btn-ghost btn-sm" id="inv-it-other">+ Other item</button>' : '')}
+    el.innerHTML = top('inv-products', [{ l: 'Items', v: items.length, s: 'configured', i: 'package' }, { l: 'Active', v: items.filter(i => i.is_active).length, s: 'in use', i: 'circle-check' }, { l: 'Serial tracked', v: items.filter(i => i.tracking === 'serial').length, s: 'one serial per unit', i: 'scan-line' }, { l: 'Stock handling on', v: items.filter(i => i.stock_enabled).length, s: 'hold stock', i: 'package-check' }]) + `<div class="card">${head('Inventory items', master ? '<button class="btn p sm" id="inv-it-map">+ Map H2O product</button><button class="btn q sm" id="inv-it-other">+ Other item</button>' : '')}
       <div style="padding:12px 24px;font-size:13px;color:var(--muted);">Items reuse the existing H2O product list — prices, warranty and invoicing stay in the Products page and are not copied here.</div>
       ${items.length ? tableWrap(`<table><thead><tr><th>SKU</th><th>Name</th><th>H2O product</th><th>Type</th><th>Unit</th><th>Serial tracking</th><th>Stock</th><th>On hand</th><th>Status</th><th></th></tr></thead><tbody>${items.map(i => `<tr>
         <td><b>${esc(i.sku)}</b></td><td>${esc(i.name)}</td><td>${esc(i.product_name || '—')}</td><td>${esc(ITEM_KIND[i.kind] || i.kind)}</td><td>${esc(i.unit)}</td>
         <td>${i.tracking === 'serial' ? 'Serial' : 'None'}</td><td>${i.stock_enabled ? badge('Enabled', 'status-installed') : badge('Off', 'status-pending')}</td>
         <td>${esc(num(i.on_hand))}</td><td>${i.is_active ? badge('Active', 'status-completed') : badge('Inactive', 'status-cancelled')}</td>
-        <td style="white-space:nowrap;text-align:right;">${master ? `<button class="btn btn-ghost btn-sm" data-edit="${esc(i.id)}">Edit</button>
-          <button class="btn ${i.is_active ? 'btn-danger' : 'btn-success'} btn-sm" data-active="${esc(i.id)}">${i.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}</td></tr>`).join('')}</tbody></table>`) : empty('No items are configured yet.' + (master ? ' Use “Map H2O product” to add one.' : ''))}
+        <td style="white-space:nowrap;text-align:right;">${master ? `<button class="btn q sm" data-edit="${esc(i.id)}">Edit</button>
+          <button class="btn ${i.is_active ? 'd' : ''} sm" data-active="${esc(i.id)}">${i.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}</td></tr>`).join('')}</tbody></table>`) : empty('No items are configured yet.' + (master ? ' Use “Map H2O product” to add one.' : ''))}
     </div>`;
     const byId = id => items.find(i => i.id === id);
     el.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => itemEdit(byId(b.dataset.edit)));
@@ -240,17 +234,17 @@
     const m = el.querySelector('#inv-it-map'); if (m) m.onclick = itemMap;
     const o = el.querySelector('#inv-it-other'); if (o) o.onclick = itemOther;
   }
-  const unitField = (v) => field('Unit of measurement', `<input class="form-input" id="inv-i-unit" maxlength="20" value="${esc(v || 'pcs')}">`);
-  const trackField = (v) => field('Serial tracking', `<select class="form-input" id="inv-i-track">${opts([{ v: 'none', t: 'No serial numbers' }, { v: 'serial', t: 'Every unit has a serial number' }], v || 'none')}</select>`, 'Serial numbers are never invented: serial-tracked stock needs real serials when it is received or used.');
+  const unitField = (v) => field('Unit of measurement', `<input class="inp" id="inv-i-unit" maxlength="20" value="${esc(v || 'pcs')}">`);
+  const trackField = (v) => field('Serial tracking', `<select class="sel" id="inv-i-track">${opts([{ v: 'none', t: 'No serial numbers' }, { v: 'serial', t: 'Every unit has a serial number' }], v || 'none')}</select>`, 'Serial numbers are never invented: serial-tracked stock needs real serials when it is received or used.');
   async function itemMap() {
     let list;
     try { list = await rpc('inv_unmapped_products') || []; } catch (e) { toastErr(e); return; }
     if (!list.length) { showToast('Every H2O product is already mapped.'); return; }
     dialog({
       title: 'Map an H2O product', okLabel: 'Map product',
-      body: field('H2O product', `<select class="form-input" id="inv-i-prod">${opts(list.map(p => ({ v: p.id, t: p.name })), list[0].id)}</select>`)
-        + field('SKU / inventory code', '<input class="form-input" id="inv-i-sku" maxlength="40">')
-        + field('Inventory name', `<input class="form-input" id="inv-i-name" maxlength="120" value="${esc(list[0].name)}">`)
+      body: field('H2O product', `<select class="sel" id="inv-i-prod">${opts(list.map(p => ({ v: p.id, t: p.name })), list[0].id)}</select>`)
+        + field('SKU / inventory code', '<input class="inp" id="inv-i-sku" maxlength="40">')
+        + field('Inventory name', `<input class="inp" id="inv-i-name" maxlength="120" value="${esc(list[0].name)}">`)
         + unitField('pcs') + trackField(list[0].is_serialized ? 'serial' : 'none') + reasonField(),
       onOk: async (root) => {
         const reason = needReason(root);
@@ -259,15 +253,15 @@
       }
     }).root.querySelector('#inv-i-prod').onchange = (e) => {
       const p = list.find(x => x.id === e.target.value); if (!p) return;
-      const r = e.target.closest('.modal');
+      const r = e.target.closest('.dialog');
       r.querySelector('#inv-i-name').value = p.name; r.querySelector('#inv-i-track').value = p.is_serialized ? 'serial' : 'none';
     };
   }
   function itemOther() {
     dialog({
       title: 'Add another inventory item', okLabel: 'Add item',
-      body: field('Kind', `<select class="form-input" id="inv-i-kind">${opts([{ v: 'spare_part', t: 'Spare part' }, { v: 'filter', t: 'Filter' }, { v: 'consumable', t: 'Consumable' }], 'spare_part')}</select>`)
-        + field('SKU / inventory code', '<input class="form-input" id="inv-i-sku" maxlength="40">') + field('Name', '<input class="form-input" id="inv-i-name" maxlength="120">')
+      body: field('Kind', `<select class="sel" id="inv-i-kind">${opts([{ v: 'spare_part', t: 'Spare part' }, { v: 'filter', t: 'Filter' }, { v: 'consumable', t: 'Consumable' }], 'spare_part')}</select>`)
+        + field('SKU / inventory code', '<input class="inp" id="inv-i-sku" maxlength="40">') + field('Name', '<input class="inp" id="inv-i-name" maxlength="120">')
         + unitField('pcs') + trackField('none') + reasonField(),
       onOk: async (root) => {
         const reason = needReason(root);
@@ -281,11 +275,11 @@
     dialog({
       title: `Edit item — ${i.sku}`, okLabel: 'Save changes',
       body: (i.has_history ? '<div style="font-size:12px;color:var(--muted);margin-bottom:12px;">This item has stock history, so its SKU, unit and serial tracking are locked. The name can still change.</div>' : '')
-        + field('Name', `<input class="form-input" id="inv-i-name" maxlength="120" value="${esc(i.name)}">`)
-        + field('SKU / inventory code', `<input class="form-input" id="inv-i-sku" maxlength="40" value="${esc(i.sku)}"${lock}>`)
-        + field('Unit', `<input class="form-input" id="inv-i-unit" maxlength="20" value="${esc(i.unit)}"${lock}>`)
-        + field('Serial tracking', `<select class="form-input" id="inv-i-track"${lock}>${opts([{ v: 'none', t: 'No serial numbers' }, { v: 'serial', t: 'Every unit has a serial number' }], i.tracking)}</select>`)
-        + field('Stock handling', `<select class="form-input" id="inv-i-stock">${opts([{ v: 'true', t: 'Enabled' }, { v: 'false', t: 'Off (cannot be posted)' }], String(i.stock_enabled))}</select>`, 'Cannot be switched off while the item has stock.')
+        + field('Name', `<input class="inp" id="inv-i-name" maxlength="120" value="${esc(i.name)}">`)
+        + field('SKU / inventory code', `<input class="inp" id="inv-i-sku" maxlength="40" value="${esc(i.sku)}"${lock}>`)
+        + field('Unit', `<input class="inp" id="inv-i-unit" maxlength="20" value="${esc(i.unit)}"${lock}>`)
+        + field('Serial tracking', `<select class="sel" id="inv-i-track"${lock}>${opts([{ v: 'none', t: 'No serial numbers' }, { v: 'serial', t: 'Every unit has a serial number' }], i.tracking)}</select>`)
+        + field('Stock handling', `<select class="sel" id="inv-i-stock">${opts([{ v: 'true', t: 'Enabled' }, { v: 'false', t: 'Off (cannot be posted)' }], String(i.stock_enabled))}</select>`, 'Cannot be switched off while the item has stock.')
         + reasonField(),
       onOk: async (root) => {
         const reason = needReason(root);
@@ -311,12 +305,12 @@
     cands = cands || []; asg = asg || { roles: [], warehouses: [] };
     const activeRole = new Set((asg.roles || []).filter(r => !r.ended_at && r.role === 'warehouse_manager').map(r => r.user_id));
     const whCount = {}; (asg.warehouses || []).filter(a => !a.ended_at).forEach(a => { whCount[a.user_id] = (whCount[a.user_id] || 0) + 1; });
-    el.innerHTML = banner() + `<div class="card">${head('Warehouse Managers')}
+    el.innerHTML = top('inv-managers', [{ l: 'Warehouse Managers', v: activeRole.size, s: 'hold the role', i: 'users' }, { l: 'Eligible accounts', v: cands.length, s: 'admin or staff', i: 'user-plus' }]) + `<div class="card">${head('Warehouse Managers')}
       <div style="padding:12px 24px;font-size:13px;color:var(--muted);">Any active admin or staff account can be made a Warehouse Manager. The role alone gives no warehouse access: assign warehouses under “User Warehouse Access”. Technicians are not given inventory ownership.</div>
       ${cands.length ? tableWrap(`<table><thead><tr><th>User</th><th>Account type</th><th>Warehouse Manager</th><th>Warehouses</th><th></th></tr></thead><tbody>${cands.map(c => { const on = activeRole.has(c.id); return `<tr>
         <td><b>${esc(c.name || c.email)}</b><div style="font-size:12px;color:var(--muted);">${esc(c.email || '')}</div></td><td>${esc(c.type === 'admin' ? 'Admin' : 'Staff')}</td>
         <td>${on ? badge('Active', 'status-completed') : badge('Not assigned', 'status-pending')}</td><td>${on ? esc(whCount[c.id] || 0) : '—'}</td>
-        <td style="text-align:right;"><button class="btn ${on ? 'btn-danger' : 'btn-primary'} btn-sm" data-user="${esc(c.id)}" data-on="${on ? '1' : ''}">${on ? 'Remove role' : 'Make Warehouse Manager'}</button></td></tr>`; }).join('')}</tbody></table>`) : empty('No eligible admin or staff accounts found.')}
+        <td style="text-align:right;"><button class="btn ${on ? 'd' : 'p'} sm" data-user="${esc(c.id)}" data-on="${on ? '1' : ''}">${on ? 'Remove role' : 'Make Warehouse Manager'}</button></td></tr>`; }).join('')}</tbody></table>`) : empty('No eligible admin or staff accounts found.')}
     </div>
     <div class="card" style="margin-top:20px;">${head('Role history')}
       ${(asg.roles || []).length ? tableWrap(`<table><thead><tr><th>User</th><th>Assigned</th><th>By</th><th>Reason</th><th>Status</th></tr></thead><tbody>${asg.roles.map(r => `<tr>
@@ -347,38 +341,38 @@
     const active = (asg.warehouses || []).filter(a => !a.ended_at), ended = (asg.warehouses || []).filter(a => a.ended_at);
     const nm = a => esc(a.user ? (a.user.name || a.user.email) : a.user_id);
     const mgr = rules.filter(r => r.role === 'warehouse_manager');
-    el.innerHTML = banner() + `<div class="card">${head('User warehouse access', managers.length ? '<button class="btn btn-primary btn-sm" id="inv-ac-add">+ Assign warehouse</button>' : '')}
+    el.innerHTML = top('inv-access', [{ l: 'Warehouse Managers', v: managers.length, s: 'active', i: 'users' }, { l: 'Warehouse assignments', v: active.length, s: 'current', i: 'key-round' }]) + `<div class="card">${head('User warehouse access', managers.length ? '<button class="btn p sm" id="inv-ac-add">+ Assign warehouse</button>' : '')}
       <div style="padding:12px 24px;font-size:13px;color:var(--muted);">A user can have many warehouses and a warehouse can have many users. ${managers.length ? '' : '<b>No Warehouse Managers yet</b> — assign the role first under “Warehouse Managers”.'}</div>
       ${active.length ? tableWrap(`<table><thead><tr><th>User</th><th>Warehouse</th><th>Since</th><th>Reason</th><th></th></tr></thead><tbody>${active.map(a => `<tr>
         <td>${nm(a)}</td><td>${esc(a.warehouse_name)}</td><td>${esc(fmtDate(a.assigned_at))}</td><td style="font-size:12px;">${esc(a.reason || '')}</td>
-        <td style="text-align:right;"><button class="btn btn-danger btn-sm" data-revoke="${esc(a.user_id)}" data-wh="${esc(a.warehouse_id)}">Revoke</button></td></tr>`).join('')}</tbody></table>`) : empty('No warehouse assignments.')}
+        <td style="text-align:right;"><button class="btn d sm" data-revoke="${esc(a.user_id)}" data-wh="${esc(a.warehouse_id)}">Revoke</button></td></tr>`).join('')}</tbody></table>`) : empty('No warehouse assignments.')}
     </div>
     <div class="card" style="margin-top:20px;">${head('What a Warehouse Manager may do')}
       <div style="padding:12px 24px;font-size:13px;color:var(--muted);">These defaults are <b>proposed</b> and pending management confirmation. The Master Admin always has full access. “Fixed” rows cannot be changed. A document can never be approved by the person who created or submitted it, whatever these rules say.</div>
       ${tableWrap(`<table><thead><tr><th>Action</th><th>Warehouse Manager</th></tr></thead><tbody>${mgr.map(r => `<tr><td>${esc(ACTION_LABEL[r.action] || r.action)}<div style="font-size:11px;color:var(--muted);">${esc(r.action)}</div></td>
-        <td>${r.configurable ? `<select class="form-input" style="max-width:260px;padding:8px 10px;" data-rule="${esc(r.action)}" data-old="${esc(r.scope)}">${opts((r.allowed_scopes || []).map(s => ({ v: s, t: SCOPE_LABEL[s] || s })), r.scope)}</select>` : `${esc(SCOPE_LABEL[r.scope] || r.scope)} ${badge('Fixed', 'status-pending')}`}</td></tr>`).join('')}</tbody></table>`)}
+        <td>${r.configurable ? `<select class="sel" style="max-width:260px;padding:8px 10px;" data-rule="${esc(r.action)}" data-old="${esc(r.scope)}">${opts((r.allowed_scopes || []).map(s => ({ v: s, t: SCOPE_LABEL[s] || s })), r.scope)}</select>` : `${esc(SCOPE_LABEL[r.scope] || r.scope)} ${badge('Fixed', 'status-pending')}`}</td></tr>`).join('')}</tbody></table>`)}
     </div>
-    <div class="card" style="margin-top:20px;">${head('Permissions for one person at one warehouse', managers.length ? '<button class="btn btn-primary btn-sm" id="inv-ov-add">+ Add</button>' : '')}
+    <div class="card" style="margin-top:20px;">${head('Permissions for one person at one warehouse', managers.length ? '<button class="btn p sm" id="inv-ov-add">+ Add</button>' : '')}
       <div style="padding:12px 24px;font-size:13px;color:var(--muted);">Refine the defaults above for ONE person at ONE warehouse and ONE action. <b>Deny</b> always wins. <b>Allow</b> adds an action the default does not give, and only works while the person is assigned to that warehouse. Fixed rules cannot be overridden, and nobody can ever approve a document they created or submitted.</div>
       ${ovr.filter(o => !o.ended_at).length ? tableWrap(`<table><thead><tr><th>User</th><th>Warehouse</th><th>Action</th><th>Effect</th><th>Since</th><th>Reason</th><th></th></tr></thead><tbody>${ovr.filter(o => !o.ended_at).map(o => `<tr>
         <td>${esc(o.user ? (o.user.name || o.user.email) : o.user_id)}</td><td>${esc(o.warehouse_name)}</td><td>${esc(ACTION_LABEL[o.action] || o.action)}</td>
         <td>${o.effect === 'deny' ? badge('Deny', 'status-cancelled') : badge('Allow', 'status-completed')}</td><td>${esc(fmtDate(o.assigned_at))}</td><td style="font-size:12px;">${esc(o.reason || '')}</td>
-        <td style="text-align:right;"><button class="btn btn-ghost btn-sm" data-ov-clear="${esc(o.id)}">Back to default</button></td></tr>`).join('')}</tbody></table>`) : empty('No overrides: everybody follows the defaults above.')}
+        <td style="text-align:right;"><button class="btn q sm" data-ov-clear="${esc(o.id)}">Back to default</button></td></tr>`).join('')}</tbody></table>`) : empty('No overrides: everybody follows the defaults above.')}
     </div>
     <div class="card" style="margin-top:20px;">${head('Assignment history')}
       ${ended.length ? tableWrap(`<table><thead><tr><th>User</th><th>Warehouse</th><th>From</th><th>Ended</th><th>Reason ended</th></tr></thead><tbody>${ended.map(a => `<tr><td>${nm(a)}</td><td>${esc(a.warehouse_name)}</td><td>${esc(fmtDate(a.assigned_at))}</td><td>${esc(fmtDate(a.ended_at))}</td><td style="font-size:12px;">${esc(a.end_reason || '')}</td></tr>`).join('')}</tbody></table>`) : empty('No ended assignments.')}
     </div>`;
     const add = el.querySelector('#inv-ac-add');
     if (add) add.onclick = () => dialog({ title: 'Assign a warehouse', okLabel: 'Assign',
-      body: field('Warehouse Manager', `<select class="form-input" id="inv-a-user">${opts(managers.map(m => ({ v: m.user_id, t: m.user ? (m.user.name || m.user.email) : m.user_id })), '')}</select>`)
-        + field('Warehouse', `<select class="form-input" id="inv-a-wh">${opts(whs.filter(w => w.is_active).map(w => ({ v: w.id, t: w.name })), '')}</select>`) + reasonField(),
+      body: field('Warehouse Manager', `<select class="sel" id="inv-a-user">${opts(managers.map(m => ({ v: m.user_id, t: m.user ? (m.user.name || m.user.email) : m.user_id })), '')}</select>`)
+        + field('Warehouse', `<select class="sel" id="inv-a-wh">${opts(whs.filter(w => w.is_active).map(w => ({ v: w.id, t: w.name })), '')}</select>`) + reasonField(),
       onOk: async (root) => { await rpc('inv_assign_warehouse', { p_user: val(root, 'inv-a-user'), p_warehouse_id: parseInt(val(root, 'inv-a-wh'), 10), p_reason: needReason(root) }); showToast('Warehouse assigned', 'success'); await showAccess(); } });
     const ovAdd = el.querySelector('#inv-ov-add');
     if (ovAdd) ovAdd.onclick = () => dialog({ title: 'Permission for one person at one warehouse', okLabel: 'Save',
-      body: field('Warehouse Manager', `<select class="form-input" id="inv-o-user">${opts(managers.map(m => ({ v: m.user_id, t: m.user ? (m.user.name || m.user.email) : m.user_id })), '')}</select>`)
-        + field('Warehouse', `<select class="form-input" id="inv-o-wh">${opts(whs.filter(w => w.is_active).map(w => ({ v: w.id, t: w.name })), '')}</select>`)
-        + field('Action', `<select class="form-input" id="inv-o-act">${opts(mgr.filter(r => r.configurable).map(r => ({ v: r.action, t: ACTION_LABEL[r.action] || r.action })), '')}</select>`)
-        + field('Effect', `<select class="form-input" id="inv-o-eff">${opts([{ v: 'deny', t: 'Deny (always wins)' }, { v: 'allow', t: 'Allow (only while assigned to that warehouse)' }], 'deny')}</select>`) + reasonField(),
+      body: field('Warehouse Manager', `<select class="sel" id="inv-o-user">${opts(managers.map(m => ({ v: m.user_id, t: m.user ? (m.user.name || m.user.email) : m.user_id })), '')}</select>`)
+        + field('Warehouse', `<select class="sel" id="inv-o-wh">${opts(whs.filter(w => w.is_active).map(w => ({ v: w.id, t: w.name })), '')}</select>`)
+        + field('Action', `<select class="sel" id="inv-o-act">${opts(mgr.filter(r => r.configurable).map(r => ({ v: r.action, t: ACTION_LABEL[r.action] || r.action })), '')}</select>`)
+        + field('Effect', `<select class="sel" id="inv-o-eff">${opts([{ v: 'deny', t: 'Deny (always wins)' }, { v: 'allow', t: 'Allow (only while assigned to that warehouse)' }], 'deny')}</select>`) + reasonField(),
       onOk: async (root) => { await rpc('inv_set_user_permission', { p_user: val(root, 'inv-o-user'), p_warehouse: parseInt(val(root, 'inv-o-wh'), 10), p_action: val(root, 'inv-o-act'), p_effect: val(root, 'inv-o-eff'), p_reason: needReason(root) }); showToast('Permission saved', 'success'); await showAccess(); } });
     el.querySelectorAll('[data-ov-clear]').forEach(b => b.onclick = () => {
       const o = ovr.find(x => String(x.id) === b.dataset.ovClear); if (!o) return;
@@ -405,7 +399,7 @@
     try { whs = (await rpc('inv_list_warehouses')) || []; } catch (e) { el.innerHTML = `<div class="card"><div style="padding:24px;">${esc(e.message)}</div></div>`; return; }
     whs = whs.filter(w => w.stock_enabled);
     if (!ST.wh || !whs.some(w => String(w.id) === String(ST.wh))) ST.wh = whs[0] ? whs[0].id : null;
-    el.innerHTML = banner() + `<div class="card">${head('Warehouse stock')}
+    el.innerHTML = top('inv-stock', [{ l: 'Stock-enabled warehouses', v: whs.length, s: 'you can view', i: 'warehouse' }]) + `<div class="card">${head('Warehouse stock')}
       <div style="padding:16px 24px 0;"><div class="filter-bar" style="margin-bottom:8px;"><select id="inv-st-wh" ${whs.length ? '' : 'disabled'}>${whs.length ? opts(whs.map(w => ({ v: w.id, t: w.name })), ST.wh) : '<option>No stock-enabled warehouse</option>'}</select></div></div>
       <div id="inv-st-body"></div></div>
       <div class="card" style="margin-top:20px;">${head('Recent stock movements')}<div id="inv-led-body"></div></div>`;
@@ -444,7 +438,7 @@
     let s, log;
     try { [s, log] = await Promise.all([rpc('inv_get_settings'), rpc('inv_audit_log', { p_limit: 50, p_table: null })]); } catch (e) { el.innerHTML = `<div class="card"><div style="padding:24px;">${esc(e.message)}</div></div>`; return; }
     const c = s.counts || {};
-    el.innerHTML = banner() + `<div class="card">${head('Inventory settings', '<button class="btn btn-primary btn-sm" id="inv-se-change">Change module state</button>')}
+    el.innerHTML = top('inv-settings', [{ l: 'Module state', v: ({ off: 'OFF', read_only: 'READ-ONLY', on: 'ON' }[s.state] || s.state), s: 'switched in Settings', i: 'power' }, { l: 'Warehouses', v: c.warehouses == null ? 0 : c.warehouses, s: (c.stock_enabled || 0) + ' stock-enabled', i: 'building-2' }, { l: 'Items', v: c.items == null ? 0 : c.items, s: 'configured', i: 'package' }, { l: 'Active managers', v: c.managers == null ? 0 : c.managers, s: (c.assignments || 0) + ' assignments', i: 'users' }]) + `<div class="card">${head('Inventory settings', '<button class="btn p sm" id="inv-se-change">Change module state</button>')}
       <div style="padding:20px 24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;font-size:13px;">
         <div><div style="color:var(--muted)">Module state</div><b style="font-size:16px;">${esc({ off: 'OFF', read_only: 'READ-ONLY', on: 'ON' }[s.state] || s.state)}</b></div>
         <div><div style="color:var(--muted)">Automatic installation GIN</div><b style="font-size:16px;">OFF</b><div style="font-size:12px;color:var(--muted);">Locked. It stays off until the booking security hardening is applied, tested and verified, and management approves it. It cannot be switched on from this page.</div></div>
@@ -455,7 +449,7 @@
       ${(log || []).length ? tableWrap(`<table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Reason</th></tr></thead><tbody>${log.map(a => `<tr><td style="white-space:nowrap;">${esc(fmtDate(a.at))}</td><td>${esc(a.actor_user ? (a.actor_user.name || a.actor_user.email) : (a.actor_email || ''))}</td><td>${esc(a.action)} · ${esc(a.table_name)}</td><td style="font-size:12px;">${esc(a.reason || '')}</td></tr>`).join('')}</tbody></table>`) : empty('No changes recorded yet.')}
     </div>`;
     el.querySelector('#inv-se-change').onclick = () => dialog({ title: 'Change module state', okLabel: 'Save',
-      body: field('State', `<select class="form-input" id="inv-s-state">${opts([{ v: 'off', t: 'OFF — no stock operations' }, { v: 'read_only', t: 'READ-ONLY — stock can be viewed' }, { v: 'on', t: 'ON' }], s.state)}</select>`, 'Turning the module on does not change any existing H2O behaviour: bookings, PIRs and invoices never touch inventory in this release.') + reasonField(),
+      body: field('State', `<select class="sel" id="inv-s-state">${opts([{ v: 'off', t: 'OFF — no stock operations' }, { v: 'read_only', t: 'READ-ONLY — stock can be viewed' }, { v: 'on', t: 'ON' }], s.state)}</select>`, 'Turning the module on does not change any existing H2O behaviour: bookings, PIRs and invoices never touch inventory in this release.') + reasonField(),
       onOk: async (root) => { await rpc('inv_set_state', { p_state: val(root, 'inv-s-state'), p_install_auto_gin: null, p_reason: needReason(root) }); showToast('Module state saved', 'success'); await loadAccess(); if (window.applyPermissionUI) window.applyPermissionUI(); await showSettings(); } });
   }
 
@@ -477,15 +471,16 @@
     });
   }
   function watchTables() {
-    const mo = new MutationObserver(muts => { const seen = new Set(); muts.forEach(m => { const el = m.target.closest ? m.target.closest('[id^="panel-inv-"], .modal-overlay[data-inv]') : null; if (el) seen.add(el); }); seen.forEach(labelTables); });
+    const mo = new MutationObserver(muts => { const seen = new Set(); muts.forEach(m => { const el = m.target.closest ? m.target.closest('[id^="panel-inv-"], .inv-ov[data-inv]') : null; if (el) seen.add(el); }); seen.forEach(el => { UI.finish(el); labelTables(el); }); });
     document.querySelectorAll('[id^="panel-inv-"]').forEach(p => mo.observe(p, { childList: true, subtree: true }));
     // dialogs are appended to <body> already filled in, so label them on arrival and watch them from then on
-    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.matches && n.matches('.modal-overlay[data-inv]')) { mo.observe(n, { childList: true, subtree: true }); labelTables(n); } }))).observe(document.body, { childList: true });
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.matches && n.matches('.inv-ov[data-inv]')) { mo.observe(n, { childList: true, subtree: true }); labelTables(n); } }))).observe(document.body, { childList: true });
   }
+  document.addEventListener('inv-lang', () => { if (S.lastPanel) show(S.lastPanel); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchTables); else watchTables();
 
   // Shared helpers for admin/inventory-docs.js (documents, delivery notes, reconciliation). That file registers its own screens here.
-  const kit = { esc, rpc, dialog, field, opts, badge, empty, head, tableWrap, banner, fmtDate, num, val, toastErr, isMaster, moduleState, panelEl, kindLabel, reasonField, needReason, ACTION_LABEL };
+  const kit = { esc, rpc, dialog, field, opts, badge, empty, head, tableWrap, banner, top, fmtDate, num, val, toastErr, isMaster, moduleState, panelEl, kindLabel, reasonField, needReason, ACTION_LABEL };
   function register(screens) { Object.assign(SCREENS, screens); }
   // Reconciliation count badge in the sidebar (the server returns 0 unless the caller may resolve reconciliations).
   async function refreshBadge() {
@@ -513,7 +508,7 @@
           : badge('Enough in stock', 'status-completed');
         return `<tr><td>${esc(l.item_name || l.model)}${l.serial_tracked ? ' <span style="font-size:11px;color:var(--muted);">(serial tracked)</span>' : ''}</td><td>${num(l.required)}</td><td>${whs}</td><td>${st}</td></tr>`;
       }).join('')}</tbody></table>`) : empty('This booking has no product to check.')}
-      ${d && d.can_select ? field('Source warehouse for this booking', `<select class="form-input" id="inv-bs-wh"><option value="">— none selected —</option>${opts([...whMap.entries()].map(([v, t]) => ({ v, t })), sel)}</select>`,
+      ${d && d.can_select ? field('Source warehouse for this booking', `<select class="sel" id="inv-bs-wh"><option value="">— none selected —</option>${opts([...whMap.entries()].map(([v, t]) => ({ v, t })), sel)}</select>`,
         'Used by the installation stock record when the PIR is submitted. A shortage does not stop you assigning the installer.') + reasonField() : ''}`;
     dialog({
       title: 'Stock for booking ' + ((d && d.booking && d.booking.reference) || ''), wide: true, body,

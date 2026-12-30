@@ -73,13 +73,13 @@ async function waitToast(page, re) {
 }
 const navVisible = async (page, label) => page.locator(`.nav-item[aria-label="${label}"]`).isVisible();
 async function openNav(page, label, panel) { await page.locator(`.nav-item[aria-label="${label}"]`).click(); await page.waitForSelector(`#panel-${panel}.active`); await page.waitForTimeout(500); }
-const dlg = page => page.locator('.modal-overlay[data-inv]');
+const dlg = page => page.locator('.inv-ov[data-inv]');
 async function submit(page, reason = 'ui test') {
   await page.evaluate(() => { const t = document.getElementById('toast'); if (t) t.className = 'toast'; });
   const d = dlg(page); const r = d.locator('#inv-m-reason'); if (await r.count()) await r.fill(reason);
   await d.locator('[data-ok]').click();
 }
-async function settle(page) { await page.waitForFunction(() => !document.querySelector('.modal-overlay[data-inv]')); await page.waitForTimeout(500); }
+async function settle(page) { await page.waitForFunction(() => !document.querySelector('.inv-ov[data-inv]')); await page.waitForTimeout(500); }
 const goPanel = (page, name) => page.evaluate(n => showPanel(n), name);   // what restorePanelFromURL() and the topnav call, incl. the permission guard
 const row = (page, panel, name) => (panel === 'inv-warehouses' ? page.locator(`#panel-${panel} .card`).first().locator('tbody tr') : page.locator(`#panel-${panel} tbody tr`)).filter({ has: page.locator('td').first().locator(`:text-is("${name}")`) });
 const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: true });
@@ -176,7 +176,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     check('UI.B8 a warehouse with no stock can be deactivated (kept, shown Inactive)', /Inactive/.test(await row(page, 'inv-warehouses', 'UI Second Depot').innerText()));
     await row(page, 'inv-warehouses', 'Main Warehouse').locator('[data-act=view]').click();
     check('UI.B9 the detail view shows the warehouse without parent / children sections', !/Parent|Child|Type/.test(await dlg(page).innerText()));
-    await shot(page, 'master-warehouse-detail'); await dlg(page).locator('.modal-close').click();
+    await shot(page, 'master-warehouse-detail'); await dlg(page).locator('[data-x-icon]').click();
     await shot(page, 'master-warehouses-classified');
 
     // --- managers + access
@@ -213,8 +213,15 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     // --- stock + settings
     await openNav(page, 'Warehouse Stock', 'inv-stock');
     check('UI.B16 stock view lists stock-enabled warehouses only and shows an empty state, no workflow buttons',
-      /No stock recorded/i.test(await page.locator('#panel-inv-stock').innerText()) && (await page.locator('#panel-inv-stock button').count()) === 0);
+      /No stock recorded/i.test(await page.locator('#panel-inv-stock').innerText()) && (await page.locator('#panel-inv-stock button:not([data-inv-lang])').count()) === 0);
     await shot(page, 'master-stock');
+    await openNav(page, 'Warehouses'.replace('Warehouses', 'Inventory Warehouses'), 'inv-warehouses');
+    await shot(page, 'layout-warehouses-en');
+    await page.evaluate(() => window.InvUI.setLang('ar')); await page.waitForTimeout(1200);
+    check('UI.L1 Arabic switches the Inventory screens to right-to-left and leaves the H2O shell as it was', await page.evaluate(() => document.getElementById('panel-inv-warehouses').getAttribute('dir') === 'rtl' && document.documentElement.dir !== 'rtl' && document.body.dir !== 'rtl'));
+    check('UI.L2 Arabic: the headings and buttons use the standalone application\'s wording', /المستودعات/.test(await page.locator('#panel-inv-warehouses').innerText()) && /بحث|إضافة|تعديل|نشط/.test(await page.locator('#panel-inv-warehouses').innerText()), (await page.locator('#panel-inv-warehouses').innerText()).slice(0, 300));
+    await shot(page, 'layout-warehouses-ar');
+    await page.evaluate(() => window.InvUI.setLang('en')); await page.waitForTimeout(1000);
     await openNav(page, 'Inventory Settings', 'inv-settings');
     check('UI.B17 settings show auto installation GIN OFF and locked', /Automatic installation GIN[\s\S]*OFF[\s\S]*Locked/.test(await page.locator('#panel-inv-settings').innerText()));
     check('UI.B18 the audit log shows the changes just made', (await page.locator('#panel-inv-settings tbody tr').count()) >= 8);
@@ -266,22 +273,22 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
 
     const mgr = await newPage(browser, ADMIN_MGR), mas = await newPage(browser, MASTER);
     await mgr.page.waitForTimeout(1500); await mas.page.waitForTimeout(500);
-    const O = page => page.locator('.modal-overlay[data-inv]');
+    const O = page => page.locator('.inv-ov[data-inv]');
     const clearToast = page => page.evaluate(() => { const t = document.getElementById('toast'); if (t) t.className = 'toast'; });
     const waitDetail = async page => {
-      try { await page.waitForSelector('.modal-overlay[data-inv] #inv-d-actions', { timeout: 8000 }); }
-      catch (e) { throw new Error('detail dialog did not open. toast=[' + (await toastText(page)).replace(/\s+/g, ' ') + '] dialogs=' + (await page.locator('.modal-overlay[data-inv]').count()) + ' text=[' + (await page.locator('.modal-overlay[data-inv]').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300) + ']'); }
+      try { await page.waitForSelector('.inv-ov[data-inv] #inv-d-actions', { timeout: 8000 }); }
+      catch (e) { throw new Error('detail dialog did not open. toast=[' + (await toastText(page)).replace(/\s+/g, ' ') + '] dialogs=' + (await page.locator('.inv-ov[data-inv]').count()) + ' text=[' + (await page.locator('.inv-ov[data-inv]').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300) + ']'); }
       await page.waitForTimeout(300);
     };
-    const docNo = async page => (await O(page).locator('.modal-title').innerText()).split(' — ')[0].trim();
+    const docNo = async page => (await O(page).locator('header h2').innerText()).split(' — ')[0].trim();
     const act = async (page, a) => { await clearToast(page); await O(page).locator(`[data-a=${a}]`).click(); };
     const okBtn = async page => { await clearToast(page); await O(page).locator('[data-ok]').click(); };
     const openDocs = async (page, tab) => { await goPanel(page, 'inv-docs'); await page.waitForSelector('#panel-inv-docs.active #inv-d-new'); await page.locator(`#panel-inv-docs [data-tab=${tab}]`).click(); await page.waitForTimeout(500); };
     const openRow = async (page, no) => { await row(page, 'inv-docs', no).locator('[data-open]').click(); await waitDetail(page); };
     const detailText = page => O(page).innerText();
-    const newDoc = async (page, tab) => { await openDocs(page, tab); await page.locator('#inv-d-new').click(); await page.waitForSelector('.modal-overlay[data-inv] #inv-d-lines tbody tr'); };
+    const newDoc = async (page, tab) => { await openDocs(page, tab); await page.locator('#inv-d-new').click(); await page.waitForSelector('.inv-ov[data-inv] #inv-d-lines tbody tr'); };
     const lineCell = (page, i, f) => O(page).locator(`#inv-d-lines tr[data-i="${i}"] [data-f=${f}]`);
-    const closeDetail = page => O(page).locator('.modal-close').click();
+    const closeDetail = page => O(page).locator('[data-x-icon]').click();
 
     // --- GRN of a plain item: created + submitted by the manager, approved + posted by the Master
     await newDoc(mgr.page, 'GRN');
@@ -302,15 +309,15 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
 
     await openDocs(mas.page, 'GRN'); await openRow(mas.page, grn1);
     check('UI.E4 a different person (Master Admin) sees Approve / Reject', await O(mas.page).locator('[data-a=approve]').count() === 1 && await O(mas.page).locator('[data-a=reject]').count() === 1);
-    await act(mas.page, 'approve'); await mas.page.waitForSelector('.modal-overlay[data-inv] [data-line]'); await shot(mas.page, 'docs-approve-dialog');
+    await act(mas.page, 'approve'); await mas.page.waitForSelector('.inv-ov[data-inv] [data-line]'); await shot(mas.page, 'docs-approve-dialog');
     await okBtn(mas.page); await waitToast(mas.page, /Approved/i); await mas.page.waitForTimeout(900); await waitDetail(mas.page);
     check('UI.E5 approval does not change stock: the document is Approved, not Posted, and offers Post', /Approved/.test(await detailText(mas.page)) && await O(mas.page).locator('[data-a=post]').count() === 1);
     await act(mas.page, 'post'); await okBtn(mas.page); await waitToast(mas.page, /Posted/i); await mas.page.waitForTimeout(900); await waitDetail(mas.page);
     check('UI.E6 posting the GRN adds the stock (status Posted, no more workflow buttons)', /Posted/.test(await detailText(mas.page)) && await O(mas.page).locator('#inv-d-actions button:not([data-a=revreq])').count() === 0);
     check('UI.E6b only the Master Admin is offered "Request reversal" on a posted manual document; the dialog explains that a second person must approve', await O(mas.page).locator('[data-a=revreq]').count() === 1);
     await O(mas.page).locator('[data-a=revreq]').click(); await mas.page.waitForTimeout(400);
-    check('UI.E6c the reversal dialog states the second-person approval rule and requires a reason', /different authorized person approves/i.test(await mas.page.locator('.modal-overlay[data-inv]').last().innerText()) && await mas.page.locator('#inv-d-comment').count() === 1);
-    await mas.page.locator('.modal-overlay[data-inv]').last().locator('[data-x]').click(); await mas.page.waitForTimeout(300);
+    check('UI.E6c the reversal dialog states the second-person approval rule and requires a reason', /different authorized person approves/i.test(await mas.page.locator('.inv-ov[data-inv]').last().innerText()) && await mas.page.locator('#inv-d-comment').count() === 1);
+    await mas.page.locator('.inv-ov[data-inv]').last().locator('[data-x]').click(); await mas.page.waitForTimeout(300);
     await openRow(mas.page, grn1);
     await shot(mas.page, 'docs-grn-posted'); await closeDetail(mas.page);
 
@@ -326,7 +333,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     const grn2 = await docNo(mgr.page);
     await act(mgr.page, 'submit'); await mgr.page.waitForTimeout(900); await waitDetail(mgr.page); await closeDetail(mgr.page);
     await openDocs(mas.page, 'GRN'); await openRow(mas.page, grn2);
-    await act(mas.page, 'approve'); await mas.page.waitForSelector('.modal-overlay[data-inv] [data-line]'); await okBtn(mas.page); await waitToast(mas.page, /Approved/i); await mas.page.waitForTimeout(900); await waitDetail(mas.page);
+    await act(mas.page, 'approve'); await mas.page.waitForSelector('.inv-ov[data-inv] [data-line]'); await okBtn(mas.page); await waitToast(mas.page, /Approved/i); await mas.page.waitForTimeout(900); await waitDetail(mas.page);
     await act(mas.page, 'post'); await okBtn(mas.page); await waitToast(mas.page, /Posted/i); await mas.page.waitForTimeout(900); await waitDetail(mas.page);
     check('UI.E8 the serial GRN is approved by another person and posted', /Posted/.test(await detailText(mas.page)) && /UI-SN-3/.test(await detailText(mas.page)));
     await closeDetail(mas.page);
@@ -352,7 +359,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     const gin1 = await docNo(mgr.page);
     await act(mgr.page, 'submit'); await mgr.page.waitForTimeout(900); await waitDetail(mgr.page); await closeDetail(mgr.page);
     await openDocs(mas.page, 'GIN'); await openRow(mas.page, gin1);
-    await act(mas.page, 'approve'); await mas.page.waitForSelector('.modal-overlay[data-inv] [data-line]'); await okBtn(mas.page); await waitToast(mas.page, /Approved/i); await mas.page.waitForTimeout(900); await waitDetail(mas.page); await closeDetail(mas.page);
+    await act(mas.page, 'approve'); await mas.page.waitForSelector('.inv-ov[data-inv] [data-line]'); await okBtn(mas.page); await waitToast(mas.page, /Approved/i); await mas.page.waitForTimeout(900); await waitDetail(mas.page); await closeDetail(mas.page);
     await openDocs(mgr.page, 'GIN'); await openRow(mgr.page, gin1);
     check('UI.E10 the manager sees Post on the approved GIN (and no Approve)', await O(mgr.page).locator('[data-a=post]').count() === 1 && await O(mgr.page).locator('[data-a=approve]').count() === 0);
     await act(mgr.page, 'post'); await okBtn(mgr.page);
@@ -365,7 +372,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     // --- delivery note
     await openNav(mgr.page, 'Delivery Notes', 'inv-dn');
     const dnRows = await mgr.page.locator('#panel-inv-dn tbody tr').count();
-    await mgr.page.locator('#panel-inv-dn [data-dn]').first().click(); await mgr.page.waitForSelector('.modal-overlay[data-inv] #inv-dn-print');
+    await mgr.page.locator('#panel-inv-dn [data-dn]').first().click(); await mgr.page.waitForSelector('.inv-ov[data-inv] #inv-dn-print');
     const dnText = await O(mgr.page).innerText();
     check('UI.E13 the delivery note lists recipient, item, serial and quantity, and shows no prices', dnRows >= 1 && /Walk-in Customer/.test(dnText) && /UI-SN-1/.test(dnText) && /UI Spare Pump/.test(dnText) && !/SAR|price|\bVAT\b|total/i.test(dnText), dnText.slice(0, 300));
     check('UI.E14 the delivery note has a Print button', await O(mgr.page).locator('#inv-dn-printbtn').isVisible());
@@ -383,9 +390,9 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     check('UI.E15 a stock transfer is drafted without serial numbers (they are named at dispatch)', /^ST-/.test(st1) && !(await O(mas.page).locator('#inv-d-actions').innerText()).includes('Dispatch'), st1);
     await act(mas.page, 'submit'); await mas.page.waitForTimeout(900); await waitDetail(mas.page); await closeDetail(mas.page);
     await openDocs(mgr.page, 'ST'); await openRow(mgr.page, st1);
-    await act(mgr.page, 'approve'); await mgr.page.waitForSelector('.modal-overlay[data-inv] [data-line]'); await okBtn(mgr.page); await waitToast(mgr.page, /Approved/i); await mgr.page.waitForTimeout(900); await waitDetail(mgr.page);
+    await act(mgr.page, 'approve'); await mgr.page.waitForSelector('.inv-ov[data-inv] [data-line]'); await okBtn(mgr.page); await waitToast(mgr.page, /Approved/i); await mgr.page.waitForTimeout(900); await waitDetail(mgr.page);
     check('UI.E16 the supplying warehouse manager approves and then sees Dispatch', await O(mgr.page).locator('[data-a=dispatch]').count() === 1 && /to dispatch/i.test(await detailText(mgr.page)));
-    await act(mgr.page, 'dispatch'); await mgr.page.waitForSelector('.modal-overlay[data-inv] [data-ln]');
+    await act(mgr.page, 'dispatch'); await mgr.page.waitForSelector('.inv-ov[data-inv] [data-ln]');
     const sboxes = await O(mgr.page).locator('[data-kind=serial] input[type=checkbox]').count();
     check('UI.E17 dispatch offers only the serial units really in stock in the sending warehouse (UI-SN-2, UI-SN-3)', sboxes === 2, 'boxes=' + sboxes);
     await shot(mgr.page, 'docs-dispatch-dialog');
@@ -397,12 +404,12 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
 
     await openDocs(mas.page, 'ST'); await openRow(mas.page, st1);
     check('UI.E19 the receiving side can Receive', await O(mas.page).locator('[data-a=receive]').count() === 1);
-    await act(mas.page, 'receive'); await mas.page.waitForSelector('.modal-overlay[data-inv] [data-ln]');
+    await act(mas.page, 'receive'); await mas.page.waitForSelector('.inv-ov[data-inv] [data-ln]');
     await O(mas.page).locator('[data-kind=serial] input[type=checkbox]').nth(1).uncheck();      // UI-SN-3 has not arrived yet
     await okBtn(mas.page); await waitToast(mas.page, /Received/i); await mas.page.waitForTimeout(900); await waitDetail(mas.page);
     const rt = await detailText(mas.page);
     check('UI.E20 a partial receipt leaves the transfer Partly received with UI-SN-3 still in transit', /Partly received/.test(rt) && /In transit:\s*UI-SN-3/.test(rt), rt.slice(0, 400));
-    await act(mas.page, 'receive'); await mas.page.waitForSelector('.modal-overlay[data-inv] [data-ln]');
+    await act(mas.page, 'receive'); await mas.page.waitForSelector('.inv-ov[data-inv] [data-ln]');
     check('UI.E21 the second receipt only offers what is still in transit (one serial, no pumps)', await O(mas.page).locator('[data-kind=serial] input[type=checkbox]').count() === 1 && await O(mas.page).locator('[data-kind=qty]').count() === 0);
     await okBtn(mas.page); await waitToast(mas.page, /complete/i); await mas.page.waitForTimeout(900); await waitDetail(mas.page);
     check('UI.E22 receiving the rest completes the transfer (Received, no action buttons)', /Received/.test(await detailText(mas.page)) && await O(mas.page).locator('#inv-d-actions button').count() === 0);
@@ -428,7 +435,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     check('UI.E25 mobile (390px): the documents list does not overflow the page', sw2 <= 392, 'scrollWidth=' + sw2);
     await shot(mas.page, 'docs-list-mobile');
     await openRow(mas.page, st1);
-    const bw = await O(mas.page).locator('.modal').evaluate(el => Math.round(el.getBoundingClientRect().width));
+    const bw = await O(mas.page).locator('.dialog, .drawer').first().evaluate(el => Math.round(el.getBoundingClientRect().width));
     check('UI.E26 mobile (390px): the document dialog fits the screen', bw <= 390, 'dialog width=' + bw);
     const unl = await O(mas.page).locator('tbody td:not([data-label])').count();
     const lbl = await O(mas.page).locator('tbody td[data-label="Item"]').count();
@@ -445,11 +452,11 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
       VALUES ('00000000-0000-0000-0000-00000000f001', 'UI Stock Customer', '0500000009', current_date, 9, 'upcoming',
               (SELECT pm.model_name FROM public.product_models pm JOIN inventory.item i ON i.product_model_id = pm.id WHERE i.sku = 'UI-RO-1'), 2);`);
     const F = '00000000-0000-0000-0000-00000000f001';
-    const O = page => page.locator('.modal-overlay[data-inv]');
+    const O = page => page.locator('.inv-ov[data-inv]');
     const mas = await newPage(browser, MASTER); await mas.page.waitForTimeout(1500);
     check('UI.F1 the booking Stock helper is published by inventory.js', await mas.page.evaluate(() => typeof window.Inventory.openBookingStock === 'function'));
     { const dbg = await mas.page.evaluate(async id => { const r = await window.__fakeClient().rpc('inv_booking_stock', { p_booking: id }); return JSON.stringify(r).slice(0, 300); }, F); if (process.env.UI_DEBUG) console.log('F-DEBUG ' + dbg); }
-    await mas.page.evaluate(id => window.Inventory.openBookingStock(id), F); await mas.page.waitForSelector('.modal-overlay[data-inv]', { timeout: 8000 }).catch(async e => { throw new Error('no dialog; toast=' + await toastText(mas.page) + ' state=' + await mas.page.evaluate(() => JSON.stringify(window.INV_ACCESS))); });
+    await mas.page.evaluate(id => window.Inventory.openBookingStock(id), F); await mas.page.waitForSelector('.inv-ov[data-inv]', { timeout: 8000 }).catch(async e => { throw new Error('no dialog; toast=' + await toastText(mas.page) + ' state=' + await mas.page.evaluate(() => JSON.stringify(window.INV_ACCESS))); });
     const bt = await O(mas.page).innerText();
     check('UI.F2 the booking stock dialog shows the product, the quantity needed and says nothing is reserved', /Information only/i.test(bt) && /UI-RO-1|RO/i.test(bt) && /Nothing is reserved/i.test(bt), bt.slice(0, 260));
     check('UI.F3 a shortage is shown as information ("Short by"), not as an error, and the dialog still offers a source warehouse', /Short by 2/i.test(bt) && await mas.page.locator('#inv-bs-wh').count() === 1, bt.slice(0, 260));
@@ -460,7 +467,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     check('UI.F4 saving a source warehouse needs a reason (nothing is saved without one)', /reason/i.test(t), t);
     await mas.page.locator('#inv-m-reason').fill('van has the units'); await O(mas.page).locator('[data-ok]').click();
     await waitToast(mas.page, /Source warehouse saved/i);
-    await mas.page.evaluate(id => window.Inventory.openBookingStock(id), F); await mas.page.waitForSelector('.modal-overlay[data-inv]');
+    await mas.page.evaluate(id => window.Inventory.openBookingStock(id), F); await mas.page.waitForSelector('.inv-ov[data-inv]');
     check('UI.F5 the chosen source warehouse is remembered', (await mas.page.locator('#inv-bs-wh').inputValue()) !== '' && /\(selected\)/.test(await O(mas.page).innerText()));
     await O(mas.page).locator('[data-x]').click();
     // overrides card
@@ -469,7 +476,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await mas.ctx.close();
     // a manager sees only the warehouses he or she is assigned to
     const m = await newPage(browser, ADMIN_MGR); await m.page.waitForTimeout(1500);
-    await m.page.evaluate(id => window.Inventory.openBookingStock(id), F); await m.page.waitForSelector('.modal-overlay[data-inv]');
+    await m.page.evaluate(id => window.Inventory.openBookingStock(id), F); await m.page.waitForSelector('.inv-ov[data-inv]');
     const mt = await O(m.page).innerText();
     check('UI.F7 an assigned manager sees stock only for his / her own warehouses (Faheem Van, not Main Warehouse or Roshan Van)', /Faheem Van/.test(mt) && !/Main Warehouse|Roshan Van/.test(mt), mt.slice(0, 300));
     await O(m.page).locator('[data-x]').click();
@@ -480,7 +487,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     // a plain admin gets nothing
     const a = await newPage(browser, ADMIN_PLAIN); await a.page.waitForTimeout(1200);
     await a.page.evaluate(id => window.Inventory.openBookingStock(id), F); await a.page.waitForTimeout(600);
-    check('UI.F9 a plain admin (no inventory role) gets no stock dialog', await a.page.locator('.modal-overlay[data-inv]').count() === 0);
+    check('UI.F9 a plain admin (no inventory role) gets no stock dialog', await a.page.locator('.inv-ov[data-inv]').count() === 0);
     await a.ctx.close();
   }
 

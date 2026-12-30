@@ -77,7 +77,7 @@ try {
     try {
       await m.page.reload(); await m.page.waitForTimeout(3000);
       await m.page.evaluate(id => window.Inventory.openBookingStock(id), bookingId); await m.page.waitForTimeout(2500);
-      const body = await m.page.locator('.modal-overlay[data-inv]').last().innerText();
+      const body = await m.page.locator('.inv-ov[data-inv]').last().innerText();
       check('B1.08 the booking "Stock" dialog opens against the real API with the real booking', /stock for booking/i.test(body) && /Needed/i.test(body) && /Source warehouse|Status/i.test(body), body.slice(0, 200));
       await m.page.screenshot({ path: path.join(SHOTS, 'real-master-booking-stock.png') });
       const hasAuto = await m.page.evaluate(async () => { const r = await window.db.rpc('inv_get_settings', {}); return r.data && r.data.install_auto_gin; });
