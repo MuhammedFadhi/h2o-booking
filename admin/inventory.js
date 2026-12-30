@@ -67,8 +67,7 @@
     const txt = st === 'off' ? 'The inventory module is <b>OFF</b>. You can configure warehouses, people and items; stock cannot be viewed or posted until it is switched on in Inventory Settings.'
       : st === 'read_only' ? 'The inventory module is <b>READ-ONLY</b>: stock can be viewed, not posted.'
       : 'The inventory module is <b>ON</b>.';
-    const bg = st === 'on' ? '#F0FDF4;border-color:#BBF7D0;color:#166534' : '#FFF7ED;border-color:#FDBA74;color:#9A3412';
-    return `<div style="padding:10px 14px;border:1px solid;border-radius:10px;margin-bottom:16px;font-size:13px;background:${bg};">${txt}</div>`;
+    return `<div class="inv-note ${st === 'on' ? 'green' : 'amber'}">${txt}</div>`;
   }
   const badge = (text, cls) => `<span class="status-badge ${cls}">${esc(text)}</span>`;
   const empty = (msg) => `<div class="empty-state" style="padding:32px;"><div>${esc(msg)}</div></div>`;
@@ -79,7 +78,7 @@
   // One reusable dialog. onOk(root) returns a promise; the dialog stays open if it rejects.
   function dialog({ title, body, okLabel, onOk, wide, noFooter }) {
     const ov = document.createElement('div');
-    ov.className = 'modal-overlay'; ov.style.display = 'flex'; ov.dataset.inv = '1';
+    ov.className = 'modal-overlay inv-skin'; ov.style.display = 'flex'; ov.dataset.inv = '1';
     ov.innerHTML = `<div class="modal" style="${wide ? 'max-width:760px;' : ''}">
       <div class="modal-header"><span class="modal-title">${esc(title)}</span><button class="modal-close" type="button" aria-label="Close">&times;</button></div>
       <div class="inv-m-body">${body}</div>
