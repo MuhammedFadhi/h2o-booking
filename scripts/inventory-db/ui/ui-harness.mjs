@@ -129,6 +129,24 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     const vis = []; for (const l of INV_ITEMS) vis.push(await navVisible(page, l));
     check('UI.B1 the Master Admin sees all nine Inventory menu items', vis.every(Boolean), JSON.stringify(vis));
 
+    // --- overview (the first Inventory menu item)
+    check('UI.O1 the Master Admin sees the Overview menu item inside the Inventory section', await navVisible(page, 'Inventory Overview'));
+    await openNav(page, 'Inventory Overview', 'inv-overview');
+    await page.waitForSelector('#panel-inv-overview .tiles.h .hero', { timeout: 15000 }); await page.waitForTimeout(1800);
+    const ovTxt = await page.locator('#panel-inv-overview').innerText();
+    check('UI.O2 Overview shows the hero stock card, KPI tiles, Where the stock is, and the lower cards', await page.locator('#panel-inv-overview .hero .sea').count() === 1 && await page.locator('#panel-inv-overview .tiles.h .tile').count() === 4 && /Available stock/.test(ovTxt) && /Where the stock is/.test(ovTxt) && /Waiting for you/.test(ovTxt) && /Lowest stock first/.test(ovTxt) && /In transit now/.test(ovTxt), ovTxt.slice(0, 200));
+    check('UI.O3 Overview draws one animated tank per stock-enabled warehouse from real data', await page.locator('#panel-inv-overview #inv-net .node').count() >= 3 && await page.locator('#panel-inv-overview #inv-net .node .lv').count() === await page.locator('#panel-inv-overview #inv-net .node').count());
+    check('UI.O4 Overview marks figures H2O does not hold as Unavailable instead of inventing them', /Low stock[\s\S]*Unavailable/.test(ovTxt) && /Expiring batches[\s\S]*Unavailable/.test(ovTxt) && /Inventory value\s*Unavailable/.test(ovTxt) && /Damaged this month\s*Unavailable/.test(ovTxt));
+    check('UI.O5 Overview has no mandatory hierarchy wording (no Main/Sub/Van levels, no Suppliers node)', !/Suppliers\b[^o]|Sub-warehouse|Parent warehouse/.test(ovTxt), '');
+    await shot(page, 'overview-en');
+    await page.evaluate(() => window.InvUI.setLang('ar')); await page.waitForTimeout(1500);
+    check('UI.O6 Overview switches to Arabic right-to-left', await page.evaluate(() => document.getElementById('panel-inv-overview').getAttribute('dir')) === 'rtl' && /نظرة عامة|المخزون المتاح/.test(await page.locator('#panel-inv-overview').innerText()));
+    await shot(page, 'overview-ar');
+    await page.evaluate(() => window.InvUI.setLang('en')); await page.waitForTimeout(1000);
+    await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(600);
+    check('UI.O7 Overview fits a phone screen without sideways scrolling', await page.evaluate(() => document.getElementById('panel-inv-overview').scrollWidth <= window.innerWidth + 2));
+    await shot(page, 'overview-mobile');
+    await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(400);
     // --- warehouses
     await openNav(page, 'Inventory Warehouses', 'inv-warehouses');
     const n0 = await page.locator('#panel-inv-warehouses #inv-routes-card').count() ? await page.locator('#panel-inv-warehouses .card').first().locator('tbody tr').count() : 0;

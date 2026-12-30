@@ -87,6 +87,7 @@
     return r;
   }
   const TITLES = {
+    'inv-overview': ['Overview', 'Stock, movements and what is waiting for you.'],
     'inv-warehouses': ['Warehouses', 'Create warehouses, choose which ones hold stock, and set the connections stock can move along.'],
     'inv-products': ['Inventory items', 'The items that can be stocked, with their unit and serial tracking.'],
     'inv-managers': ['Warehouse Managers', 'Accounts that hold the Warehouse Manager role.'],
