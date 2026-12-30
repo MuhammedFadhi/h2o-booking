@@ -39,6 +39,8 @@
   <script defer src="incentive-report.js"></script>
   <script defer src="sms-reminders.js"></script>
   <script defer src="staff.js"></script>
+  <script defer src="inventory.js"></script>
+  <script defer src="inventory-docs.js"></script>
   <script defer src="../shared/profile-menu.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2711,6 +2713,26 @@
     <div class="nav-item" tabindex="0" role="button" aria-label="ZATCA Pending" onclick="showPanel('zatca-pending', this)">
       <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g></svg></span><span class="nav-label">ZATCA Pending</span> <span id="zatca-pending-navcount" style="display:none;margin-left:auto;background:#F59E0B;color:#fff;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;"></span></div>
 
+    <div class="nav-section" role="button" tabindex="0" aria-expanded="true" style="display:none;"><span>Inventory</span><svg class="nav-section-chev" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6-6"/></svg></div>
+    <div class="nav-item" tabindex="0" role="button" aria-label="Inventory Warehouses" onclick="showPanel('inv-warehouses', this)" style="display:none;">
+      <span class="nav-icon">🏬</span><span class="nav-label">Inventory Warehouses</span></div>
+    <div class="nav-item" tabindex="0" role="button" aria-label="Inventory Items" onclick="showPanel('inv-products', this)" style="display:none;">
+      <span class="nav-icon">📦</span><span class="nav-label">Inventory Items</span></div>
+    <div class="nav-item" tabindex="0" role="button" aria-label="Warehouse Managers" onclick="showPanel('inv-managers', this)" style="display:none;">
+      <span class="nav-icon">🧑‍💼</span><span class="nav-label">Warehouse Managers</span></div>
+    <div class="nav-item" tabindex="0" role="button" aria-label="User Warehouse Access" onclick="showPanel('inv-access', this)" style="display:none;">
+      <span class="nav-icon">🔑</span><span class="nav-label">User Warehouse Access</span></div>
+    <div class="nav-item" tabindex="0" role="button" aria-label="Warehouse Stock" onclick="showPanel('inv-stock', this)" style="display:none;">
+      <span class="nav-icon">📊</span><span class="nav-label">Warehouse Stock</span></div>
+    <div class="nav-item" tabindex="0" role="button" aria-label="Inventory Documents" onclick="showPanel('inv-docs', this)" style="display:none;">
+      <span class="nav-icon">📝</span><span class="nav-label">GRN / GIN / Transfers</span></div>
+    <div class="nav-item" tabindex="0" role="button" aria-label="Delivery Notes" onclick="showPanel('inv-dn', this)" style="display:none;">
+      <span class="nav-icon">🚚</span><span class="nav-label">Delivery Notes</span></div>
+    <div class="nav-item" tabindex="0" role="button" aria-label="Pending Reconciliation" onclick="showPanel('inv-recon', this)" style="display:none;">
+      <span class="nav-icon">⚠️</span><span class="nav-label">Reconciliation</span> <span id="inv-recon-navcount" style="display:none;margin-left:auto;background:#F59E0B;color:#fff;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;"></span></div>
+    <div class="nav-item" tabindex="0" role="button" aria-label="Inventory Settings" onclick="showPanel('inv-settings', this)" style="display:none;">
+      <span class="nav-icon">⚙️</span><span class="nav-label">Inventory Settings</span></div>
+
     <div class="nav-section" role="button" tabindex="0" aria-expanded="true"><span>Users</span><svg class="nav-section-chev" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6-6"/></svg></div>
     <div class="nav-item" tabindex="0" role="button" aria-label="User Management" onclick="showPanel('installers', this)">
       <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 13a2 2 0 1 0 4 0a2 2 0 0 0-4 0m-2 8v-1a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1M15 5a2 2 0 1 0 4 0a2 2 0 0 0-4 0m2 5h2a2 2 0 0 1 2 2v1M5 5a2 2 0 1 0 4 0a2 2 0 0 0-4 0m-2 8v-1a2 2 0 0 1 2-2h2"/></svg></span><span class="nav-label">User Management</span></div>
@@ -3562,6 +3584,17 @@
         </div>
       </div>
     </div>
+
+    <!-- INVENTORY PANELS (filled by inventory.js; hidden unless the signed-in user has an inventory role) -->
+    <div class="panel" id="panel-inv-warehouses"></div>
+    <div class="panel" id="panel-inv-products"></div>
+    <div class="panel" id="panel-inv-managers"></div>
+    <div class="panel" id="panel-inv-access"></div>
+    <div class="panel" id="panel-inv-stock"></div>
+    <div class="panel" id="panel-inv-docs"></div>
+    <div class="panel" id="panel-inv-dn"></div>
+    <div class="panel" id="panel-inv-recon"></div>
+    <div class="panel" id="panel-inv-settings"></div>
 
     <!-- PASSWORDS PANEL -->
     <div class="panel" id="panel-passwords">
@@ -5401,6 +5434,9 @@ function sortBookings(col) {
 window.ACCESS = { owner: false, perms: [] };
 function can(key) {
   if (!key) return true; // no permission required for this panel/control
+  // Inventory panels (admin/inventory.js): decided by the server-side inventory role, not by admin_emails.permissions.
+  if (key === '__inv__') return !!(window.INV_ACCESS && window.INV_ACCESS.visible);
+  if (key === '__inv_master__') return !!(window.INV_ACCESS && window.INV_ACCESS.visible && window.INV_ACCESS.master);
   return window.ACCESS.owner || window.ACCESS.perms.includes(key);
 }
 
@@ -5448,6 +5484,10 @@ const PANEL_PERM = {
   increport: '__owner_only__', // reads incentive_earnings (money)
   products: '__owner_only__', // price_sar
   slots: 'settings',
+  // Legacy invoice warehouse list (panel-warehouses). It never had an entry, so can() has always treated it as
+  // open to every signed-in admin. Made explicit here with NO change in behaviour; whether it should be restricted
+  // (e.g. 'settings' or '__owner_only__') is a permissions decision for management. Inventory warehouses are the 'inv-*' panels.
+  warehouses: null,
   promocodes: '__owner_only__', // discount_value
   'sms-settings': 'settings',
   zatca: '__owner_only__', // ZATCA status/reporting; onboarding + seller-detail controls inside also need 'integrations' (gated separately)
@@ -5456,7 +5496,17 @@ const PANEL_PERM = {
   incentives: '__owner_only__', // rates/entries/payouts/balances — admin/incentives.js (no server API yet, pure client RLS)
   installers: 'team',
   passwords: 'team',
-  activity: 'team'
+  activity: 'team',
+  // Inventory: shown only when inventory.js reports an inventory role (the database enforces it regardless).
+  'inv-warehouses': '__inv__',
+  'inv-products': '__inv__',
+  'inv-stock': '__inv__',
+  'inv-docs': '__inv__',
+  'inv-dn': '__inv__',
+  'inv-recon': '__inv__',
+  'inv-managers': '__inv_master__',
+  'inv-access': '__inv_master__',
+  'inv-settings': '__inv_master__'
 };
 
 // Hides every sidebar nav-item, topnav-tab/pop-item and Reports dropdown entry
@@ -5579,6 +5629,8 @@ window.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('pm-header-role').textContent = window.ACCESS.owner ? 'Master Admin' : 'Admin';
   applyProfileMenuRoleGate(window.ACCESS.owner);
   if (window.ACCESS.owner) document.getElementById('um-tab-owners').hidden = false;
+  // Inventory role (never throws; the Inventory menu stays hidden without one or when the migrations are absent)
+  if (window.Inventory) await window.Inventory.loadAccess();
   applyPermissionUI();
 
   // These five are independent of each other — run them together instead of
@@ -5830,6 +5882,15 @@ window.addEventListener('resize', sizeWaPanelRow);
 // NAVIGATION
 // ============================================================
 const panelTitles = {
+  'inv-warehouses': ['Inventory Warehouses', 'Main, sub-warehouses and vans — classification, hierarchy and status'],
+  'inv-products': ['Inventory Items', 'Which H2O products and other items are stocked, and how'],
+  'inv-managers': ['Warehouse Managers', 'Who can manage warehouses'],
+  'inv-access': ['User Warehouse Access', 'Which warehouses each manager can work in, and what they may do'],
+  'inv-stock': ['Warehouse Stock', 'Current stock balances in the warehouses you can access'],
+  'inv-docs': ['Inventory Documents', 'GRN, GIN, stock requests and transfers'],
+  'inv-dn': ['Delivery Notes', 'Created when an external GIN is posted'],
+  'inv-recon': ['Pending Reconciliation', 'Installation stock that could not be posted yet'],
+  'inv-settings': ['Inventory Settings', 'Module state and recent configuration changes'],
   overview: ['Dashboard', 'Everything that needs your attention today'],
   'crm-overview': ['CRM Overview', ''],
   bookings: ['All Bookings', 'Manage and assign installation appointments'],
@@ -5954,6 +6015,7 @@ function showPanel(name, el) {
   if (name === 'amc') loadAmc();
   if (name === 'promocodes') loadPromoCodes();
   if (name === 'warehouses') loadWarehouses();
+  if (name.startsWith('inv-')) window.Inventory?.show(name);
   if (name === 'products') loadProducts();
   if (name === 'invoices') loadInvoices();
   if (name === 'zatca') { loadZatcaPage(); toggleZatcaIntegrationControls(); }
@@ -6765,7 +6827,7 @@ function renderBookingsTable() {
         ${(window.ACCESS.owner && b.order_total == null && b.status !== 'cancelled') ? `<span class="sd-pill" style="color:#92400E;background:#FEF3C7;margin-top:2px;" title="No charge set yet for this visit">Charge pending</span>` : ''}
       </td>
       <td data-label="Sales agent">${salesAgentDropdown(b)}</td>
-      <td data-label="Installer">${installerDropdown(b)}</td>
+      <td data-label="Installer">${installerDropdown(b)}${(window.INV_ACCESS && window.INV_ACCESS.visible && window.INV_ACCESS.module_state !== 'off' && b.status !== 'cancelled' && window.Inventory && window.Inventory.openBookingStock) ? `<button class="sd-icon-btn" style="margin-top:2px;width:auto;padding:0 6px;font-size:11px;" onclick="event.stopPropagation();Inventory.openBookingStock('${b.id}')" title="Check warehouse stock for this booking (information only)">Stock</button>` : ''}</td>
       <td data-label="Actions">
         <div class="sd-row-actions" style="display:flex;gap:2px;flex-wrap:nowrap;justify-content:flex-end;">${actionsHtml}</div>
       </td>

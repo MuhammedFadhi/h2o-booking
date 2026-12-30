@@ -1416,10 +1416,11 @@ async function submitBooking() {
           floor_no: state.floorNo || null, flat_no: state.flatNo || null
         }
       });
-      await db.from('booking_items').insert(lines.map(l => ({
-        booking_id: bkId, product_model: modelWithColor(l), qty: l.qty,
-        unit_price: l.price, is_serialized: l.is_serialized
-      })));
+      // Server-side insert (api/customer-self.js, one batch for a brand-new booking); the browser no longer writes booking_items directly.
+      const itemsRes = await customerSelf('booking-items-add', { bookingId: bkId, items: lines.map(l => ({
+        product_model: modelWithColor(l), qty: l.qty, unit_price: l.price, is_serialized: l.is_serialized
+      })) });
+      if (!itemsRes.ok) console.error('booking items not saved (the booking summary still holds the product):', itemsRes.error);
       // Promo usage is counted when the admin marks the job completed, not here.
     }
   } else if (state.visitType !== 'installation') {
