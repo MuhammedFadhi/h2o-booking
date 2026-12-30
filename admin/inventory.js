@@ -97,14 +97,14 @@
     'inv-recon': ['Pending reconciliation', 'Installations whose stock could not be deducted automatically.'],
     'inv-settings': ['Inventory settings', 'Module state, and the audit log of every change.']
   };
-  function top(key, tiles) { const x = TITLES[key] || ['Inventory', '']; return UI.pageHead({ h: x[0], p: x[1] }) + banner() + (tiles ? UI.tiles(tiles) : ''); }
+  function top(key, tiles, acts) { const x = TITLES[key] || ['Inventory', '']; return UI.pageHead({ h: x[0], p: x[1], acts }) + banner() + (tiles ? UI.tiles(tiles) : ''); }
   const panelEl = name => document.getElementById('panel-' + name);
 
   function head(title, rightHtml) { return UI.ch(title, rightHtml || ''); }
   const tableWrap = html => `<div class="tw">${html}</div>`;
 
   // ---------- 1. Warehouses -----------------------------------------------------
-  const W = { rows: [], routes: [], q: '' };
+  const W = { rows: [], routes: [], q: '', view: (() => { try { return sessionStorage.getItem('inv-wh-view') === 'list' ? 'list' : 'tree'; } catch (e) { return 'tree'; } })(), sel: null, tab: 'stock', det: null };
   async function showWarehouses() {
     const el = panelEl('inv-warehouses');
     el.innerHTML = '<div class="card"><div style="padding:24px;color:var(--muted);">Loading…</div></div>';
@@ -116,7 +116,8 @@
     const master = isMaster();
     const q = W.q.trim().toLowerCase();
     const rows = W.rows.filter(w => !q || (w.name + ' ' + (w.code || '')).toLowerCase().includes(q));
-    el.innerHTML = top('inv-warehouses', [{ l: 'Warehouses', v: W.rows.length, s: 'visible to you', i: 'building-2' }, { l: 'Active', v: W.rows.filter(w => w.is_active).length, s: 'in use', i: 'circle-check' }, { l: 'Stock handling on', v: W.rows.filter(w => w.stock_enabled).length, s: 'hold stock', i: 'package-check' }, { l: 'Connections on', v: W.routes.filter(r => r.enabled).length, s: 'of ' + W.routes.length, i: 'cable' }]) + `<div class="card">${head('Warehouses', master ? '<button class="btn p sm" id="inv-wh-new">+ New warehouse</button>' : '')}
+    const acts = `<div class="seg" role="group" aria-label="View"><button type="button" data-view="tree" aria-pressed="${W.view === 'tree'}">Tree</button><button type="button" data-view="list" aria-pressed="${W.view === 'list'}">List</button></div>` + (master && W.view === 'tree' ? '<button class="btn p" id="inv-wh-new">' + UI.ic('plus', 's') + 'New warehouse</button>' : '');
+    el.innerHTML = top('inv-warehouses', [{ l: 'Warehouses', v: W.rows.length, s: 'visible to you', i: 'building-2' }, { l: 'Active', v: W.rows.filter(w => w.is_active).length, s: 'in use', i: 'circle-check' }, { l: 'Stock handling on', v: W.rows.filter(w => w.stock_enabled).length, s: 'hold stock', i: 'package-check' }, { l: 'Connections on', v: W.routes.filter(r => r.enabled).length, s: 'of ' + W.routes.length, i: 'cable' }], acts) + (W.view === 'tree' ? treeHtml(rows) : `<div class="card">${head('Warehouses', master ? '<button class="btn p sm" id="inv-wh-new">+ New warehouse</button>' : '')}
       <div style="padding:16px 24px 0;">
         <div class="filter-bar" style="margin-bottom:12px;"><input id="inv-wh-q" placeholder="Search warehouses" value="${esc(W.q)}" style="min-width:220px;"></div>
       </div>
@@ -131,7 +132,7 @@
           <button class="btn q sm" data-act="stock" data-id="${w.id}">${w.stock_enabled ? 'Stock off' : 'Stock on'}</button>
           <button class="btn ${w.is_active ? 'd' : ''} sm" data-act="active" data-id="${w.id}">${w.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}
         </td></tr>`).join('')}</tbody></table>`) : empty(W.rows.length ? 'No warehouse matches your search.' : 'No warehouses are visible to you.')}
-    </div>
+    </div>`) + `
     <div class="card" style="margin-top:20px;" id="inv-routes-card">${head('Transfer connections', master ? '<button class="btn p sm" id="inv-rt-new">+ New connection</button>' : '')}
       <div style="padding:12px 24px;font-size:13px;color:var(--muted);">A Stock Request or Stock Transfer can only run from one warehouse to another along a connection that is <b>switched on</b> here. A connection works in one direction only (sender → receiver). Receiving stock that is already in transit is never blocked. No connection exists until the Master Admin creates it.</div>
       ${W.routes.length ? tableWrap(`<table><thead><tr><th>From (sends)</th><th>To (receives)</th><th>Status</th><th>Reason</th>${master ? '<th></th>' : ''}</tr></thead><tbody>${W.routes.map(r => `<tr>
@@ -147,10 +148,54 @@
         body: `<p style="font-size:14px;margin-bottom:14px;">${to ? 'Transfers and requests can run along this connection again.' : 'New transfers and requests along this connection are refused, and approved ones cannot be dispatched until it is switched on again. Stock already in transit can still be received.'}</p>` + reasonField(),
         onOk: async (root) => { await rpc('inv_set_route', { p_from: r.from_warehouse_id, p_to: r.to_warehouse_id, p_enabled: to, p_reason: needReason(root) }); showToast('Connection ' + (to ? 'switched on' : 'switched off'), 'success'); await showWarehouses(); } });
     });
-    el.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+    wireActs(el);
+    el.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { W.view = b.dataset.view; try { sessionStorage.setItem('inv-wh-view', W.view); } catch (e) { /* private mode */ } renderWarehouses(); });
+    if (W.view === 'tree') {
+      el.querySelectorAll('[data-wh]').forEach(b => b.onclick = () => { W.sel = b.dataset.wh; W.tab = 'stock'; el.querySelectorAll('[data-wh]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); loadWhDetail(); });
+      loadWhDetail();
+    }
+  }
+  function wireActs(root) {
+    root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const w = W.rows.find(x => String(x.id) === b.dataset.id); if (!w) return;
       ({ view: () => warehouseDetail(w.id), edit: () => warehouseForm(w), stock: () => toggleStock(w), active: () => toggleActive(w) })[b.dataset.act]();
     });
+  }
+
+  // Master / detail layout of the standalone Warehouses page: the list on the left, the selected warehouse on the right.
+  function treeHtml(rows) {
+    if (!W.sel || !W.rows.some(w => String(w.id) === String(W.sel))) W.sel = (rows[0] || W.rows[0] || {}).id;
+    const items = rows.map(w => `<button type="button" class="k" data-wh="${esc(w.id)}" aria-pressed="${String(w.id) === String(W.sel)}">${UI.ic('warehouse', 's')}<span><span class="b">${esc(w.name)}</span><br><span class="small muted">${w.is_active ? esc(w.code || (w.stock_enabled ? 'Stock handling on' : 'Stock handling off')) : 'Inactive'}</span></span>${Number(w.assignments) ? `<span class="cnt">${esc(w.assignments)}</span>` : ''}</button>`).join('');
+    return `<div class="grid g2r"><nav class="card tree" style="padding:10px;align-self:start;max-height:74vh;overflow:auto;" aria-label="Warehouses"><div style="padding:0 2px 8px;"><input id="inv-wh-q" class="inp" type="search" placeholder="Search warehouses" value="${esc(W.q)}" style="width:100%;"></div>${items || empty('No warehouse matches your search.')}</nav><div class="stack" id="inv-wh-detail">${W.rows.length ? '' : `<div class="card">${empty('No warehouses are visible to you.')}</div>`}</div></div>`;
+  }
+  async function loadWhDetail() {
+    const box = panelEl('inv-warehouses').querySelector('#inv-wh-detail'); if (!box || W.sel == null) return;
+    const id = W.sel;
+    box.innerHTML = '<div class="card"><div class="cb" style="padding:20px;"><span class="muted">Loading…</span></div></div>';
+    let d, stock = null, serr = '';
+    try { d = await rpc('inv_warehouse_detail', { p_id: id }); } catch (e) { box.innerHTML = `<div class="card">${empty(e.message)}</div>`; return; }
+    try { stock = (await rpc('inv_stock', { p_warehouse_id: parseInt(id, 10) })) || []; } catch (e) { serr = e.hint === 'module_off' || /off/i.test(e.message) ? 'Stock is not available while the inventory module is off.' : e.message; }
+    if (String(id) !== String(W.sel)) return;
+    W.det = { d, stock, serr }; renderWhDetail();
+  }
+  function renderWhDetail() {
+    const box = panelEl('inv-warehouses').querySelector('#inv-wh-detail'); if (!box || !W.det) return;
+    const { d, stock, serr } = W.det; const w = d.warehouse, st = d.stock || {}; const master = isMaster();
+    const fig = (l, v) => `<div><dt>${esc(l)}</dt><dd><b>${v}</b></dd></div>`;
+    const people = (d.assignments || []).filter(a => !a.ended_at).length;
+    const tabs = [['stock', 'Stock'], ['people', 'People'], ['details', 'Details']];
+    let body;
+    if (W.tab === 'people') {
+      const who = a => a.user ? `<b class="b">${esc(a.user.name || a.user.email)}</b><br><span class="small muted">${esc(a.user.email || '')}</span>` : esc(a.user_id);
+      body = `<div class="ch"><h2>People assigned to this warehouse</h2></div>` + ((d.assignments || []).length ? tableWrap(`<table><thead><tr><th>User</th><th>Since</th><th>Status</th><th>Reason</th></tr></thead><tbody>${d.assignments.map(a => `<tr><td>${who(a)}</td><td class="small">${esc(fmtDate(a.assigned_at))}</td><td>${a.ended_at ? UI.chip('', 'Ended ' + fmtDate(a.ended_at)) : UI.chip('green', 'Current')}</td><td class="small">${esc(a.reason || '')}</td></tr>`).join('')}</tbody></table>`) : empty('Nobody is assigned to this warehouse.'));
+    } else if (W.tab === 'details') {
+      body = `<div class="ch"><h2>Details</h2></div><div class="cb"><dl class="dl"><dt>Code</dt><dd>${esc(w.code || '—')}</dd><dt>Status</dt><dd>${w.is_active ? 'Active' : 'Inactive'}</dd><dt>Stock handling</dt><dd>${w.stock_enabled ? 'Enabled' : 'Off'}</dd><dt>Created</dt><dd>${esc(fmtDate(w.created_at))}</dd><dt>Stock history</dt><dd>${w.has_history ? 'Has stock history (cannot be deleted)' : 'None'}</dd></dl></div>`;
+    } else {
+      body = `<div class="ch"><h2>Stock at this warehouse</h2>${stock ? `<p>${stock.length} line${stock.length === 1 ? '' : 's'}</p>` : ''}</div>` + (serr ? `<div class="cb" style="padding:16px 20px;">${UI.note('blue', 'info', esc(serr))}</div>` : stock.length ? tableWrap(`<table><thead><tr><th>Item</th><th>SKU</th><th>Bucket</th><th class="num">Quantity</th></tr></thead><tbody>${stock.map(r => `<tr><td><b class="b">${esc(r.item)}</b></td><td class="small muted">${esc(r.sku)}</td><td>${r.bucket === 'in_transit' ? UI.chip('blue', 'In transit') : UI.chip('green', 'Available')}</td><td class="num">${esc(num(r.on_hand))}</td></tr>`).join('')}</tbody></table>`) : empty('No stock recorded at this warehouse.'));
+    }
+    box.innerHTML = `<section class="card"><div class="ch" style="align-items:flex-start;"><div><h2 style="font-size:19px;">${esc(w.name)} ${w.is_active ? '' : UI.chip('', 'Inactive')}</h2><p>${esc(w.code || '')}${w.code ? ', ' : ''}${w.stock_enabled ? 'stock handling on' : 'stock handling off'}</p></div><div class="x">${master ? `<button class="btn sm" data-act="edit" data-id="${esc(w.id)}">${UI.ic('pencil', 's')}Edit</button><button class="btn sm" data-act="stock" data-id="${esc(w.id)}">${w.stock_enabled ? 'Stock off' : 'Stock on'}</button><button class="btn sm ${w.is_active ? 'd' : ''}" data-act="active" data-id="${esc(w.id)}">${w.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}</div></div><dl class="strip">${fig('People assigned', esc(people))}${fig('Available', esc(num(st.available)))}${fig('In transit', esc(num(st.in_transit)))}${fig('Stock lines', esc(st.lines || 0))}</dl><div class="cb" style="padding-top:10px;"><div class="seg sm" role="group">${tabs.map(x => `<button type="button" data-tab="${x[0]}" aria-pressed="${W.tab === x[0]}">${x[1]}</button>`).join('')}</div></div></section><section class="card">${body}</section>`;
+    wireActs(box);
+    box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { W.tab = b.dataset.tab; renderWhDetail(); });
   }
   function routeForm() {
     const act = W.rows.filter(w => w.is_active && w.stock_enabled).map(w => ({ v: w.id, t: w.name }));

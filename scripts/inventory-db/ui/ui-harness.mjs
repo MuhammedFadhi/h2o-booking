@@ -53,6 +53,7 @@ const aborted = [];
 async function newPage(browser, who, { width = 1366, height = 900, file = DASH, query = '' } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height } });
   await ctx.addInitScript(initScript, who);
+  await ctx.addInitScript(() => { try { sessionStorage.setItem('inv-wh-view', 'list'); } catch (e) { /* none */ } });
   await ctx.route('**/*', route => {
     const u = route.request().url();
     if (u.startsWith('file:') || u.startsWith('data:') || u.startsWith('blob:')) return route.continue();
@@ -217,11 +218,19 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await shot(page, 'master-stock');
     await openNav(page, 'Warehouses'.replace('Warehouses', 'Inventory Warehouses'), 'inv-warehouses');
     await shot(page, 'layout-warehouses-en');
+    await page.locator('#panel-inv-warehouses [data-view="tree"]').click(); await page.waitForSelector('#inv-wh-detail .strip'); await page.waitForTimeout(600);
+    const treeTxt = await page.locator('#panel-inv-warehouses').innerText();
+    check('UI.L3 Tree view: warehouse list on the left, the selected warehouse with its figures and tabs on the right', await page.locator('#panel-inv-warehouses nav.tree [data-wh]').count() > 3 && /People assigned/.test(treeTxt) && /Stock lines/.test(treeTxt) && await page.locator('#inv-wh-detail [data-tab]').count() === 3, treeTxt.slice(0, 300));
+    const second = page.locator('#panel-inv-warehouses nav.tree [data-wh]').nth(1); const secondName = (await second.locator('.b').innerText()).trim(); await second.click(); await page.waitForTimeout(900);
+    check('UI.L4 Tree view: choosing another warehouse shows that warehouse, and the People tab lists its assignments', (await page.locator('#inv-wh-detail h2').first().innerText()).includes(secondName) && (await page.locator('#inv-wh-detail [data-tab="people"]').click(), await page.waitForTimeout(300), /People assigned to this warehouse/.test(await page.locator('#inv-wh-detail').innerText())), secondName);
+    await page.locator('#inv-wh-detail [data-tab="stock"]').click(); await page.waitForTimeout(300);
+    await shot(page, 'layout-warehouses-tree-en');
     await page.evaluate(() => window.InvUI.setLang('ar')); await page.waitForTimeout(1200);
     check('UI.L1 Arabic switches the Inventory screens to right-to-left and leaves the H2O shell as it was', await page.evaluate(() => document.getElementById('panel-inv-warehouses').getAttribute('dir') === 'rtl' && document.documentElement.dir !== 'rtl' && document.body.dir !== 'rtl'));
     check('UI.L2 Arabic: the headings and buttons use the standalone application\'s wording', /المستودعات/.test(await page.locator('#panel-inv-warehouses').innerText()) && /بحث|إضافة|تعديل|نشط/.test(await page.locator('#panel-inv-warehouses').innerText()), (await page.locator('#panel-inv-warehouses').innerText()).slice(0, 300));
-    await shot(page, 'layout-warehouses-ar');
+    await shot(page, 'layout-warehouses-tree-ar');
     await page.evaluate(() => window.InvUI.setLang('en')); await page.waitForTimeout(1000);
+    await page.locator('#panel-inv-warehouses [data-view="list"]').click(); await page.waitForTimeout(500);
     await openNav(page, 'Inventory Settings', 'inv-settings');
     check('UI.B17 settings show auto installation GIN OFF and locked', /Automatic installation GIN[\s\S]*OFF[\s\S]*Locked/.test(await page.locator('#panel-inv-settings').innerText()));
     check('UI.B18 the audit log shows the changes just made', (await page.locator('#panel-inv-settings tbody tr').count()) >= 8);
