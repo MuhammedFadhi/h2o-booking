@@ -34,7 +34,9 @@ function iso(sql) {
   return r.stdout.trim().split(/\r?\n/).filter(l => l && l !== 'DO');
 }
 const http = async (method, url, { token, body, headers } = {}) => {
-  const r = await fetch(BASE + url, { method, headers: { apikey: TOKENS.anon, Authorization: 'Bearer ' + (token || TOKENS.anon), 'Content-Type': 'application/json', ...(headers || {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const doFetch = () => fetch(BASE + url, { method, headers: { apikey: TOKENS.anon, Authorization: 'Bearer ' + (token || TOKENS.anon), 'Content-Type': 'application/json', ...(headers || {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  // a keep-alive socket that sat idle while a SQL helper ran (several seconds) can be closed by the server: retry once on a network error (test-side only)
+  let r; try { r = await doFetch(); } catch (e) { if (!/fetch failed/.test(String(e))) throw e; r = await doFetch(); }
   const t = await r.text(); let j; try { j = t ? JSON.parse(t) : null; } catch { j = t; } return { status: r.status, body: j };
 };
 const rpc = (fn, args, token) => http('POST', '/rest/v1/rpc/' + fn, { token, body: args || {} });
@@ -82,7 +84,7 @@ try {
   r = await rpc('inv_doc_save', { p_key: tag + '-grn', p_doc_id: null, p_type: 'GRN', p_header: { to_warehouse_id: WH, supplier_name: 'AG supplier', supplier_ref: tag, reason: null }, p_lines: serials.map(s => ({ item_id: item.id, qty: 1, serial_no: s, note: null })) }, U.mgr.token);
   const grn = r.body?.id ?? r.body?.document?.id; check('G1.05 GRN with 3 serial units drafted by the manager', ok(r) && !!grn, msg(r));
   r = await rpc('inv_doc_submit', { p_doc_id: grn }, U.mgr.token); check('G1.06 submitted', ok(r), msg(r));
-  r = await rpc('inv_doc_decide', { p_doc_id: grn, p_decision: 'approved', p_comment: null, p_approved: null }, U.master.token); check('G1.07 approved by a different user (the Master Admin)', ok(r), msg(r));
+  r = await rpc('inv_doc_decide', { p_doc_id: grn, p_decision: 'approved', p_comment: null, p_approved: null }, U.master.token); check('G1.07 v153: approved by the Master Admin (the only role that approves)', ok(r), msg(r));
   r = await rpc('inv_doc_post', { p_doc_id: grn, p_posting_date: null }, U.master.token); check('G1.08 posted: 3 units in stock', ok(r), msg(r));
   const stock = async () => { const x = (await rpc('inv_stock', { p_warehouse_id: WH }, U.master.token)).body; const rows = Array.isArray(x) ? x : (x?.data || []); return rows.filter(s => s.item_id === item.id && (s.bucket || 'available') === 'available').reduce((a, s) => a + Number(s.on_hand), 0); };
   check('G1.09 stock is 3', (await stock()) === 3, await stock());
@@ -94,7 +96,7 @@ try {
   let day = null;
   for (let n = 0; n < 60 && !day; n++) {
     const d = new Date(Date.now() + (3 + Math.floor(Math.random() * 300)) * 864e5).toISOString().slice(0, 10);
-    const used = (await svc('GET', '/rest/v1/availability_slots?select=id&service_region_id=eq.' + reg.id + '&slot_date=eq.' + d + '&slot_hour=in.(9,10,11)')).body;
+    const used = (await svc('GET', '/rest/v1/availability_slots?select=id&service_region_id=eq.' + reg.id + '&slot_date=eq.' + d + '&slot_hour=in.(9,10,11,12)')).body;
     if (Array.isArray(used) && used.length === 0) day = d;
   }
   check('G2.00 a free day for the three test slots was found', !!day, day);
@@ -109,10 +111,11 @@ try {
     await svc('PATCH', `/rest/v1/bookings?id=eq.${id}`, { installer_id: INST1.id, slot_date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), product_model: model.model_name, product_qty: qty });
     return { id, ref: row.booking_reference, itemsOk: !!it.ok };
   };
-  const A = await mkBooking(1, 9), B = await mkBooking(2, 10), C = await mkBooking(1, 11);
+  const A = await mkBooking(1, 9), B = await mkBooking(2, 10), C = await mkBooking(1, 11), D4 = await mkBooking(1, 12);   // D4: no source warehouse is set for it
   check('G2.01 three installation bookings exist with their product lines (A: 1 unit, B: 2 units, C: 1 unit)', A.itemsOk && B.itemsOk && C.itemsOk, [A, B, C]);
   for (const x of [A, B, C]) { r = await rpc('inv_set_booking_source', { p_booking: x.id, p_warehouse: WH, p_reason: 'auto GIN test' }, U.master.token); if (!ok(r)) check('G2.02 source warehouse set', false, msg(r)); }
 
+  check('G2.03 booking D (no source warehouse chosen) exists', D4.itemsOk, D4);
   // ---- 2. gate: hardening verified (SQL, scratch only) + auto GIN on ----
   r = await rpc('inv_set_state', { p_state: 'on', p_install_auto_gin: true, p_reason: 'x' }, U.master.token);
   check('G3.01 the database REFUSES to enable the automatic installation GIN while booking_hardening_verified_at is empty', !ok(r), msg(r));
@@ -151,6 +154,12 @@ try {
   check('G4.03 A: asking again is a replay: no second GIN, no second deduction', ok(again) && again.body.replayed === true && (await stock()) === before - 1, again.body);
   const serialLeft = iso(`SELECT string_agg(s.serial_no || ':' || s.state, ',' ORDER BY s.serial_no) FROM inventory.serial_unit s WHERE s.serial_no LIKE '${tag}-S%'`)[0];
   check('G4.04 A: the posted serial is now issued; the other two are still in stock', /S1:issued/.test(serialLeft || '') && /S2:in_stock/.test(serialLeft || '') && /S3:in_stock/.test(serialLeft || ''), serialLeft);
+  const ginA = iso(`SELECT count(*) || '|' || coalesce(min(a.decided_via), '-') || '|' || coalesce(bool_or(a.self_approved)::text, '-') || '|' || coalesce(min(d.status), '-') FROM inventory.document d LEFT JOIN inventory.approval a ON a.document_id = d.id WHERE d.source_type = 'installation' AND d.source_id = '${A.id}'`)[0];
+  check('G4.06 A: exactly ONE installation GIN, approved by the SYSTEM (not a person, not self-approved), status posted (v153 left the installation path alone)', ginA === '1|system|false|posted', ginA);
+  const ledA = iso(`SELECT count(*) FROM inventory.ledger l JOIN inventory.document d ON d.id = l.document_id WHERE d.source_type = 'installation' AND d.source_id = '${A.id}'`)[0];
+  check('G4.07 A: the ledger holds exactly one entry for it (stock reduced once)', Number(ledA) === 1, ledA);
+  const dnA = iso(`SELECT count(*) FROM inventory.delivery_note n JOIN inventory.document d ON d.id = n.gin_id WHERE d.source_id = '${A.id}'`)[0];
+  check('G4.08 A: no Delivery Note for the installation GIN', Number(dnA) === 0, dnA);
   const rep = (await svc('GET', `/rest/v1/inspection_reports?select=status&booking_id=eq.${A.id}`)).body;
   check('G4.05 A: the PIR is submitted and the booking installed (existing H2O flow intact)', rep[0]?.status === 'submitted' && (await svc('GET', `/rest/v1/bookings?select=status&id=eq.${A.id}`)).body[0]?.status === 'installed');
 
@@ -167,6 +176,13 @@ try {
   const rec = await rpc('inv_recon_list', { p_status: null, p_limit: 200 }, U.master.token);
   const rows = Array.isArray(rec.body) ? rec.body : (rec.body?.data || []);
   check('G6.03 the Master Admin sees the two pending reconciliation records (B and C)', ok(rec) && [B.id, C.id].every(id => rows.some(x => JSON.stringify(x).includes(id))), rows.length);
+  const gB = iso(`SELECT count(*) FROM inventory.document WHERE source_type = 'installation' AND source_id IN ('${B.id}', '${C.id}')`)[0];
+  check('G6.05 B and C created NO GIN at all (only reconciliation records); the PIRs were still submitted', Number(gB) === 0 && (await svc('GET', `/rest/v1/inspection_reports?select=status&booking_id=in.(${B.id},${C.id})`)).body.every(x => x.status === 'submitted'), gB);
+  const s2 = await stock();
+  const hD = await submitPir(D4, serials[2]);
+  check('G6.06 D: no source warehouse chosen -> PENDING reconciliation, nothing posted, the PIR still completes', hD.length === 1 && /"status":\s*"pending"/.test(hD[0]) && (await stock()) === s2 && (await svc('GET', `/rest/v1/inspection_reports?select=status&booking_id=eq.${D4.id}`)).body[0]?.status === 'submitted', hD);
+  const recD = iso(`SELECT count(*) FROM inventory.reconciliation r JOIN inventory.usage_event e ON e.id = r.usage_event_id WHERE e.booking_id = '${D4.id}'`)[0];
+  check('G6.07 D: a reconciliation record exists for it', Number(recD) >= 1, recD);
   const dn = iso(`SELECT count(*) FROM inventory.delivery_note`)[0];
   console.log('INFO  delivery notes in total (the installation GIN of booking A must not have created one; compare with the count before):', dn, 'before:', dnBefore);
   check('G6.04 the automatic installation GIN created no Delivery Note (internal to the PIR; external-GIN-only rule unchanged)', Number(dn) === Number(dnBefore), [dnBefore, dn]);

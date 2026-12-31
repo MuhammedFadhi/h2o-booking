@@ -38,7 +38,7 @@ const D = r => r.body;
 
 (async () => {
   console.log('Isolated server:', BASE, ' tag:', tag);
-  const U = {}; for (const k of ['master', 'mgr', 'mgr2', 'plain', 'inst1', 'inst2']) U[k] = await signIn(k);
+  const U = {}; for (const k of ['master', 'master2', 'mgr', 'mgr2', 'plain', 'inst1', 'inst2']) U[k] = await signIn(k);
 
   // ===== 1. authentication and access ==============================================================================
   check('R1.01 users sign in through the real /auth/v1/token and get a JWT', Object.values(U).every(u => u.token.split('.').length === 3));
@@ -88,10 +88,10 @@ const D = r => r.body;
   const r2 = await save(U.mgr.token, `${tag}-grn1`, 'GRN', { to_warehouse_id: WM, supplier_name: 'RA Supplier', supplier_ref: 'PO-' + tag, reason: null }, []);
   check('R3.02 the same idempotency key does not create a second document', !ok(r2) || (D(r2).id ?? D(r2).document?.id) === grn, msg(r2));
   r = await rpc('inv_doc_submit', { p_doc_id: grn }, U.mgr.token); check('R3.03 manager submits the GRN', ok(r), msg(r));
-  r = await rpc('inv_doc_decide', { p_doc_id: grn, p_decision: 'approved', p_comment: null, p_approved: null }, U.mgr.token); check('R3.04 the creator cannot approve their own GRN', refused(r, /own|cannot approve|segregation|forbidden/i), msg(r));
-  r = await rpc('inv_doc_decide', { p_doc_id: grn, p_decision: 'approved', p_comment: null, p_approved: null }, U.mgr2.token); check('R3.05 a manager of another warehouse cannot approve it', refused(r), msg(r));
+  r = await rpc('inv_doc_decide', { p_doc_id: grn, p_decision: 'approved', p_comment: null, p_approved: null }, U.mgr.token); check('R3.04 v153: the manager who created and submitted the GRN cannot approve it (only a Master Admin can)', refused(r, /master|own|cannot approve|segregation|forbidden/i), msg(r));
+  r = await rpc('inv_doc_decide', { p_doc_id: grn, p_decision: 'approved', p_comment: null, p_approved: null }, U.mgr2.token); check('R3.05 v153: a manager of another warehouse cannot approve it', refused(r), msg(r));
   r = await rpc('inv_stock', { p_warehouse_id: WM }, U.master.token); const before = JSON.stringify(D(r));
-  r = await rpc('inv_doc_decide', { p_doc_id: grn, p_decision: 'approved', p_comment: 'ok', p_approved: null }, U.master.token); check('R3.06 Master (a different person) approves it', ok(r), msg(r));
+  r = await rpc('inv_doc_decide', { p_doc_id: grn, p_decision: 'approved', p_comment: 'ok', p_approved: null }, U.master.token); check('R3.06 v153: the Master Admin approves the manager\'s GRN', ok(r), msg(r));
   r = await rpc('inv_stock', { p_warehouse_id: WM }, U.master.token); check('R3.07 approval does not change stock', JSON.stringify(D(r)) === before);
   r = await rpc('inv_doc_post', { p_doc_id: grn, p_posting_date: null }, U.master.token); check('R3.08 posting adds the stock', ok(r), msg(r));
   r = await rpc('inv_doc_post', { p_doc_id: grn, p_posting_date: null }, U.master.token); check('R3.09 posting twice is a replay, not a second posting', ok(r) || refused(r), msg(r));
@@ -140,8 +140,8 @@ const D = r => r.body;
   check('R3.31 manager creates a manual GIN', ok(r), msg(r)); const gin = D(r).id ?? D(r).document?.id;
   r = await rpc('inv_doc_submit', { p_doc_id: gin }, U.mgr2.token);
   r = await rpc('inv_doc_post', { p_doc_id: gin, p_posting_date: null }, U.master.token); check('R3.32 a GIN cannot be posted before it is approved', refused(r), msg(r));
-  r = await rpc('inv_doc_decide', { p_doc_id: gin, p_decision: 'approved', p_comment: null, p_approved: null }, U.mgr2.token); check('R3.33 the GIN creator cannot approve it', refused(r), msg(r));
-  r = await rpc('inv_doc_decide', { p_doc_id: gin, p_decision: 'approved', p_comment: null, p_approved: null }, U.master.token); check('R3.34 a second person approves the GIN', ok(r), msg(r));
+  r = await rpc('inv_doc_decide', { p_doc_id: gin, p_decision: 'approved', p_comment: null, p_approved: null }, U.mgr2.token); check('R3.33 v153: the manager who created the GIN cannot approve it', refused(r), msg(r));
+  r = await rpc('inv_doc_decide', { p_doc_id: gin, p_decision: 'approved', p_comment: null, p_approved: null }, U.master.token); check('R3.34 v153: the Master Admin approves the GIN', ok(r), msg(r));
   r = await rpc('inv_doc_post', { p_doc_id: gin, p_posting_date: null }, U.mgr2.token); check('R3.35 the assigned manager posts it: stock deducted, delivery note created', ok(r), msg(r));
   check('R3.36 van A now holds 1 unit and 3 consumables', (await qtyOf(WA, itemRO)) === 1 && (await qtyOf(WA, itemCON)) === 3, [await qtyOf(WA, itemRO), await qtyOf(WA, itemCON)]);
   const dns = D(await rpc('inv_dn_list', { p_limit: 200 }, U.master.token)); const dn = (dns || []).find(x => String(x.recipient_name || '').includes('RA Customer'));
@@ -151,14 +151,28 @@ const D = r => r.body;
   // reversal
   r = await rpc('inv_reversal_request', { p_doc_id: gin, p_reason: 'real api reversal' }, U.mgr2.token); check('R3.40 only the Master Admin may request a reversal', refused(r), msg(r));
   r = await rpc('inv_reversal_request', { p_doc_id: gin, p_reason: 'real api reversal' }, U.master.token); check('R3.41 the Master requests a reversal', ok(r), msg(r)); const rev = D(r).id ?? D(r).document?.id ?? D(r).doc_id;
-  r = await rpc('inv_doc_decide', { p_doc_id: rev, p_decision: 'approved', p_comment: null, p_approved: null }, U.master.token); check('R3.42 the Master cannot approve the reversal they requested', refused(r), msg(r));
-  r = await rpc('inv_doc_decide', { p_doc_id: rev, p_decision: 'approved', p_comment: null, p_approved: null }, U.mgr2.token); check('R3.43 another authorized person approves it', ok(r), msg(r));
+  r = await rpc('inv_doc_decide', { p_doc_id: rev, p_decision: 'approved', p_comment: null, p_approved: null }, U.master.token); check('R3.42 v153: the Master cannot approve the reversal they requested (reversal never self-approves)', refused(r), msg(r));
+  r = await rpc('inv_doc_decide', { p_doc_id: rev, p_decision: 'approved', p_comment: null, p_approved: null }, U.mgr2.token); check('R3.43a v153: a warehouse manager cannot approve the reversal', refused(r, /master/i), msg(r));
+  r = await rpc('inv_doc_decide', { p_doc_id: rev, p_decision: 'approved', p_comment: null, p_approved: null }, U.master2.token); check('R3.43 v153: a DIFFERENT Master Admin approves the reversal', ok(r), msg(r));
   r = await rpc('inv_doc_post', { p_doc_id: rev, p_posting_date: null }, U.mgr2.token); check('R3.44 the normal post function refuses a reversal document', refused(r), msg(r));
   r = await rpc('inv_reversal_post', { p_doc_id: rev }, U.master.token); check('R3.45 the Master posts the reversal: stock and serial return', ok(r) && (await qtyOf(WA, itemRO)) === 2 && (await qtyOf(WA, itemCON)) === 4, [msg(r), await qtyOf(WA, itemRO)]);
   const led = D(await rpc('inv_ledger', { p_warehouse_id: WA, p_item_id: null, p_limit: 500 }, U.master.token));
   check('R3.46 the ledger kept the original entries and the reversal (history is preserved)', Array.isArray(led) ? led.length >= 4 : JSON.stringify(led).length > 100, Array.isArray(led) ? led.length : typeof led);
   r = await http('PATCH', '/rest/v1/ledger?id=gt.0', { token: svc, body: { note: 'x' }, headers: { 'Content-Profile': 'inventory' } });
   check('R3.47 the ledger table cannot be reached or changed through the API at all', refused(r), r.status);
+  // ---- v153: the Master Admin's own submission is approved at once; nobody else can approve; overrides cannot grant it ----
+  r = await save(U.master.token, `${tag}-grn-m`, 'GRN', { to_warehouse_id: WM, supplier_name: 'RA Supplier', supplier_ref: 'PM-' + tag, reason: null }, [{ item_id: itemCON, qty: 2, serial_no: null, note: null }]);
+  const gm = D(r).id ?? D(r).document?.id; check('R3.50 v153: the Master Admin drafts a GRN', ok(r) && !!gm, msg(r));
+  r = await rpc('inv_doc_submit', { p_doc_id: gm }, U.master.token); check('R3.51 v153: the Master submission is approved in the same step (status approved, self_approved true)', ok(r) && D(r).status === 'approved' && D(r).self_approved === true, msg(r));
+  const before2 = await qtyOf(WM, itemCON);
+  r = await rpc('inv_doc_get', { p_doc_id: gm }, U.mgr.token); const ap = D(r)?.data?.approval; check('R3.52 v153: the approval history says it was a self-approval', ok(r) && ap?.self_approved === true && /Self-approved/.test(ap?.comment || ''), JSON.stringify(ap));
+  check('R3.53 v153: self-approval moved no stock', (await qtyOf(WM, itemCON)) === before2, before2);
+  r = await rpc('inv_doc_decide', { p_doc_id: gm, p_decision: 'rejected', p_comment: 'x', p_approved: null }, U.master2.token); check('R3.54 v153: a second decision on a self-approved document is refused', refused(r), msg(r));
+  r = await rpc('inv_doc_decide', { p_doc_id: gm, p_decision: 'approved', p_comment: null, p_approved: null }, U.plain.token); check('R3.55 v153: a plain H2O admin cannot decide', refused(r), msg(r));
+  r = await rpc('inv_doc_post', { p_doc_id: gm, p_posting_date: null }, U.master.token); check('R3.56 v153: posting is its own step and adds the stock (+2)', ok(r) && (await qtyOf(WM, itemCON)) === before2 + 2, [msg(r), await qtyOf(WM, itemCON)]);
+  r = await rpc('inv_set_user_permission', { p_user: U.mgr.id, p_warehouse: WM, p_action: 'grn.approve', p_effect: 'allow', p_reason: 'bypass attempt' }, U.master.token); check('R3.57 v153: an override that would let a manager approve is refused (fixed rule)', refused(r, /fixed/i), msg(r));
+  r = await rpc('inv_set_permission_rule', { p_action: 'gin.approve', p_role: 'warehouse_manager', p_scope: 'assigned', p_reason: 'bypass attempt' }, U.master.token); check('R3.58 v153: changing the manager approval rule is refused (fixed rule)', refused(r, /fixed/i), msg(r));
+  r = await rpc('inv_set_user_permission', { p_user: U.mgr.id, p_warehouse: WM, p_action: 'grn.approve', p_effect: 'allow', p_reason: 'self' }, U.mgr.token); check('R3.59 v153: a manager cannot grant themselves anything', refused(r), msg(r));
 
   // ===== 4. customer booking flow, booking stock, source warehouse ============================================================
   const region = D(await http('POST', '/rest/v1/service_regions', { token: svc, body: { key: 'ra-' + tag.toLowerCase(), name: 'RA Region ' + tag, city_labels: 'Riyadh', sort_order: 999 }, headers: { Prefer: 'return=representation' } }));

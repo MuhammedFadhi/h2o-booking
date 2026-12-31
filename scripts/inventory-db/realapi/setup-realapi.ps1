@@ -37,6 +37,8 @@ H2O_JWT_SECRET=$($sec.jwt)
 H2O_BACKEND_PORT=19100
 H2O_POSTGREST_PORT=13100
 "@ | Set-Content (Join-Path $be '.env') -Encoding ASCII
+# the backend's _loadenv.js regex does not match lines that end in CR: store the file with LF only
+[IO.File]::WriteAllText((Join-Path $be '.env'), ([IO.File]::ReadAllText((Join-Path $be '.env')) -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding($false)))
 
 @"
 db-uri = "postgres://h2o_authenticator:$($sec.authPw)@127.0.0.1:54329/$($script:PgDb)"

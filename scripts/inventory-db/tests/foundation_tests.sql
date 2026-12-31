@@ -2,6 +2,12 @@
 -- _helpers.sql + _fixtures.sql and appends ROLLBACK (one transaction; nothing stays).
 -- Output: one NOTICE per check:  RESULT|PASS|name|detail   or   RESULT|FAIL|name|detail
 
+-- The warehouse checks below compare against the warehouses that exist when the suite starts (the real database has 8 or, on a
+-- dev-like copy, 9): they prove no existing warehouse record was changed, added to or removed by the inventory module.
+SELECT itest.kv('wh_n', (SELECT count(*) FROM public.warehouses WHERE name NOT LIKE 'ZZ-%')::text),
+       itest.kv('wh_active', (SELECT count(*) FROM public.warehouses WHERE is_active AND name NOT LIKE 'ZZ-%')::text),
+       itest.kv('wh_names', (SELECT string_agg(name, ',' ORDER BY id) FROM public.warehouses WHERE name NOT LIKE 'ZZ-%'));
+
 -- =============================================================================
 -- 1. Catalogue: ownership, privileges, RLS
 -- =============================================================================
@@ -118,12 +124,12 @@ END $t$;
 -- =============================================================================
 DO $t$
 BEGIN
-  PERFORM itest.eq('4.01 the 8 existing warehouses are still there', $$SELECT count(*)::text FROM public.warehouses WHERE name NOT LIKE 'ZZ-%'$$, '8');
+  PERFORM itest.eq('4.01 the existing warehouses are still there (same count as at the start of the suite)', $$SELECT count(*)::text FROM public.warehouses WHERE name NOT LIKE 'ZZ-%'$$, itest.v('wh_n'));
   PERFORM itest.eq('4.02 none was classified or enabled for stock automatically',
     $$SELECT count(*)::text FROM public.warehouses WHERE name NOT LIKE 'ZZ-%' AND (kind IS NOT NULL OR stock_enabled OR parent_id IS NOT NULL OR code IS NOT NULL)$$, '0');
-  PERFORM itest.eq('4.03 all stay active (invoice selector unchanged)', $$SELECT count(*)::text FROM public.warehouses WHERE is_active AND name NOT LIKE 'ZZ-%'$$, '8');
-  PERFORM itest.eq('4.04 existing 8 names unchanged', $$SELECT string_agg(name, ',' ORDER BY id) FROM public.warehouses WHERE name NOT LIKE 'ZZ-%'$$,
-    'Main Warehouse,Dammam,Jeddah,Riyadh,Khobar,Jubail,Faheem Van,Roshan Van');
+  PERFORM itest.eq('4.03 all stay active (invoice selector unchanged)', $$SELECT count(*)::text FROM public.warehouses WHERE is_active AND name NOT LIKE 'ZZ-%'$$, itest.v('wh_active'));
+  PERFORM itest.eq('4.04 existing warehouse names unchanged (same list, same order as at the start of the suite)', $$SELECT string_agg(name, ',' ORDER BY id) FROM public.warehouses WHERE name NOT LIKE 'ZZ-%'$$,
+    itest.v('wh_names'));
   PERFORM itest.as_user(itest.v('A')::uuid, 'admin@test.local');
   PERFORM itest.ok('4.05 an admin can still add a plain warehouse (as the dashboard does)', $$INSERT INTO public.warehouses (name) VALUES ('Test Annex')$$);
   PERFORM itest.ok('4.06 an admin can still rename a warehouse', $$UPDATE public.warehouses SET name = 'Test Annex 2' WHERE name = 'Test Annex'$$);
@@ -439,7 +445,7 @@ BEGIN
   PERFORM itest.eq('8.17 both serials are traceable in transit: destination Van, source Main, transfer id',
     format($$SELECT (count(*) = 2)::text FROM inventory.serial_unit WHERE state = 'in_transit' AND warehouse_id = 7 AND transit_from_id = 1 AND transfer_id = %L$$, t), 'true');
   PERFORM itest.eq('8.18 the Van has no available stock yet (in transit is not available)', format($$SELECT itest.balance(%L::uuid, 7)::text$$, itest.v('RO')), '0');
-  PERFORM itest.eq('8.19 no warehouse row was created for "in transit" (invoice warehouse list unchanged)', $$SELECT count(*)::text FROM public.warehouses WHERE name NOT LIKE 'ZZ-%'$$, '8');
+  PERFORM itest.eq('8.19 no warehouse row was created for "in transit" (invoice warehouse list unchanged)', $$SELECT count(*)::text FROM public.warehouses WHERE name NOT LIKE 'ZZ-%'$$, itest.v('wh_n'));
   PERFORM itest.eq('8.20 the in-transit stock exists as its own balance bucket',
     $$SELECT (SELECT count(*) FROM inventory.balance WHERE bucket = 'in_transit' AND on_hand > 0)::text$$, '1');
 
