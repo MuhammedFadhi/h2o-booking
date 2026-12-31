@@ -66,6 +66,9 @@ SADA.InspectionReport = (function () {
     { value: 'installation',  label: 'Installation' },
     { value: 'service',       label: 'Service Visit' },
     { value: 'filter_change', label: 'Filter Change' },
+    { value: 'repair',        label: 'Repair' },
+    { value: 'inspection',    label: 'Inspection' },
+    { value: 'relocation',    label: 'Relocation' },
     { value: 'other',         label: 'Other' },
   ];
 
@@ -77,14 +80,23 @@ SADA.InspectionReport = (function () {
   // the dropdown opens on the right value; the installer can still override it.
   const BOOKING_TYPE_TO_VISIT_TYPE = {
     installation: 'installation',
-    repair: 'service',
+    repair: 'repair',
     quarterly_service: 'filter_change',
     maintenance: 'filter_change',
     annual_service: 'service',
     general_service: 'service',
-    relocation: 'other',
-    inspection: 'other',
+    relocation: 'relocation',
+    inspection: 'inspection',
   };
+
+  // Word to show for a report. The booking's own type wins: old reports were
+  // saved as "Installation" by default, and All Bookings already shows the
+  // booking's type correctly. Falls back to the report's own Visit Type.
+  // `_booking_type` is attached by list() below.
+  function visitLabelFor(report, bookingType) {
+    const key = BOOKING_TYPE_TO_VISIT_TYPE[bookingType || report?._booking_type] || report?.visit_type;
+    return VISIT_TYPES.find(v => v.value === key)?.label || key || '';
+  }
 
   const LOGO_CANDIDATES = ['/assets/SADA_h2o_logo.png', '../assets/SADA_h2o_logo.png', 'assets/SADA_h2o_logo.png'];
 
@@ -194,7 +206,20 @@ SADA.InspectionReport = (function () {
     q = q.order('created_at', { ascending: false });
     const { data, error } = await q;
     if (error) throw error;
-    return data || [];
+    const rows = data || [];
+    // Attach each report's booking type (_booking_type) so the list can show
+    // the real job type. Cosmetic only: if this lookup fails, rows still load.
+    try {
+      const ids = [...new Set(rows.map(r => r.booking_id).filter(Boolean))];
+      const typeById = {};
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data: bks } = await window.db.from('bookings')
+          .select('id, booking_type').in('id', ids.slice(i, i + 100));
+        (bks || []).forEach(b => { typeById[b.id] = b.booking_type; });
+      }
+      rows.forEach(r => { if (r.booking_id) r._booking_type = typeById[r.booking_id] || ''; });
+    } catch (_) { /* keep the report's own visit_type */ }
+    return rows;
   }
   async function listByInstaller(id) { return list({ installerId: id }); }
   async function listByBooking(bookingId) {
@@ -643,7 +668,7 @@ SADA.InspectionReport = (function () {
       <div class="sada-ir__grid" style="margin-top:8px;">
         <div class="sada-ir__field"><label>Technician <span dir="rtl">الفني</span></label><input readonly value="${esc(r.tech_name || '')}"></div>
         <div class="sada-ir__field"><label>Tech Contact <span dir="rtl">رقم الفني</span></label><input readonly value="${esc(r.tech_contact || '')}"></div>
-        <div class="sada-ir__field"><label>Visit Type <span dir="rtl">نوع الزيارة</span></label><input readonly value="${esc(VISIT_TYPES.find(v => v.value === r.visit_type)?.label || r.visit_type || '')}"></div>
+        <div class="sada-ir__field"><label>Visit Type <span dir="rtl">نوع الزيارة</span></label><input readonly value="${esc(visitLabelFor(r, b.booking_type))}"></div>
       </div>
       <div class="sada-ir__grid" style="margin-top:8px;">
         <div class="sada-ir__field"><label>Status <span dir="rtl">الحالة</span></label><input readonly value="${esc(r.status || '')}"></div>
@@ -1446,7 +1471,7 @@ SADA.InspectionReport = (function () {
       <div class="sada-ir-list__item" data-report-id="${esc(report.id)}">
         <div>
           <div class="sada-ir-list__title">${esc(report.customer_name || '—')} · ${esc(report.city_name || '')}</div>
-          <div class="sada-ir-list__meta">${fmtDate(report.visit_date || report.submitted_at || report.created_at)} · ${esc(report.customer_phone || '')} · ${esc(VISIT_TYPES.find(v => v.value === report.visit_type)?.label || report.visit_type || '')}</div>
+          <div class="sada-ir-list__meta">${fmtDate(report.visit_date || report.submitted_at || report.created_at)} · ${esc(report.customer_phone || '')} · ${esc(visitLabelFor(report))}</div>
         </div>
         <div style="text-align:right;">
           <div><span class="sada-ir-badge sada-ir-badge--${esc(report.status)}">${esc(report.status)}</span></div>
