@@ -2,7 +2,7 @@
 -- Runs inside the rolled-back test transaction (helpers + fixtures first). Result lines: RESULT|PASS|FAIL|name|detail.
 CREATE FUNCTION itest.as(p_who text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
-  PERFORM itest.as_user(itest.v(p_who)::uuid, CASE p_who WHEN 'M' THEN 'master@test.local' WHEN 'S1' THEN 's1@test.local' WHEN 'S2' THEN 's2@test.local'
+  PERFORM itest.as_user(itest.v(p_who)::uuid, CASE p_who WHEN 'M' THEN 'master@test.local' WHEN 'M2' THEN 'master2@test.local' WHEN 'S1' THEN 's1@test.local' WHEN 'S2' THEN 's2@test.local'
                                                          WHEN 'S3' THEN 's3@test.local' WHEN 'P' THEN 'p@test.local' WHEN 'A' THEN 'admin@test.local' END);
 END $$;
 CREATE FUNCTION itest.line(p_item text, p_qty numeric, p_serial text DEFAULT NULL) RETURNS jsonb LANGUAGE sql AS $$
@@ -56,7 +56,7 @@ BEGIN
   PERFORM itest.as('S1');
   d := public.inv_doc_save('g-grn-2', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 1), jsonb_build_array(itest.line('i_flt', 50)));
   PERFORM public.inv_doc_submit((d ->> 'id')::uuid);
-  PERFORM itest.as('S2'); PERFORM public.inv_doc_decide((d ->> 'id')::uuid, 'approved', NULL, NULL); PERFORM public.inv_doc_post((d ->> 'id')::uuid, NULL);
+  PERFORM itest.as('M'); PERFORM public.inv_doc_decide((d ->> 'id')::uuid, 'approved', NULL, NULL); PERFORM public.inv_doc_post((d ->> 'id')::uuid, NULL);
   PERFORM itest.as('M');
   PERFORM itest.err('G1.12 a warehouse that holds stock cannot be deactivated', $$SELECT public.inv_set_warehouse_active(1, false, 'x')$$, 'has_stock');
   PERFORM itest.ok('G1.13 an empty warehouse with no open document can be deactivated', $$SELECT public.inv_set_warehouse_active(8, false, 'retire')$$);
@@ -91,7 +91,7 @@ BEGIN
   st := (v ->> 'id')::uuid; PERFORM itest.kv('g_st', st::text);
   PERFORM itest.res('G2.07 now the transfer is created', v ->> 'doc_no' ~ '^ST-', v::text);
   PERFORM public.inv_doc_submit(st);
-  PERFORM itest.as('S2'); PERFORM public.inv_doc_decide(st, 'approved', NULL, NULL);
+  PERFORM itest.as('M'); PERFORM public.inv_doc_decide(st, 'approved', NULL, NULL);
   PERFORM itest.as('M'); PERFORM public.inv_set_route(1, 7, false, 'closed after approval');
   PERFORM itest.as('S2');
   PERFORM itest.err('G2.08 an approved transfer cannot be dispatched once its connection is off', format($$SELECT public.inv_transfer_dispatch(%L, NULL)$$, st), 'no_route');
@@ -161,41 +161,46 @@ BEGIN
   PERFORM itest.as('S1');
   PERFORM itest.ok('G3.07 S1 can create a GRN for warehouse 1 again', $$SELECT public.inv_doc_save('g-grn-d4', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 1), jsonb_build_array(itest.line('i_flt', 1)))$$);
 
-  -- additional allow: needs a configurable action, an active Warehouse Manager and an assignment
+  -- v153: approving is the Master Admin's alone: no rule change and no per-user override can hand it to a manager
   PERFORM itest.as('M');
-  PERFORM public.inv_set_permission_rule('grn.approve', 'warehouse_manager', 'none', 'approvals centralised');
+  PERFORM itest.err('G3.10a v153: the approval rule cannot be changed to "none"', $$SELECT public.inv_set_permission_rule('grn.approve', 'warehouse_manager', 'none', 'approvals centralised')$$, 'fixed_rule');
+  PERFORM itest.err('G3.10b v153: ... nor to "assigned" or "all"', $$SELECT public.inv_set_permission_rule('gin.approve', 'warehouse_manager', 'all', 'x')$$, 'fixed_rule');
   PERFORM itest.as('S1'); v := public.inv_doc_save('g-grn-ap', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 1), jsonb_build_array(itest.line('i_flt', 2)));
   PERFORM itest.kv('g_ap', v ->> 'id'); PERFORM public.inv_doc_submit((v ->> 'id')::uuid);
   PERFORM itest.as('S2');
-  PERFORM itest.err('G3.10 with the approval rule set to none, S2 cannot approve', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, itest.v('g_ap')), 'forbidden');
+  PERFORM itest.err('G3.10 v153: a manager of the warehouse cannot approve', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, itest.v('g_ap')), 'master_only');
   PERFORM itest.as('M');
-  PERFORM itest.ok('G3.11 the Master allows S2 to approve GRNs at warehouse 1 only', $$SELECT public.inv_set_user_permission(itest.v('S2')::uuid, 1, 'grn.approve', 'allow', 'designated approver')$$);
+  PERFORM itest.err('G3.11 v153: the Master cannot allow S2 to approve GRNs (the rule is fixed)', $$SELECT public.inv_set_user_permission(itest.v('S2')::uuid, 1, 'grn.approve', 'allow', 'designated approver')$$, 'fixed_rule');
+  PERFORM itest.err('G3.11b v153: ... for any of the four approval actions', $$SELECT public.inv_set_user_permission(itest.v('S2')::uuid, 1, 'transfer.approve', 'allow', 'designated approver')$$, 'fixed_rule');
   PERFORM itest.as('S2');
-  PERFORM itest.ok('G3.12 S2 can now approve it', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, itest.v('g_ap')));
+  PERFORM itest.err('G3.12 v153: S2 still cannot approve', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, itest.v('g_ap')), 'master_only');
   PERFORM itest.as('S1');
-  PERFORM itest.err('G3.13 S1 (no override) still cannot approve', $$SELECT public.inv_doc_decide(itest.v('g_ap')::uuid, 'approved', NULL, NULL)$$, 'forbidden');
+  PERFORM itest.err('G3.13 v153: S1 (no override) cannot approve either', $$SELECT public.inv_doc_decide(itest.v('g_ap')::uuid, 'approved', NULL, NULL)$$, 'master_only');
+  -- an allow on another (configurable) action at a warehouse the manager is not assigned to is stored but gives nothing
   PERFORM itest.as('M');
-  PERFORM itest.ok('G3.14 an allow at a warehouse S2 is not assigned to is stored but gives nothing', $$SELECT public.inv_set_user_permission(itest.v('S2')::uuid, 2, 'grn.approve', 'allow', 'x')$$);
-  PERFORM itest.as('S1'); v := public.inv_doc_save('g-grn-ap2', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 2), jsonb_build_array(itest.line('i_flt', 2)));
-  PERFORM public.inv_doc_submit((v ->> 'id')::uuid);
+  PERFORM itest.ok('G3.14 an allow at a warehouse S2 is not assigned to is stored but gives nothing', $$SELECT public.inv_set_user_permission(itest.v('S2')::uuid, 2, 'grn.create', 'allow', 'x')$$);
   PERFORM itest.as('S2');
-  PERFORM itest.err('G3.15 ... S2 cannot approve at warehouse 2 (not assigned there)', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, v ->> 'id'), 'forbidden');
+  PERFORM itest.err('G3.15 ... S2 cannot create a GRN at warehouse 2 (not assigned there)', $$SELECT public.inv_doc_save('g-grn-ap2', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 2), jsonb_build_array(itest.line('i_flt', 2)))$$, 'forbidden');
   PERFORM itest.as('M');
   PERFORM itest.ok('G3.16 the assignment of S2 to warehouse 1 ends', $$SELECT public.inv_end_warehouse_assignment(itest.v('S2')::uuid, 1, 'moved')$$);
-  PERFORM itest.as('S1'); v := public.inv_doc_save('g-grn-ap3', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 1), jsonb_build_array(itest.line('i_flt', 2)));
-  PERFORM public.inv_doc_submit((v ->> 'id')::uuid);
   PERFORM itest.as('S2');
-  PERFORM itest.err('G3.17 an allow does not outlive the warehouse assignment', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, v ->> 'id'), 'forbidden');
+  PERFORM itest.err('G3.17 v153: S2 (no longer assigned) still cannot approve', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, itest.v('g_ap')), 'master_only');
 
-  -- the creator can never approve, whatever an override says
+  -- nobody but a Master can approve; a manager's own document is no exception
   PERFORM itest.as('M');
   PERFORM public.inv_assign_warehouse(itest.v('S2')::uuid, 1, 're-assigned');
-  PERFORM itest.ok('G3.20 the Master allows the creator S1 to approve at warehouse 1', $$SELECT public.inv_set_user_permission(itest.v('S1')::uuid, 1, 'grn.approve', 'allow', 'test of segregation')$$);
+  PERFORM itest.ok('G3.19 an allow on grn.create for the creator S1 at warehouse 2 (kept as an extra override row)', $$SELECT public.inv_set_user_permission(itest.v('S1')::uuid, 2, 'grn.create', 'allow', 'extra')$$);
+  PERFORM itest.ok('G3.19b a deny and its clearing leave an ended row', $$SELECT public.inv_set_user_permission(itest.v('S2')::uuid, 1, 'grn.create', 'deny', 'tmp')$$);
+  PERFORM itest.ok('G3.19c ...', $$SELECT public.inv_set_user_permission(itest.v('S2')::uuid, 1, 'grn.create', 'clear', 'tmp')$$);
+  PERFORM itest.err('G3.20 v153: the Master cannot allow the creator S1 to approve at warehouse 1', $$SELECT public.inv_set_user_permission(itest.v('S1')::uuid, 1, 'grn.approve', 'allow', 'test of segregation')$$, 'fixed_rule');
   PERFORM itest.as('S1'); v := public.inv_doc_save('g-grn-own', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 1), jsonb_build_array(itest.line('i_flt', 2)));
   PERFORM public.inv_doc_submit((v ->> 'id')::uuid);
-  PERFORM itest.err('G3.21 ... but nobody can approve their own document', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, v ->> 'id'), 'own_request');
+  PERFORM itest.err('G3.21 v153: nobody but the Master Admin can approve (not even the creator)', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, v ->> 'id'), 'master_only');
   PERFORM itest.as('M');
-  PERFORM itest.ok('G3.22 a different person (the Master Admin) can approve it: only the creator and submitter are excluded', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, v ->> 'id'));
+  PERFORM itest.ok('G3.22 the Master Admin (not the creator or submitter) can approve it', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, v ->> 'id'));
+  PERFORM itest.su();
+  PERFORM itest.eq('G3.23 v153: the four approval rules are fixed: managers none, Master all', $$SELECT string_agg(role || '=' || scope || ',' || configurable::text, ' ' ORDER BY role) FROM (SELECT DISTINCT role, scope, configurable FROM inventory.permission_rule WHERE action IN ('grn.approve', 'gin.approve', 'request.approve', 'transfer.approve')) q$$, 'master_admin=all,false warehouse_manager=none,false');
+  PERFORM itest.as('M');
 
   -- rules of the override itself
   PERFORM itest.err('G3.30 a fixed permission cannot be overridden', $$SELECT public.inv_set_user_permission(itest.v('S1')::uuid, 1, 'warehouse.manage', 'allow', 'x')$$, 'fixed_rule');
@@ -248,10 +253,9 @@ BEGIN
   PERFORM itest.res('G4.06 reactivated: access returns (the role assignment was never touched)', public.inv_my_access() ->> 'role' = 'warehouse_manager', public.inv_my_access() ->> 'role');
   PERFORM itest.as('M');
   v := public.inv_doc_save('g-m-grn', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 1), jsonb_build_array(itest.line('i_flt', 3)));
-  PERFORM public.inv_doc_submit((v ->> 'id')::uuid);
-  PERFORM itest.err('G4.10 a Master Admin document still needs a second person: the Master cannot approve it', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, v ->> 'id'), 'own_request');
+  PERFORM itest.res('G4.10 v153: a Master Admin document is approved at submission (self-approval)', (public.inv_doc_submit((v ->> 'id')::uuid)) ->> 'status' = 'approved', '');
   PERFORM itest.as('S2');
-  PERFORM itest.ok('G4.11 a manager approves the Master Admin document', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, v ->> 'id'));
+  PERFORM itest.err('G4.11 v153: a manager cannot approve (or decide on) the Master Admin document', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, v ->> 'id'), 'master_only');
   PERFORM itest.as('M');
   PERFORM itest.ok('G4.12 and it can be posted', format($$SELECT public.inv_doc_post(%L, NULL)$$, v ->> 'id'));
   PERFORM itest.as('M');

@@ -2,7 +2,7 @@
 -- The installation switch is OFF in the real database. Tests that need it ON turn it on INSIDE this rolled-back transaction only.
 CREATE FUNCTION itest.asx(p_who text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
-  PERFORM itest.as_user(itest.v(p_who)::uuid, CASE p_who WHEN 'M' THEN 'master@test.local' WHEN 'S1' THEN 's1@test.local' WHEN 'S2' THEN 's2@test.local'
+  PERFORM itest.as_user(itest.v(p_who)::uuid, CASE p_who WHEN 'M' THEN 'master@test.local' WHEN 'M2' THEN 'master2@test.local' WHEN 'S1' THEN 's1@test.local' WHEN 'S2' THEN 's2@test.local'
     WHEN 'S3' THEN 's3@test.local' WHEN 'P' THEN 'p@test.local' WHEN 'A' THEN 'admin@test.local'
     WHEN 'I1' THEN 'inst1@test.local' WHEN 'I2' THEN 'inst2@test.local' WHEN 'I3' THEN 'inst3@test.local' WHEN 'I4' THEN 'inst4@test.local' END);
 END $$;
@@ -40,7 +40,7 @@ BEGIN
   PERFORM itest.asx('S1');
   v := public.inv_doc_save(p_key, NULL, 'GRN', jsonb_build_object('to_warehouse_id', p_wh), l);
   PERFORM public.inv_doc_submit((v ->> 'id')::uuid);
-  PERFORM itest.asx('S2'); PERFORM public.inv_doc_decide((v ->> 'id')::uuid, 'approved', NULL, NULL); PERFORM public.inv_doc_post((v ->> 'id')::uuid, NULL);
+  PERFORM itest.asx('M'); PERFORM public.inv_doc_decide((v ->> 'id')::uuid, 'approved', NULL, NULL); PERFORM public.inv_doc_post((v ->> 'id')::uuid, NULL);
 END $$;
 CREATE FUNCTION itest.ev(p_booking uuid, p_col text) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE r text;
@@ -363,7 +363,7 @@ BEGIN
   PERFORM public.inv_doc_submit(g);
   PERFORM itest.su();
   PERFORM itest.err('E7.03 a manual document can never be approved by "system", even with the gate open', format($$SET LOCAL ROLE inventory_owner; INSERT INTO inventory.approval (document_id, decision, decided_by, decided_via) VALUES (%L, 'approved', %L, 'system')$$, g, itest.v('M')), 'system_approval_denied');
-  PERFORM itest.asx('S1'); PERFORM itest.err('E7.04 the creator still cannot approve a manual GIN', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, g), 'own_request');
+  PERFORM itest.asx('S1'); PERFORM itest.err('E7.04 v153: the creator (a manager) still cannot approve a manual GIN', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, g), 'master_only');
   PERFORM itest.asx('M'); PERFORM itest.err('E7.05 an installation document cannot be decided through the manual approval RPC', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, d), 'not_found');
   PERFORM itest.err('E7.06 ... nor posted through the manual posting RPC', format($$SELECT public.inv_doc_post(%L, NULL)$$, d), 'No such document');
   -- gate closed: even the full process refuses
@@ -516,7 +516,9 @@ BEGIN
   PERFORM itest.asx('S1');
   PERFORM itest.err('R1.08 an ordinary manager cannot post a reversal even when approved', format($$SELECT public.inv_reversal_post(%L)$$, rv), 'forbidden');
   PERFORM itest.asx('S2');
-  PERFORM itest.ok('R1.09 another authorised person (a manager of that warehouse) approves it', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, rv));
+  PERFORM itest.err('R1.08b v153: a manager (even of that warehouse) cannot approve a reversal: only a Master Admin', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, rv), 'master_only');
+  PERFORM itest.asx('M2');
+  PERFORM itest.ok('R1.09 v153: a DIFFERENT Master Admin approves it', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, rv));
   PERFORM itest.err('R1.10 the normal posting path cannot post a reversal (it must name the lines it reverses)', format($$SELECT public.inv_doc_post(%L, NULL)$$, rv), 'reversal');
   PERFORM itest.asx('M');
   PERFORM itest.su(); n0 := itest.nledger(); PERFORM itest.asx('M');
@@ -549,12 +551,12 @@ BEGIN
   PERFORM itest.asx('S1');
   v := public.inv_doc_save('gin-rv3', NULL, 'GIN', jsonb_build_object('from_warehouse_id', 1, 'recipient_name', 'Customer X'), jsonb_build_array(jsonb_build_object('item_id', itest.v('i_ro'), 'qty', 1, 'serial_no', 'RV-3')));
   PERFORM public.inv_doc_submit((v ->> 'id')::uuid);
-  PERFORM itest.asx('S2'); PERFORM public.inv_doc_decide((v ->> 'id')::uuid, 'approved', NULL, NULL); PERFORM public.inv_doc_post((v ->> 'id')::uuid, NULL);
+  PERFORM itest.asx('M'); PERFORM public.inv_doc_decide((v ->> 'id')::uuid, 'approved', NULL, NULL); PERFORM public.inv_doc_post((v ->> 'id')::uuid, NULL);
   PERFORM itest.su(); PERFORM itest.kv('gin_rv3', v ->> 'id');
   PERFORM itest.eq('R2.01 setup: the serial left in an issue', $$SELECT itest.sstate('RV-3')$$, 'issued@-');
   PERFORM itest.asx('M');
   v := public.inv_reversal_request(g, 'attempt after the unit was issued'); rv := (v ->> 'id')::uuid;
-  PERFORM itest.asx('S2'); PERFORM public.inv_doc_decide(rv, 'approved', NULL, NULL);
+  PERFORM itest.asx('M2'); PERFORM public.inv_doc_decide(rv, 'approved', NULL, NULL);
   PERFORM itest.asx('M');
   PERFORM itest.err('R2.02 the engine refuses to reverse a receipt whose unit has moved on', format($$SELECT public.inv_reversal_post(%L)$$, rv), 'serial_moved_since');
   PERFORM itest.su();
@@ -564,7 +566,7 @@ BEGIN
   PERFORM itest.asx('M');
   k := public.inv_reversal_request(itest.v('gin_rv3')::uuid, 'goods returned by the customer');
   PERFORM itest.res('R3.01 reversal of a GIN is a GRN-type document', k ->> 'doc_no' ~ '^GRN-', k::text);
-  PERFORM itest.asx('S1'); PERFORM public.inv_doc_decide((k ->> 'id')::uuid, 'approved', NULL, NULL);
+  PERFORM itest.asx('M2'); PERFORM public.inv_doc_decide((k ->> 'id')::uuid, 'approved', NULL, NULL);
   PERFORM itest.asx('M'); PERFORM public.inv_reversal_post((k ->> 'id')::uuid);
   PERFORM itest.su();
   PERFORM itest.eq('R3.02 the unit is back in Main and the issue is marked reversed', format($$SELECT itest.sstate('RV-3') || ',' || (SELECT status FROM inventory.document WHERE id = %L)$$, itest.v('gin_rv3')), 'in_stock@1,reversed');

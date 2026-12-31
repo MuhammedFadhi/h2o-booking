@@ -35,7 +35,7 @@ BEGIN
                            jsonb_build_object('item_id', i4, 'qty', 1, 'serial_no', 'CS2-@@TAG@@')));
   d := (r ->> 'id')::uuid;
   PERFORM inventory.api_doc_submit(m1, e1, d);
-  PERFORM inventory.api_doc_decide(m2, e2, d, 'approved', NULL, NULL);
+  -- v153: the Master Admin's own submission is approved in the same step (no second approver needed)
   PERFORM inventory.api_doc_post(m1, e1, d, NULL);
 
   -- ST1 (to be dispatched concurrently) and ST2 (dispatched now, to be received concurrently)
@@ -43,13 +43,13 @@ BEGIN
          jsonb_build_array(jsonb_build_object('item_id', i3, 'qty', 4), jsonb_build_object('item_id', i4, 'qty', 2)));
   st1 := (r ->> 'id')::uuid;
   PERFORM inventory.api_doc_submit(m1, e1, st1);
-  PERFORM inventory.api_doc_decide(m2, e2, st1, 'approved', NULL, NULL);
+  -- v153: approved by the submission itself
 
   r := inventory.api_doc_save(m1, e1, 'conc2-st2-@@TAG@@', NULL, 'ST', jsonb_build_object('from_warehouse_id', wa, 'to_warehouse_id', wb),
          jsonb_build_array(jsonb_build_object('item_id', i3, 'qty', 3)));
   st2 := (r ->> 'id')::uuid;
   PERFORM inventory.api_doc_submit(m1, e1, st2);
-  PERFORM inventory.api_doc_decide(m2, e2, st2, 'approved', NULL, NULL);
+  -- v153: approved by the submission itself
   PERFORM inventory.api_transfer_dispatch(m1, e1, st2, '{}'::jsonb);
 
   -- an approved GRN that the workers will post
@@ -57,7 +57,7 @@ BEGIN
          jsonb_build_array(jsonb_build_object('item_id', i3, 'qty', 7)));
   grn := (r ->> 'id')::uuid;
   PERFORM inventory.api_doc_submit(m1, e1, grn);
-  PERFORM inventory.api_doc_decide(m2, e2, grn, 'approved', NULL, NULL);
+  -- v153: approved by the submission itself
 
   RAISE NOTICE 'IDS|st1=%|st2=%|grn=%', st1, st2, grn;
 END

@@ -97,7 +97,8 @@
 
     const scopeTag = isMaster() ? 'All locations' : 'Your warehouses';
     const waves = ['M0 60V30q60-22 120 0t120 0 120 0 120 0 120 0 120 0 120 0 120 0V60z', 'M0 60V26q80-18 160 0t160 0 160 0 160 0 160 0 160 0V60z'].map(d => `<svg viewBox="0 0 960 60" preserveAspectRatio="none"><path d="${d}"/></svg>`).join('');
-    const sub = t(`Out of stock: ${outItems.length}. Waiting for you: ${waiting.length + (reconN ? 1 : 0)}.`, `نفد المخزون: ${outItems.length}. بانتظارك: ${waiting.length + (reconN ? 1 : 0)}.`);
+    const sub = isMaster() ? t(`Out of stock: ${outItems.length}. Waiting for you: ${waiting.length + (reconN ? 1 : 0)}.`, `نفد المخزون: ${outItems.length}. بانتظارك: ${waiting.length + (reconN ? 1 : 0)}.`)
+      : t(`Out of stock: ${outItems.length}. Waiting for the Master Admin: ${waiting.length}.`, `نفد المخزون: ${outItems.length}. بانتظار المشرف العام: ${waiting.length}.`);
 
     el.innerHTML = UI.pageHead({ h: 'Overview', p: sub, acts: `<button class="btn" type="button" id="inv-ov-stock">${UI.ic('chart-column', 's')}Warehouse stock</button><button class="btn p" type="button" id="inv-ov-docs">${UI.ic('arrow-left-right', 's')}Stock transfers</button>` }) +
       window.Inventory.kit.banner() +
@@ -135,9 +136,9 @@
         </section>
         <div class="stack">
           <section class="card">
-            <div class="ch"><h2>Waiting for you</h2></div>
-            <div role="region" tabindex="0" aria-label="Waiting for you" style="max-height:min(440px,62vh);overflow-y:auto;">
-              ${waiting.slice(0, 12).map(d => `<div class="li"><div class="g"><span class="b">${esc(d.doc_no)}</span> ${UI.chip('amber', 'Waiting for approval')}<br><span class="small muted">${esc(d.from_name || '—')} → ${esc(d.to_name || d.recipient_name || '—')}, ${esc(plural(Number(d.qty), 'unit', 'units'))}</span><div class="acts"><button type="button" class="btn sm" data-review="${esc(d.doc_type)}">Review</button></div></div></div>`).join('')}
+            <div class="ch"><h2>${isMaster() ? 'Waiting for you' : 'Waiting for the Master Admin'}</h2></div>
+            <div role="region" tabindex="0" aria-label="${isMaster() ? 'Waiting for you' : 'Waiting for the Master Admin'}" style="max-height:min(440px,62vh);overflow-y:auto;">
+              ${waiting.slice(0, 12).map(d => `<div class="li"><div class="g"><span class="b">${esc(d.doc_no)}</span> ${UI.chip('amber', 'Waiting for approval')}<br><span class="small muted">${esc(d.from_name || '—')} → ${esc(d.to_name || d.recipient_name || '—')}, ${esc(plural(Number(d.qty), 'unit', 'units'))}</span><div class="acts"><button type="button" class="btn sm" data-review="${esc(d.doc_type)}">${isMaster() ? 'Review' : 'View'}</button></div></div></div>`).join('')}
               ${reconN ? `<div class="li"><div class="g"><span class="b">${N(reconN)} ${t(`installation${reconN === 1 ? '' : 's'} need reconciliation`, 'تركيبات تحتاج إلى تسوية')}</span><br><span class="small muted">${t('Stock could not be deducted automatically.', 'تعذّر خصم المخزون تلقائياً.')}</span><div class="acts"><button type="button" class="btn sm" id="inv-ov-recon">${t('Open', 'فتح')}</button></div></div></div>` : ''}
               ${waiting.length || reconN ? '' : '<div class="li muted">Nothing waiting. New requests appear here.</div>'}
             </div>

@@ -110,7 +110,7 @@
     'inv-access': ['User warehouse access', 'Which warehouses each person can work in, and what they may do.', 'وصول المستخدمين إلى المستودعات', 'المستودعات التي يعمل فيها كل شخص، وما يُسمح له بفعله.'],
     'inv-stock': ['Warehouse stock', 'What each warehouse holds, and every stock movement.', 'مخزون المستودع', 'ما يحتفظ به كل مستودع، وكل حركة مخزون.'],
     'inv-docs': ['GRN, GIN and transfers', 'Goods received, goods issued, stock requests and transfers.'],
-    'inv-grn': ['Goods receipt (GRN)', 'Goods received into a warehouse. Stock goes up when a second person has approved it and it is posted.'],
+    'inv-grn': ['Goods receipt (GRN)', 'Goods received into a warehouse. Stock goes up when the Master Admin has approved it and it is posted.'],
     'inv-gin': ['Goods issue (GIN)', 'Stock leaves a warehouse with a goods issue note.'],
     'inv-sr': ['Stock requests', 'One warehouse asks another for stock. The supplying warehouse dispatches it and the requesting warehouse receives it.'],
     'inv-st': ['Stock transfers', 'Move stock from one warehouse to another, through transit.'],
@@ -300,7 +300,7 @@
     const cnt = { all: items.length, in: items.filter(i => live(i) && has(i)).length, out: items.filter(i => live(i) && !has(i)).length, off: items.filter(i => !live(i)).length };
     const byPill = i => IT.f === 'all' || (IT.f === 'off' ? !live(i) : live(i) && (IT.f === 'in' ? has(i) : !has(i)));
     const rows = items.filter(i => byPill(i) && (!q || (i.sku + ' ' + i.name + ' ' + (i.product_name || '')).toLowerCase().includes(q)));
-    const acts = master ? `<button class="btn p" id="inv-it-map" type="button">${UI.ic('plus', 's')}Map H2O product</button><button class="btn" id="inv-it-other" type="button">Other item</button>` : '';
+    const acts = master ? `<button class="btn p" id="inv-it-map" type="button">${UI.ic('plus', 's')}${T('Add product', 'إضافة منتج')}</button>` : '';
     el.innerHTML = top('inv-products', null, acts)
       + `<p class="small muted" style="margin:0 0 4px;">${T('Items reuse the existing H2O product list. Prices, warranty and invoicing stay on the Products page and are not copied here.', 'تعيد الأصناف استخدام قائمة منتجات H2O الحالية. تبقى الأسعار والضمان والفوترة في صفحة المنتجات ولا تُنسخ هنا.')}</p>`
       + UI.pills(IT.f, [['all', T('All', 'الكل'), cnt.all], ['in', T('In stock', 'في المخزون'), cnt.in], ['out', T('Out of stock', 'نفد المخزون'), cnt.out], ['off', T('Inactive', 'غير نشط'), cnt.off]], searchBox('inv-it-q', IT.q, T('Name, SKU or H2O product', 'الاسم أو الرمز أو منتج H2O')))
@@ -310,51 +310,81 @@
         <td>${i.tracking === 'serial' ? 'Serial' : '<span class="muted">None</span>'}</td><td>${i.stock_enabled ? UI.chip('blue', 'Enabled') : UI.chip('', 'Off')}</td>
         <td class="num"><span class="n" dir="ltr">${esc(num(i.on_hand))}</span> <span class="muted small">${esc(i.unit)}</span></td><td>${i.is_active ? UI.chip('green', 'Active') : UI.chip('', 'Inactive')}</td>
         <td style="white-space:nowrap;text-align:end;">${master ? `<button class="btn q sm" data-edit="${esc(i.id)}">Edit</button>
-          <button class="btn ${i.is_active ? 'd' : ''} sm" data-active="${esc(i.id)}">${i.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}</td></tr>`).join('')}</tbody></table>`) : empty(items.length ? T('No item matches.', 'لا يوجد صنف مطابق.') : T('No items are configured yet.', 'لم تُضف أصناف بعد.') + (master ? T(' Use “Map H2O product” to add one.', ' استخدم «ربط منتج H2O» لإضافة صنف.') : ''))}</section>`;
+          <button class="btn ${i.is_active ? 'd' : ''} sm" data-active="${esc(i.id)}">${i.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}</td></tr>`).join('')}</tbody></table>`) : empty(items.length ? T('No item matches.', 'لا يوجد صنف مطابق.') : T('No items are configured yet.', 'لم تُضف أصناف بعد.') + (master ? T(' Use “Add product” to add one.', ' استخدم «إضافة منتج» لإضافة صنف.') : ''))}</section>`;
     const byId = id => items.find(i => i.id === id);
     el.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => itemEdit(byId(b.dataset.edit)));
     el.querySelectorAll('[data-active]').forEach(b => b.onclick = () => itemActive(byId(b.dataset.active)));
     el.querySelectorAll('[data-pill]').forEach(b => b.onclick = () => { IT.f = b.dataset.pill; renderItems(); });
     el.querySelector('#inv-it-q').oninput = e => { IT.q = e.target.value; const pos = e.target.selectionStart; renderItems(); const i = el.querySelector('#inv-it-q'); i.focus(); i.setSelectionRange(pos, pos); };
-    const m = el.querySelector('#inv-it-map'); if (m) m.onclick = itemMap;
-    const o = el.querySelector('#inv-it-other'); if (o) o.onclick = itemOther;
+    const m = el.querySelector('#inv-it-map'); if (m) m.onclick = () => addProduct({ onDone: item => { showProducts().then(() => addedDialog(item)); } });
   }
   const unitField = (v) => field('Unit of measurement', `<input class="inp" id="inv-i-unit" maxlength="20" value="${esc(v || 'pcs')}">`);
   const trackField = (v) => field('Serial tracking', `<select class="sel" id="inv-i-track">${opts([{ v: 'none', t: 'No serial numbers' }, { v: 'serial', t: 'Every unit has a serial number' }], v || 'none')}</select>`, 'Serial numbers are never invented: serial-tracked stock needs real serials when it is received or used.');
-  async function itemMap() {
-    let list;
-    try { list = await rpc('inv_unmapped_products') || []; } catch (e) { toastErr(e); return; }
-    if (!list.length) { showToast(T('Every H2O product is already mapped.', 'كل منتجات H2O مربوطة بالفعل.')); return; }
-    dialog({
-      title: 'Map an H2O product', okLabel: 'Map product',
-      body: field('H2O product', `<select class="sel" id="inv-i-prod">${opts(list.map(p => ({ v: p.id, t: p.name })), list[0].id)}</select>`)
-        + field('SKU / inventory code', '<input class="inp" id="inv-i-sku" maxlength="40">')
-        + field('Inventory name', `<input class="inp" id="inv-i-name" maxlength="120" value="${esc(list[0].name)}">`)
-        + unitField('pcs') + trackField(list[0].is_serialized ? 'serial' : 'none') + reasonField(),
+  // ---------- Add product: ONE dialog, used by the Items page and (nested) inside the GRN form ----------------------------------
+  // Choose an existing H2O product (inv_unmapped_products) or create an inventory-only item. Both go through the existing inv_save_item RPC,
+  // which stays the authority (Master Admin only, duplicate protection, reason, audit). The H2O product catalogue is never changed and
+  // no price is read or shown. Quantity is never entered here: it changes only through posted documents.
+  // opts.onDone(item) runs after the dialog has closed, with { id, sku, name, unit, tracking, kind, mode }.
+  async function addProduct(o) {
+    o = o || {};
+    if (!isMaster()) { toastErr(new Error(T('Only the Master Admin can add products.', 'المشرف العام فقط يستطيع إضافة المنتجات.'))); return; }
+    let list, have;
+    try { [list, have] = await Promise.all([rpc('inv_unmapped_products'), rpc('inv_list_items')]); } catch (e) { toastErr(e); return; }
+    list = list || []; have = have || [];
+    const mode0 = list.length ? 'h2o' : 'own';
+    const modeBtn = (k, label, off) => `<button type="button" data-ap-mode="${k}" aria-pressed="${k === mode0}"${off ? ' disabled' : ''}>${label}</button>`;
+    const d = dialog({
+      title: T('Add product', 'إضافة منتج'), okLabel: T('Add product', 'إضافة منتج'),
+      body: `<div class="seg" role="group" aria-label="${esc(T('What to add', 'ما الذي ستضيفه'))}" style="margin-bottom:10px;">${modeBtn('h2o', T('An H2O product', 'منتج من H2O'), !list.length)}${modeBtn('own', T('An inventory-only item', 'صنف للمخزون فقط'))}</div>
+        <p class="small muted" id="inv-ap-help" style="margin:0 0 12px;"></p>
+        <div id="inv-ap-h2o">${list.length ? field('H2O product', `<select class="sel" id="inv-i-prod">${opts(list.map(p => ({ v: p.id, t: p.name })), list[0].id)}</select>`) : ''}</div>
+        <div id="inv-ap-own">${field('Kind', `<select class="sel" id="inv-i-kind">${opts([{ v: 'spare_part', t: T('Spare part', 'قطعة غيار') }, { v: 'filter', t: T('Filter', 'فلتر') }, { v: 'consumable', t: T('Consumable', 'مستهلكات') }], 'spare_part')}</select>`)}</div>
+        ${field('SKU / inventory code', '<input class="inp" id="inv-i-sku" maxlength="40">')}
+        ${field('Name', `<input class="inp" id="inv-i-name" maxlength="120" value="${esc(mode0 === 'h2o' ? list[0].name : '')}">`)}
+        ${unitField('pcs')}${trackField(mode0 === 'h2o' && list[0].is_serialized ? 'serial' : 'none')}${reasonField()}`,
       onOk: async (root) => {
+        const mode = root.querySelector('[data-ap-mode][aria-pressed="true"]').dataset.apMode;
+        const sku = val(root, 'inv-i-sku').trim(), name = val(root, 'inv-i-name').trim(), unit = val(root, 'inv-i-unit').trim() || 'pcs', tracking = val(root, 'inv-i-track');
+        if (!sku) throw new Error(T('Enter the SKU / inventory code.', 'أدخل الرمز / رمز المخزون.'));
+        if (!name) throw new Error(T('Enter the item name.', 'أدخل اسم الصنف.'));
         const reason = needReason(root);
-        await rpc('inv_save_item', { p_product_model_id: val(root, 'inv-i-prod'), p_kind: 'product', p_sku: val(root, 'inv-i-sku'), p_name: val(root, 'inv-i-name'), p_unit: val(root, 'inv-i-unit'), p_tracking: val(root, 'inv-i-track'), p_auto_install_deduct: null, p_reason: reason });
-        showToast('Product mapped', 'success'); await showProducts();
-      }
-    }).root.querySelector('#inv-i-prod').onchange = (e) => {
-      const p = list.find(x => x.id === e.target.value); if (!p) return;
-      const r = e.target.closest('.dialog');
-      r.querySelector('#inv-i-name').value = p.name; r.querySelector('#inv-i-track').value = p.is_serialized ? 'serial' : 'none';
-    };
-  }
-  function itemOther() {
-    dialog({
-      title: 'Add another inventory item', okLabel: 'Add item',
-      body: field('Kind', `<select class="sel" id="inv-i-kind">${opts([{ v: 'spare_part', t: 'Spare part' }, { v: 'filter', t: 'Filter' }, { v: 'consumable', t: 'Consumable' }], 'spare_part')}</select>`)
-        + field('SKU / inventory code', '<input class="inp" id="inv-i-sku" maxlength="40">') + field('Name', '<input class="inp" id="inv-i-name" maxlength="120">')
-        + unitField('pcs') + trackField('none') + reasonField(),
-      onOk: async (root) => {
-        const reason = needReason(root);
-        await rpc('inv_save_item', { p_product_model_id: null, p_kind: val(root, 'inv-i-kind'), p_sku: val(root, 'inv-i-sku'), p_name: val(root, 'inv-i-name'), p_unit: val(root, 'inv-i-unit'), p_tracking: val(root, 'inv-i-track'), p_auto_install_deduct: null, p_reason: reason });
-        showToast('Item added', 'success'); await showProducts();
+        const bySku = have.find(i => String(i.sku).trim().toLowerCase() === sku.toLowerCase());
+        if (bySku) throw new Error(T(`The code ${sku} is already used by “${bySku.name}”. Choose another code.`, `الرمز ${sku} مستخدم بالفعل للصنف «${bySku.name}». اختر رمزاً آخر.`));
+        const byName = have.find(i => String(i.name).trim().toLowerCase() === name.toLowerCase());
+        if (byName) throw new Error(T(`An item called “${name}” already exists (${byName.sku}). Use it, or give this one a different name.`, `يوجد صنف باسم «${name}» (${byName.sku}). استخدمه أو أعطِ هذا اسماً مختلفاً.`));
+        const kind = mode === 'h2o' ? 'product' : val(root, 'inv-i-kind');
+        const id = await rpc('inv_save_item', { p_product_model_id: mode === 'h2o' ? val(root, 'inv-i-prod') : null, p_kind: kind, p_sku: sku, p_name: name, p_unit: unit, p_tracking: tracking, p_auto_install_deduct: null, p_reason: reason });
+        showToast(mode === 'h2o' ? T('Product mapped', 'تم ربط المنتج') : T('Item added', 'تمت إضافة الصنف'), 'success');
+        const item = { id, sku, name, unit, tracking, kind, mode };
+        if (o.onDone) setTimeout(() => o.onDone(item), 0);   // after this dialog has closed
       }
     });
+    const root = d.root, prod = root.querySelector('#inv-i-prod'), help = root.querySelector('#inv-ap-help');
+    const paint = (mode) => {
+      root.querySelectorAll('[data-ap-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.apMode === mode)));
+      root.querySelector('#inv-ap-h2o').style.display = mode === 'h2o' ? '' : 'none'; root.querySelector('#inv-ap-own').style.display = mode === 'own' ? '' : 'none';
+      help.textContent = mode === 'h2o' ? T('Uses a product that already exists in H2O. Its prices, warranty and invoicing stay on the Products page.', 'يستخدم منتجاً موجوداً في H2O. تبقى أسعاره وضمانه وفوترته في صفحة المنتجات.')
+        : T('An item that exists only in inventory, such as a spare part or filter. It is not added to the H2O product catalogue.', 'صنف موجود في المخزون فقط، مثل قطعة غيار أو فلتر. لا يُضاف إلى كتالوج منتجات H2O.');
+      if (mode === 'h2o' && prod) { const p = list.find(x => x.id === prod.value); if (p) { root.querySelector('#inv-i-name').value = p.name; root.querySelector('#inv-i-track').value = p.is_serialized ? 'serial' : 'none'; } }
+      if (mode === 'own') { const nm = root.querySelector('#inv-i-name'); if (list.some(x => x.name === nm.value)) nm.value = ''; root.querySelector('#inv-i-track').value = 'none'; }
+    };
+    root.querySelectorAll('[data-ap-mode]').forEach(b => b.onclick = () => { if (!b.disabled) paint(b.dataset.apMode); });
+    if (prod) prod.onchange = () => paint('h2o');
+    paint(mode0);
+    const first = root.querySelector('#inv-i-sku'); if (first) first.focus();
   }
+  // Offered after a product is added from the Items page: the stock is 0 until a posted document adds some.
+  function addedDialog(item) {
+    const canReceive = moduleState() === 'on' && window.Inventory && window.Inventory.newGrn;
+    const d = dialog({
+      title: T('Product added', 'تمت إضافة المنتج'), noFooter: false,
+      body: UI.note('green', 'circle-check', `<b>${esc(item.name)}</b> <span class="n" dir="ltr">(${esc(item.sku)})</span> ${T('is now in Items and in Warehouse Stock with quantity 0. Quantity changes only through posted documents, such as a goods receipt (GRN).', 'أصبح الآن في الأصناف وفي مخزون المستودع بكمية 0. تتغير الكمية فقط عبر المستندات المرحّلة، مثل سند استلام البضائع (GRN).')}`),
+      footer: `<button class="btn q" type="button" data-x>${T('Close', 'إغلاق')}</button>${canReceive ? `<button class="btn p" type="button" id="inv-ap-grn">${UI.ic('package-check', 's')}${T('Receive stock (GRN)', 'استلام مخزون (GRN)')}</button>` : ''}`
+    });
+    d.root.dataset.invDone = '1';
+    const g = d.root.querySelector('#inv-ap-grn'); if (g) g.onclick = () => { d.close(); window.Inventory.newGrn({ item_id: item.id }); };
+  }
+
   function itemEdit(i) {
     const lock = i.has_history ? ' disabled' : '';
     dialog({
@@ -490,7 +520,7 @@
     try { whs = (await rpc('inv_list_warehouses')) || []; } catch (e) { el.innerHTML = `<div class="card"><div style="padding:24px;">${esc(e.message)}</div></div>`; return; }
     whs = whs.filter(w => w.stock_enabled);
     if (!ST.wh || !whs.some(w => String(w.id) === String(ST.wh))) ST.wh = whs[0] ? whs[0].id : null;
-    el.innerHTML = top('inv-stock', [{ l: 'Stock-enabled warehouses', v: whs.length, s: 'you can view', i: 'warehouse' }]) + `<div class="card">${head('Warehouse stock')}
+    el.innerHTML = top('inv-stock', [{ l: T('Stock-enabled warehouses', 'مستودعات تتعامل مع المخزون'), v: whs.length, s: T('you can view', 'يمكنك عرضها'), i: 'warehouse' }]) + `<div class="card">${head('Warehouse stock')}
       <div style="padding:16px 24px 0;"><div class="filter-bar" style="margin-bottom:8px;"><select id="inv-st-wh" ${whs.length ? '' : 'disabled'}>${whs.length ? opts(whs.map(w => ({ v: w.id, t: w.name })), ST.wh) : '<option>No stock-enabled warehouse</option>'}</select></div></div>
       <div id="inv-st-body"></div></div>
       <div class="card" style="margin-top:20px;">${head('Recent stock movements')}<div id="inv-led-body"></div></div>`;
@@ -514,8 +544,12 @@
       if (!ST.wh) { body.innerHTML = empty(isMaster() ? 'No warehouse has stock handling enabled yet. Enable it under Warehouses.' : 'You have no stock-enabled warehouse assigned.'); return; }
       body.innerHTML = '<div style="padding:24px;color:var(--muted);">Loading…</div>';
       try {
-        const rows = await rpc('inv_stock', { p_warehouse_id: parseInt(ST.wh, 10) }) || [];
-        body.innerHTML = rows.length ? tableWrap(`<table><thead><tr><th>Item</th><th>SKU</th><th>Bucket</th><th style="text-align:right;">Quantity</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.item)}</td><td>${esc(r.sku)}</td><td>${r.bucket === 'in_transit' ? badge('In transit', 'status-in_progress') : badge('Available', 'status-completed')}</td><td style="text-align:right;">${esc(num(r.on_hand))}</td></tr>`).join('')}</tbody></table>`) : empty('No stock recorded in this warehouse.');
+        const [stockRows, allItems] = await Promise.all([rpc('inv_stock', { p_warehouse_id: parseInt(ST.wh, 10) }), rpc('inv_list_items').catch(() => null)]);
+        const rows0 = stockRows || [], seen = new Set(rows0.filter(r => r.bucket !== 'in_transit').map(r => String(r.sku)));
+        // an active, stock-enabled item that has no balance in this warehouse yet is shown with quantity 0 (it was just added, or nothing was received)
+        const zero = (allItems || []).filter(i => i.is_active && i.stock_enabled && !seen.has(String(i.sku))).map(i => ({ item: i.name, sku: i.sku, bucket: 'available', on_hand: 0, unit: i.unit }));
+        const rows = rows0.concat(zero).sort((a, b) => String(a.item).localeCompare(String(b.item)) || (a.bucket === 'in_transit') - (b.bucket === 'in_transit'));
+        body.innerHTML = `<p class="small muted" style="padding:0 24px 8px;margin:0;">${T('Quantities change only through posted documents (goods receipt, goods issue, transfers). An item with no stock here shows 0.', 'تتغير الكميات فقط عبر المستندات المرحّلة (سند الاستلام، سند الصرف، التحويلات). الصنف الذي لا مخزون له هنا يظهر بكمية 0.')}</p>` + (rows.length ? tableWrap(`<table><thead><tr><th>Item</th><th>SKU</th><th>Bucket</th><th style="text-align:right;">Quantity</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.item)}</td><td>${esc(r.sku)}</td><td>${r.bucket === 'in_transit' ? badge('In transit', 'status-in_progress') : badge('Available', 'status-completed')}</td><td style="text-align:right;">${esc(num(r.on_hand))}${r.unit ? ` <span class="muted small">${esc(r.unit)}</span>` : ''}</td></tr>`).join('')}</tbody></table>`) : empty(T('No stock recorded in this warehouse.', 'لا يوجد مخزون مسجل في هذا المستودع.')));
       } catch (e) { body.innerHTML = empty(e.hint === 'module_off' || /off/i.test(e.message) ? 'Stock is not available while the inventory module is off.' : e.message); }
     };
     sel.onchange = () => { ST.wh = sel.value; load(); loadLedger(); };
@@ -586,7 +620,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchTables); else watchTables();
 
   // Shared helpers for admin/inventory-docs.js (documents, delivery notes, reconciliation). That file registers its own screens here.
-  const kit = { esc, rpc, dialog, field, opts, badge, empty, head, tableWrap, banner, top, fmtDate, num, val, toastErr, isMaster, moduleState, panelEl, kindLabel, reasonField, needReason, ACTION_LABEL };
+  const kit = { addProduct, esc, rpc, dialog, field, opts, badge, empty, head, tableWrap, banner, top, fmtDate, num, val, toastErr, isMaster, moduleState, panelEl, kindLabel, reasonField, needReason, ACTION_LABEL };
   function register(screens) { Object.assign(SCREENS, screens); }
   // Reconciliation count badge in the sidebar (the server returns 0 unless the caller may resolve reconciliations).
   async function refreshBadge() {

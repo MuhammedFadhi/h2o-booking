@@ -1,4 +1,4 @@
-# Runs the inventory foundation tests against the ISOLATED test database only.
+﻿# Runs the inventory foundation tests against the ISOLATED test database only.
 #   1. foundation_tests.sql  - one transaction, rolled back (nothing stays)
 #   2. concurrency test      - committed fixtures + parallel psql sessions (needs real concurrency)
 # Output: RESULT lines, a summary, and a non-zero exit code if anything failed.
@@ -9,7 +9,7 @@ $results = New-Object System.Collections.Generic.List[object]
 function Add-Result($name, $ok, $detail) { $results.Add([pscustomobject]@{ Name = $name; Ok = $ok; Detail = $detail }) }
 
 # ---- 1. rolled-back suites (helpers + fixtures + suite + ROLLBACK; nothing stays) ----
-$suites = @('foundation_tests', 'warehouse_mgmt_tests', 'documents_tests', 'pir_tests', 'access_tests')
+$suites = @('foundation_tests', 'warehouse_mgmt_tests', 'documents_tests', 'pir_tests', 'access_tests', 'approval_v153_tests')
 if ($Suite) { $suites = @($Suite) }
 $tdir = Join-Path $PSScriptRoot 'tests'
 foreach ($suite in $suites) {

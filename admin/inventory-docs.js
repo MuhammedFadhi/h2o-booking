@@ -15,10 +15,10 @@
   const UI = window.InvUI;
 
   const TYPE = {
-    GRN: { label: 'GRN', name: 'Goods Received Note', tab: 'GRN', help: 'Goods received into a warehouse. Stock goes up only when the GRN has been approved by someone other than the person who created or submitted it, and then posted.' },
-    GIN: { label: 'GIN', name: 'Goods Issue Note', tab: 'GIN', help: 'Goods issued out of a warehouse to a customer or another party. Approved by a second person, then posted: stock goes down and a delivery note is created.' },
-    SR: { label: 'Stock Request', name: 'Stock Request', tab: 'Requests', help: 'One warehouse asks another for stock. Approving a request does not move stock: the supplying warehouse dispatches it (stock goes in transit) and the requesting warehouse receives it.' },
-    ST: { label: 'Stock Transfer', name: 'Stock Transfer', tab: 'Transfers', help: 'Move stock from one warehouse to another. Approve, dispatch (stock is in transit and still counted), then the receiving warehouse receives it. No delivery note is created for internal transfers.' }
+    GRN: { label: 'GRN', name: 'Goods Received Note', tab: 'GRN', help: 'Goods received into a warehouse. Stock goes up only when the Master Admin has approved the GRN (a Master Admin\'s own GRN is approved when it is submitted), and then it is posted.' },
+    GIN: { label: 'GIN', name: 'Goods Issue Note', tab: 'GIN', help: 'Goods issued out of a warehouse to a customer or another party. The Master Admin approves it (a Master Admin\'s own GIN is approved when it is submitted), then it is posted: stock goes down and a delivery note is created.' },
+    SR: { label: 'Stock Request', name: 'Stock Request', tab: 'Requests', help: 'One warehouse asks another for stock. Only the Master Admin approves a request (a Master Admin\'s own request is approved when it is submitted). Approving does not move stock: the supplying warehouse dispatches it (stock goes in transit) and the requesting warehouse receives it.' },
+    ST: { label: 'Stock Transfer', name: 'Stock Transfer', tab: 'Transfers', help: 'Move stock from one warehouse to another. Only the Master Admin approves (a Master Admin\'s own transfer is approved when it is submitted), then it is dispatched (stock is in transit and still counted) and the receiving warehouse receives it. No delivery note is created for internal transfers.' }
   };
   const TYPES = ['GRN', 'GIN', 'SR', 'ST'];
   const PHASE = {
@@ -96,13 +96,15 @@
   }
 
   // ---------- create / edit a draft ---------------------------------------------
-  async function docForm(type, existing) {
+  // pre (optional, new documents only): { item_id } puts that item on the first line (used after "Add product" -> "Receive stock (GRN)").
+  async function docForm(type, existing, pre) {
     const [whs, items] = await Promise.all([stockWarehouses(true), pickItems(true)]);
     if (!whs.length) { showToast('No warehouse has stock handling enabled yet. Enable it under Inventory Warehouses first.', 'error'); return; }
-    if (!items.length) { showToast('No inventory item is stock-enabled yet. Configure items under Inventory Items first.', 'error'); return; }
+    if (!items.length && !isMaster()) { showToast('No inventory item is stock-enabled yet. Configure items under Inventory Items first.', 'error'); return; }   // the Master Admin can still open the form and add the first item from it
     const t = TYPE[type], doc = existing ? existing.document : null;
     const itemById = id => items.find(i => i.id === id);
-    const L = existing ? existing.lines.map(l => ({ item_id: l.item_id, qty: l.qty_requested, serial_no: l.serial_no || '', note: l.note || '' })) : [{ item_id: '', qty: '', serial_no: '', note: '' }];
+    const pre0 = !existing && pre && pre.item_id ? items.find(i => i.id === pre.item_id) : null;
+    const L = existing ? existing.lines.map(l => ({ item_id: l.item_id, qty: l.qty_requested, serial_no: l.serial_no || '', note: l.note || '' })) : [{ item_id: pre0 ? pre0.id : '', qty: pre0 && pre0.tracking === 'serial' ? 1 : '', serial_no: '', note: '' }];
     const key = uid();
     const serialsCache = {};
     const serialsFor = async (itemId, whId) => {
@@ -126,7 +128,7 @@
 
     const dlg = dialog({
       title: doc ? `Edit ${doc.doc_no}` : `New ${t.name}`, wide: true, okLabel: doc ? 'Save draft' : 'Save as draft',
-      body: `${note(esc(t.help))}<div id="inv-d-head">${header}</div><div style="font-weight:600;margin:6px 0;">Lines</div><div id="inv-d-lines" style="overflow-x:auto;"></div>
+      body: `${note(esc(t.help))}<div id="inv-d-head">${header}</div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0;"><span style="font-weight:600;">Lines</span>${type === 'GRN' && isMaster() ? `<button type="button" class="btn q sm" id="inv-d-additem">${UI.ic('plus', 's')}${UI.t('Add missing item', 'إضافة صنف ناقص')}</button>` : ''}</div><div id="inv-d-lines" style="overflow-x:auto;"></div>
         <div style="margin:8px 0;"><button type="button" class="btn q sm" id="inv-d-addline">+ Add line</button></div>
         <div id="inv-d-bulk"></div>`,
       onOk: async (root) => {
@@ -181,17 +183,33 @@
       linesEl.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { L.splice(parseInt(b.dataset.rm, 10), 1); if (!L.length) L.push({ item_id: '', qty: '', serial_no: '', note: '' }); renderLines(); });
     }
     root.querySelector('#inv-d-addline').onclick = () => { L.push({ item_id: '', qty: '', serial_no: '', note: '' }); renderLines(); };
+    // Master Admin: add an item that is missing from the picker WITHOUT leaving or resetting this form (the Add product dialog opens on top of it).
+    const addMissing = root.querySelector('#inv-d-additem');
+    if (addMissing) addMissing.onclick = () => window.Inventory.kit.addProduct({ onDone: item => {
+      const it = { id: item.id, sku: item.sku, name: item.name, unit: item.unit, tracking: item.tracking, kind: item.kind };
+      if (!items.some(x => x.id === it.id)) items.push(it);
+      items.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      let tgt = L.find(l => !l.item_id); if (!tgt) { tgt = { item_id: '', qty: '', serial_no: '', note: '' }; L.push(tgt); }
+      tgt.item_id = it.id; tgt.serial_no = ''; tgt.qty = it.tracking === 'serial' ? 1 : '';
+      renderLines(); renderBulk();
+      showToast(UI.t(`${it.name} added and selected on the line`, `أُضيف ${it.name} واختير في السطر`), 'success');
+    } });
     const fromSel = root.querySelector('#inv-d-from');
     if (fromSel && type === 'GIN') fromSel.onchange = () => { L.forEach(l => { l.serial_no = ''; }); renderLines(); };
 
-    if (type === 'GRN') {                                         // paste a list of serial numbers for one serial-tracked item
+    let bulkKey = '';
+    const renderBulk = () => {                                    // paste a list of serial numbers for one serial-tracked item
+      if (type !== 'GRN') return;
       const tracked = items.filter(i => i.tracking === 'serial');
-      if (tracked.length) {
+      if (tracked.length && tracked.map(i => i.id).join(',') !== bulkKey) {
+        bulkKey = tracked.map(i => i.id).join(',');
+        const keepText = (root.querySelector('#inv-d-bulk-text') || {}).value || '', keepItem = (root.querySelector('#inv-d-bulk-item') || {}).value;
         root.querySelector('#inv-d-bulk').innerHTML = `<div style="border:1px dashed var(--border,#d4d4d8);border-radius:10px;padding:12px;margin-top:8px;">
           <div style="font-weight:600;margin-bottom:6px;font-size:13px;">Received several serial-numbered units? Paste their serial numbers</div>
           <select class="sel" id="inv-d-bulk-item" style="margin-bottom:8px;">${opts(tracked.map(i => ({ v: i.id, t: `${i.name} (${i.sku})` })), tracked[0].id)}</select>
           <textarea class="inp" id="inv-d-bulk-text" rows="3" placeholder="One serial number per line" style="resize:vertical;"></textarea>
           <button type="button" class="btn q sm" id="inv-d-bulk-add" style="margin-top:8px;">Add these units as lines</button></div>`;
+        root.querySelector('#inv-d-bulk-text').value = keepText; if (keepItem && tracked.some(i => i.id === keepItem)) root.querySelector('#inv-d-bulk-item').value = keepItem;
         root.querySelector('#inv-d-bulk-add').onclick = () => {
           const itemId = val(root, 'inv-d-bulk-item');
           const seen = new Set();   // serial numbers are case-insensitive in the database, so "sn-1" and "SN-1" are the same unit
@@ -206,7 +224,8 @@
           renderLines();
         };
       }
-    }
+    };
+    renderBulk();
     renderLines();
   }
 
@@ -231,12 +250,12 @@
     const showApproved = lines.some(l => l.qty_approved != null);
     const ap = x.approval;
     const flow = isMove
-      ? 'Draft → Submitted → Approved → Dispatched (in transit) → Received'
-      : 'Draft → Submitted → Approved by a second person → Posted' + (d.doc_type === 'GIN' ? ' (delivery note created)' : '');
+      ? 'Draft → Submitted → Approved by the Master Admin → Dispatched (in transit) → Received'
+      : 'Draft → Submitted → Approved by the Master Admin → Posted' + (d.doc_type === 'GIN' ? ' (delivery note created)' : '');
     const isRev = String(d.source_ref || '').startsWith('Reversal of ');
     const canRevReq = isMaster() && d.status === 'posted' && !isRev && (d.doc_type === 'GRN' || d.doc_type === 'GIN') && (d.source_type === 'manual' || d.source_type === 'installation');
     const waiting = d.status === 'submitted' && !can.approve
-      ? `<section>${UI.note('blue', 'info', 'Waiting for approval by another authorized person. The person who created or submitted a document cannot approve it.')}</section>` : '';
+      ? `<section>${UI.note('blue', 'info', isMaster() ? 'Waiting for another Master Admin. You created or submitted this document, so you cannot approve it yourself.' : 'Waiting for Master Admin approval. Only the Master Admin can approve or reject a document; a Master Admin\'s own document is approved when they submit it.')}</section>` : '';
     const by = uid_ => esc(nameOf(users, uid_));
     const stamp = (at, who) => esc(fmtDate(at)) + (who ? `<br><span class="small muted">${by(who)}</span>` : '');
 
@@ -248,7 +267,7 @@
       ${dl('Date', esc(fmtDate(d.posted_at || d.created_at)))}
       ${dl('Prepared by', by(d.created_by))}
       ${d.submitted_at ? dl('Submitted', stamp(d.submitted_at, d.submitted_by)) : ''}
-      ${ap ? dl(ap.decision === 'approved' ? 'Approved by' : 'Rejected by', by(ap.decided_by) + (ap.comment ? `<br><span class="small muted">${esc(ap.comment)}</span>` : '')) : ''}
+      ${ap ? dl(ap.decision === 'approved' ? (ap.self_approved ? 'Self-approved by' : 'Approved by') : 'Rejected by', by(ap.decided_by) + (ap.comment ? `<br><span class="small muted">${esc(ap.comment)}</span>` : '')) : ''}
       ${d.dispatched_at ? dl('Dispatched', stamp(d.dispatched_at, d.dispatched_by)) : ''}
       ${d.posted_at ? dl(d.doc_type === 'GIN' ? 'Issued' : 'Posted', stamp(d.posted_at, d.posted_by)) : ''}
       ${d.reason ? dl('Reason', esc(d.reason).replace(/\n/g, '<br>')) : ''}
@@ -264,13 +283,13 @@
         <td class="small">${esc(l.note || '')}</td></tr>`).join('')}</tbody></table>`);
 
     const step = (k, at, who, extra) => at ? `<div class="li"><div class="g"><span class="b">${esc(k)}</span><br><span class="small muted">${esc(fmtDate(at))}${who ? ' · ' + by(who) : ''}${extra ? ' · ' + esc(extra) : ''}</span></div></div>` : '';
-    const history = `<div style="margin:0 -20px;">${step('Created', d.created_at, d.created_by)}${step('Submitted for approval', d.submitted_at, d.submitted_by)}${ap ? step(ap.decision === 'approved' ? 'Approved' : 'Rejected', ap.decided_at, ap.decided_by, ap.comment) : ''}${step('Dispatched', d.dispatched_at, d.dispatched_by)}${step(d.doc_type === 'GIN' ? 'Issued' : 'Posted', d.posted_at, d.posted_by)}</div>`
+    const history = `<div style="margin:0 -20px;">${step('Created', d.created_at, d.created_by)}${step('Submitted for approval', d.submitted_at, d.submitted_by)}${ap ? step(ap.decision === 'approved' ? (ap.self_approved ? 'Approved on submission' : 'Approved') : 'Rejected', ap.decided_at, ap.decided_by, ap.self_approved ? 'Self-approved by the Master Admin on submission' : ap.comment) : ''}${step('Dispatched', d.dispatched_at, d.dispatched_by)}${step(d.doc_type === 'GIN' ? 'Issued' : 'Posted', d.posted_at, d.posted_by)}</div>`
       + ((x.movements || []).length ? `<h3 style="margin-top:14px;">Stock movements created by this document</h3>${tableWrap(`<table><thead><tr><th>Document</th><th>Kind</th><th>Status</th><th>Date</th><th>By</th></tr></thead><tbody>${x.movements.map(m => `<tr><td>${esc(m.doc_no)}</td><td>${m.doc_type === 'GIN' ? 'Sent out (GIN)' : 'Received in (GRN)'}</td><td>${phaseBadge(m.status)}</td><td>${esc(m.posting_date || '')}</td><td>${esc(nameOf(users, m.posted_by))}</td></tr>`).join('')}</tbody></table>`)}` : '');
 
     const footer = `<button type="button" class="btn" data-print>${UI.ic('printer', 's')}Print</button>
         <div id="inv-d-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-inline-start:auto;min-height:34px;min-width:1px;">
           ${can.edit ? '<button type="button" class="btn q" data-a="edit">Edit draft</button>' : ''}
-          ${can.submit ? `<button type="button" class="btn p" data-a="submit">${UI.ic('send', 's')}Submit for approval</button>` : ''}
+          ${can.submit ? `<button type="button" class="btn p" data-a="submit">${UI.ic('send', 's')}${isMaster() ? 'Submit and approve' : 'Submit for approval'}</button>` : ''}
           ${can.approve ? `<button type="button" class="btn p" data-a="approve">${UI.ic('check', 's')}Approve</button><button type="button" class="btn d" data-a="reject">Reject</button>` : ''}
           ${can.post && !isRev ? `<button type="button" class="btn p" data-a="post">Post ${esc(t.label)} — ${d.doc_type === 'GRN' ? 'add to stock' : 'deduct stock'}</button>` : ''}
           ${isRev && d.status === 'approved' && isMaster() ? '<button type="button" class="btn p" data-a="revpost">Post reversal</button>' : ''}
@@ -296,7 +315,7 @@
     const reopen = async () => { await refreshDocs(d.doc_type); docDetail(id); };
     const act = {
       edit: () => { dlg.close(); docForm(d.doc_type, x).catch(toastErr); },
-      submit: async () => { try { await rpc('inv_doc_submit', { p_doc_id: id }); showToast('Submitted for approval', 'success'); dlg.close(); reopen(); } catch (e) { toastErr(e); } },
+      submit: async () => { try { const r2 = await rpc('inv_doc_submit', { p_doc_id: id }); showToast(r2 && r2.self_approved ? 'Submitted and approved (Master Admin)' : 'Submitted for approval', 'success'); dlg.close(); reopen(); } catch (e) { toastErr(e); } },
       approve: () => { dlg.close(); approveDialog(x, id, reopen); },
       reject: () => { dlg.close(); rejectDialog(d, id, reopen); },
       post: () => { dlg.close(); postDialog(d, id, reopen); },
@@ -330,7 +349,7 @@
       d.doc_type !== 'GRN' ? [d.doc_type === 'GIN' ? 'Issued from' : 'From', d.from_name] : null, d.doc_type !== 'GIN' ? [d.doc_type === 'GRN' ? 'Warehouse' : 'To', d.to_name] : null,
       d.doc_type === 'GRN' ? ['Supplier', [d.supplier_name, d.supplier_ref].filter(Boolean).join(' — ')] : null,
       d.doc_type === 'GIN' ? ['Issued to', [d.recipient_name, d.recipient_ref].filter(Boolean).join(' — ')] : null,
-      ['Date', fmtDate(d.posted_at || d.created_at)], ['Prepared by', nameOf(users, d.created_by)], ap ? [ap.decision === 'approved' ? 'Approved by' : 'Rejected by', nameOf(users, ap.decided_by)] : null,
+      ['Date', fmtDate(d.posted_at || d.created_at)], ['Prepared by', nameOf(users, d.created_by)], ap ? [ap.decision === 'approved' ? (ap.self_approved ? 'Self-approved by' : 'Approved by') : 'Rejected by', nameOf(users, ap.decided_by)] : null,
       d.reason ? ['Reason', d.reason] : null].filter(Boolean);
     const hasSerial = lines.some(l => l.serial_no);
     return `<h2 style="margin:0 0 10px;">${esc(t.name)} ${esc(d.doc_no)}</h2><table class="dn-meta">${meta.map(m => `<tr><td><b>${esc(m[0])}</b></td><td>${esc(m[1] || '')}</td></tr>`).join('')}</table>
@@ -516,7 +535,7 @@
     catch (e) { el.innerHTML = banner() + `<div class="card"><div style="padding:24px;">${esc(e.hint === 'module_off' || /off/i.test(e.message) ? 'Documents are not available while the inventory module is off. Switch it on in Inventory Settings (isolated test environments only).' : e.message)}</div></div>`; return; }
     G.rows = r.data || []; G.users = r.users || {}; G.page = 0;
     const active = G.rows.filter(d => ['submitted', 'approved'].includes(d.status));
-    el.innerHTML = UI.pageHead({ h: 'Goods issue (GIN)', p: 'Stock leaves a warehouse with a goods issue note. A second person approves it, then it is issued: stock goes down once and the delivery note is created automatically.',
+    el.innerHTML = UI.pageHead({ h: 'Goods issue (GIN)', p: 'Stock leaves a warehouse with a goods issue note. The Master Admin approves it, then it is issued: stock goes down once and the delivery note is created automatically.',
         acts: `<button type="button" class="btn p" id="inv-d-new">${UI.ic('plus', 's')}New goods issue</button>` }) + banner()
       + (active.length ? `<section class="card">${UI.ch('Waiting for a next step', '', 'Approve first, then issue. Stock goes down only when issued.')}${active.slice(0, WAIT_MAX).map(d => `<div class="li"><div class="g"><span class="b"><span class="n" dir="ltr">${esc(d.doc_no)}</span></span> <span class="small muted">${esc(d.from_name || '—')}, ${esc(d.recipient_name || '')}</span><br>
           <span class="small muted">${esc(plural(Number(d.lines), 'line', 'lines'))}, ${esc(plural(Number(d.qty), 'unit', 'units', num(d.qty)))}</span>
@@ -563,7 +582,7 @@
   const dpCfg = type => {
     const t = UI.t;
     if (type === 'GRN') return {
-      h: t('Goods receipt (GRN)', 'استلام البضائع (GRN)'), p: t('Goods received into a warehouse. Stock goes up when a second person has approved it and it is posted.', 'تُستلم البضائع في المستودع. يزيد المخزون بعد أن يعتمدها شخص آخر وتُرحَّل.'),
+      h: t('Goods receipt (GRN)', 'استلام البضائع (GRN)'), p: t('Goods received into a warehouse. Stock goes up when the Master Admin has approved it and it is posted.', 'تُستلم البضائع في المستودع. يزيد المخزون بعد أن يعتمدها المشرف العام وتُرحَّل.'),
       newLbl: t('New goods receipt', 'سند استلام جديد'), tableH: t('Receipts', 'الإيصالات'), nextP: t('Approve first, then post. Stock goes up only when posted.', 'الاعتماد أولاً ثم الترحيل، ولا يزيد المخزون إلا عند الترحيل.'),
       pills: [['all', t('All receipts', 'كل الإيصالات')], ['waiting', t('Waiting for approval', 'بانتظار الموافقة')], ['ready', t('Ready to post', 'جاهز للترحيل')], ['done', t('Posted', 'مرحّل')], ['other', t('Rejected or cancelled', 'مرفوض أو ملغى')]],
       search: t('Number, supplier, warehouse', 'الرقم أو المورّد أو المستودع'), none: t('No deliveries received yet.', 'لم تُستلم أي شحنة بعد.'), noMatch: t('No receipt matches this filter.', 'لا يوجد إيصال يطابق هذا الفلتر.'),
@@ -766,5 +785,6 @@
       onOk: async (root) => { const c = val(root, 'inv-r-reason').trim(); if (!c) throw new Error('Give a reason.'); await rpc('inv_recon_dismiss', { p_recon_id: r.id, p_reason: c }); showToast('Dismissed', 'success'); await showRecon(); window.Inventory.refreshBadge(); } });
   }
 
+  window.Inventory.newGrn = (pre) => docForm('GRN', null, pre).catch(toastErr);   // used by Items > Add product > Receive stock (GRN)
   window.Inventory.register({ 'inv-docs': () => showDocs(), 'inv-grn': () => showDocPage('GRN'), 'inv-gin': showGin, 'inv-sr': () => showDocPage('SR'), 'inv-st': () => showDocPage('ST'), 'inv-ledger': showLedger, 'inv-dn': showDn, 'inv-recon': showRecon });
 })();

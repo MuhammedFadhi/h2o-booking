@@ -21,7 +21,7 @@ const BASELINE = process.env.BASELINE_HTML ? pathToFileURL(process.env.BASELINE_
 const ID = n => `00000000-0000-0000-0000-0000000000a${n}`;
 const MASTER = { id: ID(1), email: 'master@test.local', owner: true, perms: [] };
 const ADMIN_MGR = { id: ID(6), email: 'admin@test.local', owner: false, perms: [] };
-const ADMIN_PLAIN = { id: ID(7), email: 'admin2@test.local', owner: false, perms: [] };
+const ADMIN_PLAIN = { id: ID(8), email: 'admin2@test.local', owner: false, perms: [] };
 
 const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); console.log(`RESULT|${ok ? 'PASS' : 'FAIL'}|${name}|${detail}`); };
@@ -106,7 +106,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
 (async () => {
   // ---- fixtures inside one transaction ----
   await pg.exec(fs.readFileSync(path.join(tdir, '_helpers.sql'), 'utf8') + '\n' + fs.readFileSync(path.join(tdir, '_fixtures.sql'), 'utf8')
-    + `\nINSERT INTO public.admin_emails (email, name) VALUES ('admin2@test.local', 'Plain Admin');\nINSERT INTO auth.users (id, email) VALUES ('${ID(7)}', 'admin2@test.local');`);
+    + `\nINSERT INTO public.admin_emails (email, name) VALUES ('admin2@test.local', 'Plain Admin');\nINSERT INTO auth.users (id, email) VALUES ('${ID(8)}', 'admin2@test.local');`);
   const st = await pg.rpc('inv_set_state', { p_state: 'on', p_install_auto_gin: null, p_reason: 'ui test setup' }, MASTER);
   check('UI.00 test setup: module switched on through the real RPC', !st.error, JSON.stringify(st));
   const browser = await chromium.launch();
@@ -255,7 +255,9 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await openNav(page, 'Inventory Items', 'inv-products');
     await page.locator('#inv-it-map').click();
     await dlg(page).locator('#inv-i-sku').fill('UI-RO-1'); await submit(page, 'map');
-    await waitToast(page, /mapped/i); await settle(page);
+    await waitToast(page, /mapped/i); await page.waitForFunction(() => /Product added/.test(document.body.innerText), null, { timeout: 10000 }); await page.waitForTimeout(300);
+    check('UI.B14a the Add product dialog is followed by a Product added dialog that says quantity is 0 and offers GRN only when the module is on', /quantity 0/i.test(await page.locator('.inv-ov[data-inv]').last().innerText()));
+    await page.locator('.inv-ov[data-inv]').last().locator('[data-x]').last().click(); await settle(page);
     check('UI.B14 an existing H2O product is mapped as an inventory item (no price shown)', (await row(page, 'inv-products', 'UI-RO-1').count()) === 1 && !/SAR|price/i.test(await page.locator('#panel-inv-products table').innerText()));
     await row(page, 'inv-products', 'UI-RO-1').locator('[data-edit]').click();
     await dlg(page).locator('#inv-i-unit').fill('unit'); await submit(page, 'unit'); await waitToast(page, /updated/i); await settle(page);
@@ -264,8 +266,8 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
 
     // --- stock + settings
     await openNav(page, 'Warehouse Stock', 'inv-stock');
-    check('UI.B16 stock view lists stock-enabled warehouses only and shows an empty state, no workflow buttons',
-      /No stock recorded/i.test(await page.locator('#panel-inv-stock').innerText()) && (await page.locator('#panel-inv-stock button:not([data-inv-lang])').count()) === 0);
+    check('UI.B16 v153+: stock view lists stock-enabled warehouses only, shows items with no stock as 0 with a note that quantities change only through posted documents, no workflow buttons',
+      /Quantities change only through posted documents/i.test(await page.locator('#panel-inv-stock').innerText()) && (await page.locator('#panel-inv-stock button:not([data-inv-lang])').count()) === 0);
     await shot(page, 'master-stock');
     await openNav(page, 'Warehouses'.replace('Warehouses', 'Inventory Warehouses'), 'inv-warehouses');
     await shot(page, 'layout-warehouses-en');
@@ -364,9 +366,9 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     check('UI.E1 the manager saves a GRN as a draft and its detail opens with Submit / Edit buttons', /^GRN-/.test(grn1) && /Draft/.test(await detailText(mgr.page)) && await O(mgr.page).locator('[data-a=submit]').count() === 1 && await O(mgr.page).locator('[data-a=edit]').count() === 1, grn1);
     await act(mgr.page, 'submit'); await mgr.page.waitForTimeout(900); await waitDetail(mgr.page);
     const t1 = await detailText(mgr.page);
-    check('UI.E2 after submitting it waits for approval; the creator sees no Approve button and a clear note', /Waiting for approval/.test(t1) && /cannot approve/i.test(t1) && await O(mgr.page).locator('[data-a=approve]').count() === 0, t1.slice(0, 200));
+    check('UI.E2 v153: after submitting it waits for approval; the manager sees no Approve button and a note that only the Master Admin approves', /Waiting for approval/.test(t1) && /Waiting for Master Admin approval/i.test(t1) && /Only the Master Admin can approve/i.test(t1) && await O(mgr.page).locator('[data-a=approve]').count() === 0, t1.slice(0, 200));
     const forged = await mgr.page.evaluate(async () => { const c = window.__fakeClient(); const l = await c.rpc('inv_doc_list', { p_type: 'GRN', p_status: 'submitted', p_warehouse_id: null, p_limit: 5 }); return (await c.rpc('inv_doc_decide', { p_doc_id: l.data.data[0].id, p_decision: 'approved', p_comment: null, p_approved: null })).error?.message || ''; });
-    check('UI.E3 the creator calling the approval RPC directly is refused by the database', forged.length > 0, forged);
+    check('UI.E3 v153: a manager calling the approval RPC directly is refused by the database (master_only)', /Only the Master Admin/i.test(forged), forged);
     await closeDetail(mgr.page);
 
     await openDocs(mas.page, 'GRN'); await openRow(mas.page, grn1);
@@ -489,7 +491,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     check('UI.E14 the delivery note has a Print button', await O(mgr.page).locator('#inv-dn-printbtn').isVisible());
     await shot(mgr.page, 'docs-delivery-note'); await closeDetail(mgr.page);
 
-    // --- transfer: created+submitted by the Master, approved/dispatched by the manager, received (in two parts) by the Master
+    // --- transfer: v153: created+submitted by the Master (approved on submission), dispatched by the manager, received (in two parts) by the Master
     await newDoc(mas.page, 'ST');
     await O(mas.page).locator('#inv-d-from').selectOption({ label: 'Faheem Van' });
     await O(mas.page).locator('#inv-d-to').selectOption({ label: 'Main Warehouse' });
@@ -499,10 +501,13 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await okBtn(mas.page); await waitDetail(mas.page);
     const st1 = await docNo(mas.page);
     check('UI.E15 a stock transfer is drafted without serial numbers (they are named at dispatch)', /^ST-/.test(st1) && !(await O(mas.page).locator('#inv-d-actions').innerText()).includes('Dispatch'), st1);
-    await act(mas.page, 'submit'); await mas.page.waitForTimeout(900); await waitDetail(mas.page); await closeDetail(mas.page);
+    check('UI.E15b v153: a Master Admin sees "Submit and approve" instead of "Submit for approval"', /Submit and approve/.test(await O(mas.page).locator('#inv-d-actions').innerText()));
+    await act(mas.page, 'submit'); await waitToast(mas.page, /Submitted and approved/i); await mas.page.waitForTimeout(900); await waitDetail(mas.page);
+    const mt = await detailText(mas.page);
+    check('UI.E15c v153: a Master Admin own transfer is Approved at once and the history says Self-approved by the Master Admin; nothing was dispatched', /Approved/.test(mt) && /Self-approved by/.test(mt) && await O(mas.page).locator('[data-a=approve]').count() === 0, mt.slice(0, 300));
+    await closeDetail(mas.page);
     await openDocs(mgr.page, 'ST'); await openRow(mgr.page, st1);
-    await act(mgr.page, 'approve'); await mgr.page.waitForSelector('.inv-ov[data-inv] [data-line]'); await okBtn(mgr.page); await waitToast(mgr.page, /Approved/i); await mgr.page.waitForTimeout(900); await waitDetail(mgr.page);
-    check('UI.E16 the supplying warehouse manager approves and then sees Dispatch', await O(mgr.page).locator('[data-a=dispatch]').count() === 1 && /to dispatch/i.test(await detailText(mgr.page)));
+    check('UI.E16 v153: the supplying warehouse manager sees Dispatch on the already approved transfer and no Approve', await O(mgr.page).locator('[data-a=approve]').count() === 0 &&  await O(mgr.page).locator('[data-a=dispatch]').count() === 1 && /to dispatch/i.test(await detailText(mgr.page)));
     await act(mgr.page, 'dispatch'); await mgr.page.waitForSelector('.inv-ov[data-inv] [data-ln]');
     const sboxes = await O(mgr.page).locator('[data-kind=serial] input[type=checkbox]').count();
     check('UI.E17 dispatch offers only the serial units really in stock in the sending warehouse (UI-SN-2, UI-SN-3)', sboxes === 2, 'boxes=' + sboxes);

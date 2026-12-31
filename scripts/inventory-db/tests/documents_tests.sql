@@ -2,7 +2,7 @@
 -- transaction (helpers + fixtures first). Result lines: RESULT|PASS|FAIL|name|detail.
 CREATE FUNCTION itest.as(p_who text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
-  PERFORM itest.as_user(itest.v(p_who)::uuid, CASE p_who WHEN 'M' THEN 'master@test.local' WHEN 'S1' THEN 's1@test.local' WHEN 'S2' THEN 's2@test.local'
+  PERFORM itest.as_user(itest.v(p_who)::uuid, CASE p_who WHEN 'M' THEN 'master@test.local' WHEN 'M2' THEN 'master2@test.local' WHEN 'S1' THEN 's1@test.local' WHEN 'S2' THEN 's2@test.local'
                                                          WHEN 'S3' THEN 's3@test.local' WHEN 'P' THEN 'p@test.local' WHEN 'A' THEN 'admin@test.local' END);
 END $$;
 CREATE FUNCTION itest.bal(p_sku text, p_wh integer, p_bucket text DEFAULT 'available') RETURNS numeric LANGUAGE sql AS $$
@@ -69,20 +69,23 @@ BEGIN
   PERFORM itest.err('D1.08 a warehouse that is not stock-enabled is refused', $$SELECT public.inv_doc_save('grn-x4', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 3), jsonb_build_array(itest.line('i_flt', 1)))$$, 'warehouse_not_stock');
   PERFORM itest.err('D1.09 zero or fractional-beyond-3-decimals quantities are refused', $$SELECT public.inv_doc_save('grn-x5', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 1), jsonb_build_array(itest.line('i_flt', 0)))$$, 'bad_quantity');
   PERFORM itest.err('D1.10 a warehouse manager cannot create a GRN for a warehouse that is not theirs', $$SELECT public.inv_doc_save('grn-x6', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 7), jsonb_build_array(itest.line('i_flt', 1)))$$, 'forbidden');
+  PERFORM itest.as('M');
   PERFORM itest.err('D1.11 a draft cannot be approved', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, id1), 'not_submitted');
   PERFORM itest.as('S2');
   PERFORM itest.err('D1.12 ... nor submitted by a user who cannot see... (S2 is a manager of Main, so it CAN submit)', format($$SELECT public.inv_doc_post(%L, NULL)$$, id1), 'not_approved');
   PERFORM itest.as('S1');
   PERFORM itest.ok('D1.13 submit', format($$SELECT public.inv_doc_submit(%L)$$, id1));
-  PERFORM itest.err('D1.14 the creator/submitter cannot approve their own GRN', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, id1), 'own_request');
+  PERFORM itest.err('D1.14 v153: the creator/submitter (a manager) cannot approve their own GRN: only the Master Admin approves', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, id1), 'master_only');
   PERFORM itest.err('D1.15 posting before approval is refused', format($$SELECT public.inv_doc_post(%L, NULL)$$, id1), 'not_approved');
   PERFORM itest.as('S3');
-  PERFORM itest.err('D1.16 a manager of other warehouses cannot approve it', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, id1), 'forbidden');
+  PERFORM itest.err('D1.16 v153: a manager of other warehouses cannot approve it', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, id1), 'master_only');
   PERFORM itest.as('P');
-  PERFORM itest.err('D1.17 a user with no inventory role cannot approve', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, id1), 'forbidden');
+  PERFORM itest.err('D1.17 v153: a user with no inventory role cannot approve', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, id1), 'master_only');
   PERFORM itest.err('D1.18 ... nor read it', format($$SELECT public.inv_doc_get(%L)$$, id1), 'forbidden');
   PERFORM itest.as('S2');
-  PERFORM itest.ok('D1.19 another manager of the warehouse approves', format($$SELECT public.inv_doc_decide(%L, 'approved', 'ok', NULL)$$, id1));
+  PERFORM itest.err('D1.18b v153: another manager of the warehouse cannot approve either', format($$SELECT public.inv_doc_decide(%L, 'approved', 'ok', NULL)$$, id1), 'master_only');
+  PERFORM itest.as('M');
+  PERFORM itest.ok('D1.19 v153: the Master Admin approves', format($$SELECT public.inv_doc_decide(%L, 'approved', 'ok', NULL)$$, id1));
   PERFORM itest.err('D1.20 a second decision is refused', format($$SELECT public.inv_doc_decide(%L, 'approved', 'again', NULL)$$, id1), 'not_submitted');
   PERFORM itest.su(); PERFORM itest.eq('D1.21 approval changed no stock', $$SELECT itest.bal('FLT', 1)::text$$, '0');
   PERFORM itest.su(); n0 := itest.nledger();
@@ -117,8 +120,8 @@ BEGIN
   PERFORM itest.as('S1');
   g2 := (public.inv_doc_save('grn-2', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 1), jsonb_build_array(itest.line('i_flt', 6), itest.line('i_spr', 4))) ->> 'id')::uuid;
   PERFORM public.inv_doc_submit(g2);
-  PERFORM itest.as('S2');
-  PERFORM itest.su(); l2 := (SELECT id FROM inventory.document_line WHERE document_id = g2 AND line_no = 1); PERFORM itest.as('S2');
+  PERFORM itest.as('M');
+  PERFORM itest.su(); l2 := (SELECT id FROM inventory.document_line WHERE document_id = g2 AND line_no = 1); PERFORM itest.as('M');
   PERFORM itest.err('D1.33 approving more than requested is refused', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, jsonb_build_object(%L, 7))$$, g2, l2), 'bad_quantity');
   PERFORM public.inv_doc_decide(g2, 'approved', NULL, jsonb_build_object(l2::text, 4));
   v := public.inv_doc_post(g2, NULL);
@@ -128,7 +131,7 @@ BEGIN
   PERFORM itest.as('S1');
   g3 := (public.inv_doc_save('grn-3', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 1), jsonb_build_array(itest.line('i_flt', 1))) ->> 'id')::uuid;
   PERFORM public.inv_doc_submit(g3);
-  PERFORM itest.as('S2');
+  PERFORM itest.as('M');
   PERFORM itest.err('D1.35 a rejection needs a reason', format($$SELECT public.inv_doc_decide(%L, 'rejected', ' ', NULL)$$, g3), 'comment_required');
   PERFORM itest.ok('D1.36 reject with a reason', format($$SELECT public.inv_doc_decide(%L, 'rejected', 'wrong supplier', NULL)$$, g3));
   PERFORM itest.err('D1.37 a rejected document cannot be posted', format($$SELECT public.inv_doc_post(%L, NULL)$$, g3), 'not_approved');
@@ -145,7 +148,7 @@ BEGIN
   PERFORM itest.as('S1');
   v := public.inv_doc_save('grn-5', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 1), jsonb_build_array(itest.line('i_ro', 1, 's-001')));
   PERFORM public.inv_doc_submit((v ->> 'id')::uuid);
-  PERFORM itest.as('S2'); PERFORM public.inv_doc_decide((v ->> 'id')::uuid, 'approved', NULL, NULL);
+  PERFORM itest.as('M'); PERFORM public.inv_doc_decide((v ->> 'id')::uuid, 'approved', NULL, NULL);
   PERFORM itest.err('D1.42 a serial that is already in stock cannot be received again (case-insensitive)', format($$SELECT public.inv_doc_post(%L, NULL)$$, v ->> 'id'), 'serial_in_stock');
   PERFORM itest.su();
   PERFORM itest.eq('D1.43 the failed posting left the document approved and stock unchanged', format($$SELECT status || ',' || itest.bal('RO-A', 1) FROM inventory.document WHERE id = %L$$, v ->> 'id'), 'approved,3');
@@ -165,9 +168,9 @@ BEGIN
   PERFORM public.inv_doc_save(NULL, g, 'GIN', jsonb_build_object('from_warehouse_id', 1, 'recipient_name', 'A. Customer', 'recipient_ref', 'BK-1001'),
         jsonb_build_array(itest.line('i_flt', 4), itest.line('i_ro', 1, 'S-001'), itest.line('i_spr', 1)));
   PERFORM itest.ok('D2.02 submit the GIN', format($$SELECT public.inv_doc_submit(%L)$$, g));
-  PERFORM itest.err('D2.03 the creator cannot approve their own GIN', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, g), 'own_request');
-  PERFORM itest.as('S2');
-  PERFORM itest.ok('D2.04 another manager approves', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, g));
+  PERFORM itest.err('D2.03 v153: the creator (a manager) cannot approve their own GIN', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, g), 'master_only');
+  PERFORM itest.as('M');
+  PERFORM itest.ok('D2.04 v153: the Master Admin approves', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, g));
   PERFORM itest.su();
   PERFORM itest.eq('D2.05 no Delivery Note exists before posting', format($$SELECT count(*)::text FROM inventory.delivery_note WHERE gin_id = %L$$, g), '0');
   PERFORM itest.as('S1');
@@ -199,7 +202,7 @@ BEGIN
   -- insufficient stock: refused, nothing written, document stays approved, retry later works
   PERFORM itest.as('S1');
   g := (public.inv_doc_save('gin-2', NULL, 'GIN', jsonb_build_object('from_warehouse_id', 1, 'recipient_name', 'B. Customer'), jsonb_build_array(itest.line('i_flt', 500))) ->> 'id')::uuid;
-  PERFORM public.inv_doc_submit(g); PERFORM itest.as('S2'); PERFORM public.inv_doc_decide(g, 'approved', NULL, NULL);
+  PERFORM public.inv_doc_submit(g); PERFORM itest.as('M'); PERFORM public.inv_doc_decide(g, 'approved', NULL, NULL);
   PERFORM itest.su(); bal0 := itest.bal('FLT', 1); PERFORM itest.as('S1');
   PERFORM itest.err('D2.19 issuing more than the stock is refused (stock can never go negative)', format($$SELECT public.inv_doc_post(%L, NULL)$$, g), 'insufficient_stock');
   PERFORM itest.su();
@@ -208,10 +211,10 @@ BEGIN
   -- unknown serial / serial elsewhere
   PERFORM itest.as('S1');
   g := (public.inv_doc_save('gin-3', NULL, 'GIN', jsonb_build_object('from_warehouse_id', 1, 'recipient_name', 'C'), jsonb_build_array(itest.line('i_ro', 1, 'NOPE-1'))) ->> 'id')::uuid;
-  PERFORM public.inv_doc_submit(g); PERFORM itest.as('S2'); PERFORM public.inv_doc_decide(g, 'approved', NULL, NULL); PERFORM itest.as('S1');
+  PERFORM public.inv_doc_submit(g); PERFORM itest.as('M'); PERFORM public.inv_doc_decide(g, 'approved', NULL, NULL); PERFORM itest.as('S1');
   PERFORM itest.err('D2.22 a serial the system has never seen cannot be issued (serials are not invented)', format($$SELECT public.inv_doc_post(%L, NULL)$$, g), 'serial_unknown');
   g := (public.inv_doc_save('gin-4', NULL, 'GIN', jsonb_build_object('from_warehouse_id', 1, 'recipient_name', 'C'), jsonb_build_array(itest.line('i_ro', 1, 'S-001'))) ->> 'id')::uuid;
-  PERFORM public.inv_doc_submit(g); PERFORM itest.as('S2'); PERFORM public.inv_doc_decide(g, 'approved', NULL, NULL); PERFORM itest.as('S1');
+  PERFORM public.inv_doc_submit(g); PERFORM itest.as('M'); PERFORM public.inv_doc_decide(g, 'approved', NULL, NULL); PERFORM itest.as('S1');
   PERFORM itest.err('D2.23 a serial that already left stock cannot be issued again', format($$SELECT public.inv_doc_post(%L, NULL)$$, g), 'serial_not_here');
   PERFORM itest.su();
   PERFORM itest.eq('D2.24 still exactly one Delivery Note and stock intact', $$SELECT (SELECT count(*) FROM inventory.delivery_note)::text || ',' || itest.bal('FLT', 1)::text$$, '1,20');
@@ -226,7 +229,7 @@ BEGIN
   -- restock the Main warehouse with 4 more serials so there is something to move
   PERFORM itest.as('S1');
   v := public.inv_doc_save('grn-6', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 1), jsonb_build_array(itest.line('i_ro', 1, 'S-011'), itest.line('i_ro', 1, 'S-012'), itest.line('i_ro', 1, 'S-013')));
-  PERFORM public.inv_doc_submit((v ->> 'id')::uuid); PERFORM itest.as('S2'); PERFORM public.inv_doc_decide((v ->> 'id')::uuid, 'approved', NULL, NULL); PERFORM public.inv_doc_post((v ->> 'id')::uuid, NULL);
+  PERFORM public.inv_doc_submit((v ->> 'id')::uuid); PERFORM itest.as('M'); PERFORM public.inv_doc_decide((v ->> 'id')::uuid, 'approved', NULL, NULL); PERFORM public.inv_doc_post((v ->> 'id')::uuid, NULL);
 
   PERFORM itest.as('S1');
   v := public.inv_doc_save('st-1', NULL, 'ST', jsonb_build_object('from_warehouse_id', 1, 'to_warehouse_id', 7), jsonb_build_array(itest.line('i_flt', 5), itest.line('i_ro', 2)));
@@ -235,11 +238,11 @@ BEGIN
   PERFORM itest.err('D3.02 source and destination must differ', $$SELECT public.inv_doc_save('st-x', NULL, 'ST', jsonb_build_object('from_warehouse_id', 1, 'to_warehouse_id', 1), jsonb_build_array(itest.line('i_flt', 1)))$$, 'same_warehouse');
   PERFORM itest.err('D3.03 a draft cannot be dispatched', format($$SELECT public.inv_transfer_dispatch(%L, NULL)$$, st), 'not_approved');
   PERFORM public.inv_doc_submit(st);
-  PERFORM itest.err('D3.04 the creator cannot approve their own transfer', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, st), 'own_request');
+  PERFORM itest.err('D3.04 v153: the creator (a manager) cannot approve their own transfer', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, st), 'master_only');
   PERFORM itest.as('S3');
-  PERFORM itest.err('D3.05 the receiving manager (not a manager of the sending warehouse) cannot approve', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, st), 'forbidden');
-  PERFORM itest.as('S2');
-  PERFORM itest.ok('D3.06 another manager of the sending warehouse approves', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, st));
+  PERFORM itest.err('D3.05 v153: the receiving manager cannot approve', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, st), 'master_only');
+  PERFORM itest.as('M');
+  PERFORM itest.ok('D3.06 v153: the Master Admin approves', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, st));
   PERFORM itest.su();
   PERFORM itest.eq('D3.07 approval moved no stock', $$SELECT itest.bal('FLT', 1)::text || ',' || itest.bal('FLT', 7)::text || ',' || itest.bal('FLT', 7, 'in_transit')::text$$, '20,0,0');
   PERFORM itest.as('S3');
@@ -312,10 +315,10 @@ BEGIN
   PERFORM itest.res('D4.01 a stock request is created by the van manager for the van', v ->> 'doc_no' ~ '^SR-', v::text);
   PERFORM itest.err('D4.02 a manager cannot raise a request for a warehouse that is not theirs', $$SELECT public.inv_doc_save('sr-x', NULL, 'SR', jsonb_build_object('from_warehouse_id', 1, 'to_warehouse_id', 2), jsonb_build_array(itest.line('i_flt', 1)))$$, 'forbidden');
   PERFORM public.inv_doc_submit(sr);
-  PERFORM itest.err('D4.03 the requesting van manager cannot approve: approval belongs to the supplying warehouse', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, sr), 'forbidden');
+  PERFORM itest.err('D4.03 v153: the requesting van manager cannot approve: only the Master Admin approves', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, sr), 'master_only');
   PERFORM itest.su(); l1 := (SELECT id FROM inventory.document_line WHERE document_id = sr AND line_no = 1); l2 := (SELECT id FROM inventory.document_line WHERE document_id = sr AND line_no = 2);
-  PERFORM itest.as('S1');
-  PERFORM itest.ok('D4.04 the supplying warehouse approves part of it (filters 4 of 6, spares dropped)', format($$SELECT public.inv_doc_decide(%L, 'approved', 'partial', jsonb_build_object(%L, 4, %L, 0))$$, sr, l1, l2));
+  PERFORM itest.as('M');
+  PERFORM itest.ok('D4.04 v153: the Master Admin approves part of it (filters 4 of 6, spares dropped)', format($$SELECT public.inv_doc_decide(%L, 'approved', 'partial', jsonb_build_object(%L, 4, %L, 0))$$, sr, l1, l2));
   PERFORM itest.su();
   PERFORM itest.eq('D4.05 nothing moved at approval', $$SELECT itest.bal('FLT', 1)::text || ',' || itest.bal('SPR', 7)::text$$, '15,0');
   PERFORM itest.as('S3');
@@ -335,7 +338,7 @@ BEGIN
   -- a rejected request moves nothing and cannot be dispatched
   PERFORM itest.as('S3');
   v := public.inv_doc_save('sr-2', NULL, 'SR', jsonb_build_object('from_warehouse_id', 1, 'to_warehouse_id', 7), jsonb_build_array(itest.line('i_flt', 1)));
-  PERFORM public.inv_doc_submit((v ->> 'id')::uuid); PERFORM itest.as('S1'); PERFORM public.inv_doc_decide((v ->> 'id')::uuid, 'rejected', 'not needed', NULL);
+  PERFORM public.inv_doc_submit((v ->> 'id')::uuid); PERFORM itest.as('M'); PERFORM public.inv_doc_decide((v ->> 'id')::uuid, 'rejected', 'not needed', NULL);
   PERFORM itest.err('D4.13 a rejected request cannot be dispatched', format($$SELECT public.inv_transfer_dispatch(%L, NULL)$$, v ->> 'id'), 'not_approved');
 END $t$;
 
@@ -362,14 +365,14 @@ BEGIN
   PERFORM itest.eq('D5.06 filtering by type works', $$SELECT (SELECT bool_and(d ->> 'doc_type' = 'GIN') FROM jsonb_array_elements(public.inv_doc_list('GIN', NULL, NULL, 200) -> 'data') d)::text$$, 'true');
   PERFORM itest.eq('D5.07 filtering by phase works (received transfers)', $$SELECT (jsonb_array_length(public.inv_doc_list('ST', 'received', NULL, 50) -> 'data') = itest.v('st_posted_base')::int + 1)::text$$, 'true');
   -- configurable permissions
-  PERFORM public.inv_set_permission_rule('grn.approve', 'warehouse_manager', 'none', 'test');
+  PERFORM itest.err('D5.07b v153: the approval rule is fixed: the Master Admin cannot hand it to managers or change it', $$SELECT public.inv_set_permission_rule('grn.approve', 'warehouse_manager', 'assigned', 'test')$$, 'fixed_rule');
   PERFORM itest.as('S1');
   s1grn := (public.inv_doc_save('grn-7', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 1), jsonb_build_array(itest.line('i_flt', 1))) ->> 'id')::uuid;
   PERFORM public.inv_doc_submit(s1grn); PERFORM itest.as('S2');
-  PERFORM itest.err('D5.08 with grn.approve set to none a manager can no longer approve', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, s1grn), 'forbidden');
-  PERFORM itest.as('M'); PERFORM public.inv_set_permission_rule('grn.approve', 'warehouse_manager', 'assigned', 'restore');
-  PERFORM itest.as('S2');
-  PERFORM itest.eq('D5.09 get reports the approve right to a permitted approver (and not to the creator)', format($$SELECT (public.inv_doc_get(%L) -> 'data' -> 'can' ->> 'approve')$$, s1grn), 'true');
+  PERFORM itest.err('D5.08 v153: a manager cannot approve (no rule or override can grant it)', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, s1grn), 'master_only');
+  PERFORM itest.eq('D5.09 v153: get does not offer Approve to a manager', format($$SELECT (public.inv_doc_get(%L) -> 'data' -> 'can' ->> 'approve')$$, s1grn), 'false');
+  PERFORM itest.as('M');
+  PERFORM itest.eq('D5.09b v153: get offers Approve to a Master Admin who did not create or submit it', format($$SELECT (public.inv_doc_get(%L) -> 'data' -> 'can' ->> 'approve')$$, s1grn), 'true');
   PERFORM itest.as('S1');
   PERFORM itest.eq('D5.10 ... the creator is not offered Approve', format($$SELECT (public.inv_doc_get(%L) -> 'data' -> 'can' ->> 'approve')$$, s1grn), 'false');
   PERFORM itest.as('M');

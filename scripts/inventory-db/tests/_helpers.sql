@@ -66,6 +66,8 @@ CREATE FUNCTION itest.submit(p_doc uuid, p_by uuid) RETURNS void LANGUAGE sql AS
 $$;
 CREATE FUNCTION itest.approve(p_doc uuid, p_by uuid) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
+  -- v153: a direct insert needs the Master Admin actor context (the approval guard refuses everything else)
+  PERFORM inventory.set_actor(p_by, 'master@test.local', 'test fixture');
   INSERT INTO inventory.approval (document_id, decision, decided_by) VALUES (p_doc, 'approved', p_by);
   UPDATE inventory.document SET status = 'approved' WHERE id = p_doc;
 END $$;

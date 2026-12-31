@@ -4,6 +4,7 @@
 -- 3 units each; item CONC-2-<tag> with 5 units and one approved GIN of 2 units.
 -- The module is switched on here and switched off again by run-tests.ps1.
 INSERT INTO public.warehouses (name) VALUES ('ZZ-CONC-A-@@TAG@@') ON CONFLICT (name) DO NOTHING;
+INSERT INTO public.owner_emails (email, name) VALUES ('conc-m3@test.local', 'Conc Three') ON CONFLICT DO NOTHING;   -- v153: approvals need a Master Admin
 SET LOCAL ROLE inventory_owner;
 UPDATE public.warehouses SET stock_enabled = true, code = 'ZZ-CONC-A-@@TAG@@' WHERE name = 'ZZ-CONC-A-@@TAG@@' AND NOT stock_enabled;
 UPDATE inventory.setting SET state = 'on';
@@ -25,6 +26,7 @@ BEGIN
     INSERT INTO inventory.document_line (document_id, line_no, item_id, unit, qty_requested)
       VALUES (d, 1, CASE k WHEN 1 THEN i1 ELSE i2 END, 'pcs', CASE k WHEN 1 THEN 10 ELSE 5 END) RETURNING id INTO l;
     UPDATE inventory.document SET status = 'submitted', submitted_by = c2, submitted_at = now() WHERE id = d;
+    PERFORM inventory.set_actor(c3, 'conc-m3@test.local', 'fixture');   -- v153: the approval guard needs the Master Admin actor context
     INSERT INTO inventory.approval (document_id, decision, decided_by) VALUES (d, 'approved', c3);
     UPDATE inventory.document SET status = 'approved' WHERE id = d;
     PERFORM inventory.post_document(d, c3, inventory.today(), jsonb_build_array(jsonb_build_object(
@@ -39,6 +41,7 @@ BEGIN
     INSERT INTO inventory.document_line (document_id, line_no, item_id, unit, qty_requested)
       VALUES (d, 1, CASE WHEN k <= 8 THEN i1 ELSE i2 END, 'pcs', CASE WHEN k <= 8 THEN 3 ELSE 2 END);
     UPDATE inventory.document SET status = 'submitted', submitted_by = c2, submitted_at = now() WHERE id = d;
+    PERFORM inventory.set_actor(c3, 'conc-m3@test.local', 'fixture');   -- v153: the approval guard needs the Master Admin actor context
     INSERT INTO inventory.approval (document_id, decision, decided_by) VALUES (d, 'approved', c3);
     UPDATE inventory.document SET status = 'approved' WHERE id = d;
   END LOOP;

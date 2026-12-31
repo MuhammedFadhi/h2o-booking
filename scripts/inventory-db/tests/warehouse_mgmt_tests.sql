@@ -310,8 +310,8 @@ BEGIN
   PERFORM itest.eq('W6.15 rule changes are audited', $$SELECT (jsonb_array_length(public.inv_audit_log(50, 'permission_rule')) >= 5)::text$$, 'true');
   PERFORM itest.su();
   PERFORM itest.own();
-  PERFORM itest.eq('W6.16 the future-document permission rows (grn x4, gin x4, request x2, transfer x4 incl. approve) exist and are configurable',
-    $$SELECT count(*)::text FROM inventory.permission_rule WHERE role = 'warehouse_manager' AND configurable AND action ~ '^(grn|gin|request|transfer)\.'$$, '14');
+  PERFORM itest.eq('W6.16 v153: the future-document permission rows (14) exist: 10 are configurable, the 4 approve rows are fixed (only the Master Admin approves)',
+    $$SELECT (SELECT count(*) FROM inventory.permission_rule WHERE role = 'warehouse_manager' AND configurable AND action ~ '^(grn|gin|request|transfer)\.')::text || ',' || (SELECT count(*) FROM inventory.permission_rule WHERE role = 'warehouse_manager' AND NOT configurable AND scope = 'none' AND action IN ('grn.approve', 'gin.approve', 'request.approve', 'transfer.approve'))::text$$, '10,4');
   PERFORM itest.su();
 END $t$;
 

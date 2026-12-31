@@ -80,7 +80,7 @@
       <div class="body">${body}</div>
       <footer style="${noFooter && !footer ? 'display:none;' : ''}">${footer || `<button class="btn q" type="button" data-x>Cancel</button><button class="btn p" type="button" data-ok>${ic('check', 's')}${esc(okLabel || 'Save')}</button>`}</footer></${boxEnd}>`;
     const close = () => { document.removeEventListener('keydown', key); ov.remove(); };
-    const key = e => { if (e.key === 'Escape') close(); };
+    const key = e => { if (e.key === 'Escape') { const all = document.querySelectorAll('.inv-ov[data-inv]'); if (all[all.length - 1] === ov) close(); } };   // only the top-most dialog, so a nested one never closes the form under it
     document.addEventListener('keydown', key);
     ov.querySelector('[data-x-icon]').onclick = close; const bx = ov.querySelector('[data-x]'); if (bx) bx.onclick = close;
     ov.querySelector('.scrim').onclick = close;
