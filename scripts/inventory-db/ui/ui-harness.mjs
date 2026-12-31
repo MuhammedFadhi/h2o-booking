@@ -137,16 +137,28 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     const ovTxt = await page.locator('#panel-inv-overview').innerText();
     check('UI.O2 Overview shows the hero stock card, KPI tiles, Where the stock is, and the lower cards', await page.locator('#panel-inv-overview .hero .sea').count() === 1 && await page.locator('#panel-inv-overview .tiles.h .tile').count() === 4 && /Available stock/.test(ovTxt) && /Where the stock is/.test(ovTxt) && /Waiting for you/.test(ovTxt) && /Lowest stock first/.test(ovTxt) && /In transit now/.test(ovTxt), ovTxt.slice(0, 200));
     check('UI.O3 Overview draws one animated tank per stock-enabled warehouse from real data', await page.locator('#panel-inv-overview #inv-net .node').count() >= 3 && await page.locator('#panel-inv-overview #inv-net .node .lv').count() === await page.locator('#panel-inv-overview #inv-net .node').count());
-    check('UI.O4 Overview marks figures H2O does not hold as Unavailable instead of inventing them', /Low stock[\s\S]*Unavailable/.test(ovTxt) && /Expiring batches[\s\S]*Unavailable/.test(ovTxt) && /Inventory value\s*Unavailable/.test(ovTxt) && /Damaged this month\s*Unavailable/.test(ovTxt));
-    check('UI.O5 Overview has no mandatory hierarchy wording (no Main/Sub/Van levels, no Suppliers node)', !/Suppliers\b[^o]|Sub-warehouse|Parent warehouse/.test(ovTxt), '');
-    await shot(page, 'overview-en');
+    check('UI.O4 Overview shows only what H2O has: no unavailable placeholders and nothing about purchasing, batches, damage, reservations or prices', !/Unavailable|Expiring|Damaged|Inventory value|Supplier|Reserved|Reservation|Batch|Low stock/i.test(ovTxt), ovTxt.slice(0, 200));
+    check('UI.O5 Overview stock map: one big tank, generic warehouse tanks (no Main/Sub/Van levels, no Suppliers node)', await page.locator('#panel-inv-overview #inv-net .node.M').count() === 1 && !/Suppliers|Sub-warehouse|Parent warehouse/.test(ovTxt), '');
+    // the local test data may have no configured connection at the top, so one sample edge is added only to test the drawing
+    await page.evaluate(() => { const p = document.getElementById('panel-inv-overview'); if (!p._invEdges) p._invEdges = []; if (!p._invEdges.length) { const ids = [...p.querySelectorAll('#inv-net [data-n]')].map(e => e.dataset.n); if (ids.length > 1) p._invEdges.push({ f: ids[0], g: ids[1], fw: 0, bk: 0 }); } });
+    await page.evaluate(() => window.dispatchEvent(new Event('resize'))); await page.waitForTimeout(400);
+    check('UI.O5b grey pipes are drawn along connections', await page.locator('#panel-inv-overview #inv-net path.w').count() >= 1, '');
+    // rendering sample: the pipes turn blue, animate and carry a truck tag when a connection has stock in transit (flow injected here only to test the drawing)
+    await page.evaluate(() => { const p = document.getElementById('panel-inv-overview'); if (p._invEdges && p._invEdges[0]) p._invEdges[0].fw = 3; /* sample flow */ window.dispatchEvent(new Event('resize')); });
+    await page.waitForTimeout(500);
+    check('UI.O8 a connection with stock in transit becomes a blue animated pipe with a truck tag', await page.locator('#panel-inv-overview #inv-net path.f').count() >= 1 && await page.locator('#panel-inv-overview #inv-net circle').count() >= 4 && await page.locator('#panel-inv-overview #inv-net .tag').count() >= 1);
+    await page.evaluate(() => { const p = document.getElementById('panel-inv-overview'); if (p._invEdges && p._invEdges[0]) p._invEdges[0].fw = 0; });
+    await gshot(page, 'overview-en-1440', 1440);
+    await page.evaluate(() => { const p = document.getElementById('panel-inv-overview'); if (p._invEdges && p._invEdges[0]) p._invEdges[0].fw = 3; window.dispatchEvent(new Event('resize')); });
+    await page.waitForTimeout(500); await gshot(page, 'overview-pipes-sample', 1440);
+    await page.evaluate(() => { const p = document.getElementById('panel-inv-overview'); if (p._invEdges && p._invEdges[0]) p._invEdges[0].fw = 0; window.dispatchEvent(new Event('resize')); });
     await page.evaluate(() => window.InvUI.setLang('ar')); await page.waitForTimeout(1500);
     check('UI.O6 Overview switches to Arabic right-to-left', await page.evaluate(() => document.getElementById('panel-inv-overview').getAttribute('dir')) === 'rtl' && /نظرة عامة|المخزون المتاح/.test(await page.locator('#panel-inv-overview').innerText()));
-    await shot(page, 'overview-ar');
+    await gshot(page, 'overview-ar-1440', 1440);
     await page.evaluate(() => window.InvUI.setLang('en')); await page.waitForTimeout(1000);
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(600);
     check('UI.O7 Overview fits a phone screen without sideways scrolling', await page.evaluate(() => document.getElementById('panel-inv-overview').scrollWidth <= window.innerWidth + 2));
-    await shot(page, 'overview-mobile');
+    await gshot(page, 'overview-en-390', 390);
     await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(400);
     // --- warehouses
     await openNav(page, 'Inventory Warehouses', 'inv-warehouses');

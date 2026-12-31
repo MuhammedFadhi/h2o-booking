@@ -95,6 +95,20 @@
 .inv-nav .inv-ni{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .inv-nav .nav-icon{display:inline-flex;align-items:center;justify-content:center}
 .inv-nav[data-grp]{position:relative;margin-top:24px;overflow:visible}
-.inv-nav[data-grp]::before{content:attr(data-grp);position:absolute;inset-inline-start:14px;top:-19px;font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:rgba(255,255,255,.6);white-space:nowrap;pointer-events:none;z-index:1}
+.inv-nav[data-grp]::before{content:attr(data-grp);position:absolute;inset-inline-start:6px;top:-21px;font-size:12.5px;font-weight:500;color:rgba(255,255,255,.55);white-space:nowrap;pointer-events:none;z-index:1}
 html.sidebar-collapsed .inv-nav[data-grp]{margin-top:12px}
 html.sidebar-collapsed .inv-nav[data-grp]::before{display:none}
+
+/* Warehouse section items: the standalone sidebar's look (rounded pills, blue gradient for the open page) inside H2O's own sidebar */
+.sidebar .nav-item.inv-nav{height:42px;border-radius:12px;font-size:14px;font-weight:500;letter-spacing:0}
+.sidebar .nav-item.inv-nav .nav-label{font-weight:500}
+.sidebar .nav-item.inv-nav .nav-icon{font-size:18px;color:rgba(255,255,255,.78)}
+.sidebar .nav-item.inv-nav:hover{background:rgba(255,255,255,.08)}
+.sidebar .nav-item.inv-nav.active{background:linear-gradient(180deg,#2E82F0 0%,#1558C9 100%);color:#fff;box-shadow:0 10px 20px -12px rgba(21,88,201,.95),inset 0 1px 0 rgba(255,255,255,.18)}
+.sidebar .nav-item.inv-nav.active .nav-icon{color:#fff}
+/* Overview stock map: big tank, then the warehouses by distance along the configured connections (no required hierarchy) */
+.inv-skin .net.gen2{grid-template-columns:minmax(210px,1fr) minmax(240px,1.1fr) minmax(240px,1.1fr);column-gap:clamp(56px,7vw,110px);padding:6px 20px 24px}
+.inv-skin .net.gen2.two{grid-template-columns:minmax(210px,1fr) minmax(240px,1.3fr)}
+.inv-skin .net.gen2 .col{justify-content:center;gap:14px}
+.inv-skin .net.gen2 .col.w,.inv-skin .net.gen2 .col.v{padding-inline-start:0}
+@media (max-width:960px){.inv-skin .net.gen2,.inv-skin .net.gen2.two{grid-template-columns:1fr;row-gap:12px}}
