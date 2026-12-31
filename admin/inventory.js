@@ -665,5 +665,42 @@
     });
   }
 
-  window.Inventory = { loadAccess, show, kit, register, refreshBadge, openBookingStock };
+  // ---------- Warehouse module access, shown inside the existing Manage Access dialogs (Admin Permissions, Staff Edit) ----------
+  // It is the SAME switch as Warehouse Managers > "Make Warehouse Manager" / "Remove role": the warehouse_manager role in inventory.role_assignment.
+  // The database already enforces it on every call (inventory.can / has_any) and only the Master Admin may change it (role.assign), with a reason and history.
+  // Master Admins always have full access and are never listed here. Nothing about warehouse assignments or document approval is touched.
+  const WA = { id: null, initial: false, ready: false };
+  function accessHtml() {
+    if (!(window.INV_ACCESS && window.INV_ACCESS.master)) return '';
+    WA.id = null; WA.initial = false; WA.ready = false;
+    return `<div class="form-group" id="wh-access-row" style="border-top:1px solid var(--border);padding-top:10px;margin-top:8px;"><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;">
+      <input type="checkbox" id="wh-access-cb" disabled style="margin-top:3px;width:auto;"><span style="font-size:13px;"><b>${esc(T('Warehouse module', 'وحدة المستودعات'))}</b> — ${esc(T('Inventory sidebar, stock and documents for the warehouses they are assigned to', 'قائمة المخزون والمخزون والمستندات للمستودعات المعيّنة لهم'))}<br>
+      <span id="wh-access-hint" class="small muted" style="font-size:12px;">${esc(T('Checking…', 'جارٍ التحقق…'))}</span></span></label></div>`;
+  }
+  async function accessHydrate(who) {
+    const cb = document.getElementById('wh-access-cb'), hint = document.getElementById('wh-access-hint');
+    if (!cb) return;
+    try {
+      const [cands, asg] = await Promise.all([rpc('inv_list_candidates'), rpc('inv_list_assignments')]);
+      const em = String((who && who.email) || '').trim().toLowerCase();
+      const c = (cands || []).find(x => (who && who.userId && String(x.id) === String(who.userId)) || (em && String(x.email || '').trim().toLowerCase() === em));
+      if (!c) { hint.textContent = T('This account cannot hold warehouse access (it must be an active admin or staff account).', 'لا يمكن منح هذا الحساب صلاحية المستودعات (يجب أن يكون حساب مدير أو موظف نشطاً).'); return; }
+      WA.id = c.id; WA.initial = (asg && asg.roles || []).some(r => !r.ended_at && r.role === 'warehouse_manager' && String(r.user_id) === String(c.id)); WA.ready = true;
+      cb.checked = WA.initial; cb.disabled = false;
+      hint.textContent = (window.INV_ACCESS.module_state === 'off' ? T('The Warehouse module is currently switched off; this takes effect when it is switched on. ', 'وحدة المستودعات متوقفة حالياً؛ يسري هذا عند تشغيلها. ') : '')
+        + T('Warehouses are still assigned on the Warehouse Managers page. Document approval stays with the Master Admin.', 'يبقى تعيين المستودعات في صفحة مديري المستودعات. ويبقى اعتماد المستندات للمشرف العام.');
+    } catch (e) { hint.textContent = T('Could not load warehouse access: ', 'تعذّر تحميل صلاحية المستودعات: ') + (e && e.message || e); }
+  }
+  // Call after the person's other changes were saved. Returns true when the access was changed. Throws (with the server's message) when it could not be.
+  async function accessApply() {
+    const cb = document.getElementById('wh-access-cb');
+    if (!cb || !WA.ready || cb.disabled || cb.checked === WA.initial) return false;
+    const on = cb.checked;
+    await rpc(on ? 'inv_assign_role' : 'inv_end_role', { p_user: WA.id, p_role: 'warehouse_manager', p_reason: on ? 'Warehouse access granted from Manage Access' : 'Warehouse access revoked from Manage Access' });
+    WA.initial = on;
+    if (window.Inventory && window.Inventory.refreshBadge) window.Inventory.refreshBadge();
+    return true;
+  }
+
+  window.Inventory = { loadAccess, show, kit, register, refreshBadge, openBookingStock, access: { html: accessHtml, hydrate: accessHydrate, apply: accessApply } };
 })();

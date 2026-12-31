@@ -12847,13 +12847,14 @@ function openAdminPermissionsModal(email) {
     <div class="modal" style="max-width:480px;">
       <div class="modal-header"><div class="modal-title">Permissions — ${escB(a.name || a.email)}</div>
         <button class="modal-close" onclick="closeModal('admin-perm-modal')">&times;</button></div>
-      <div class="modal-body">${body}</div>
+      <div class="modal-body">${body}${(window.Inventory && window.Inventory.access) ? window.Inventory.access.html() : ''}</div>
       <div class="modal-footer">
         <button class="btn btn-ghost" onclick="closeModal('admin-perm-modal')">Cancel</button>
         <button class="btn btn-primary" onclick="saveAdminPermissions()">Save</button>
       </div>
     </div>`;
   modal.style.display = 'flex';
+  if (window.Inventory && window.Inventory.access) window.Inventory.access.hydrate({ email });
 }
 
 async function saveAdminPermissions() {
@@ -12870,8 +12871,12 @@ async function saveAdminPermissions() {
     showToast(body.error || 'Failed to save permissions.', 'error');
     return;
   }
+  // Warehouse module switch (same role as Warehouse Managers). The permissions above are already saved at this point.
+  let whMsg = '';
+  try { if (window.Inventory && window.Inventory.access && await window.Inventory.access.apply()) whMsg = ' Warehouse access changed.'; }
+  catch (e) { showToast('Permissions saved, but warehouse access was not changed: ' + (e && e.message || e), 'error'); closeModal('admin-perm-modal'); await loadAdmins(); return; }
   closeModal('admin-perm-modal');
-  showToast('Permissions updated', 'success');
+  showToast('Permissions updated.' + whMsg, 'success');
   await loadAdmins();
 }
 
