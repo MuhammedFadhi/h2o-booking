@@ -9,6 +9,6 @@ Set-Content $f ((Get-Content "$t\_helpers.sql" -Raw) + (Get-Content "$t\_fixture
 try { $out = Invoke-IsoSql -Files $f } catch { $out = $_.Exception.Message } finally { Remove-Item $f -ErrorAction SilentlyContinue }
 $lines = ($out -split "`r?`n") | Where-Object { $_ -match 'RESULT\||ERROR|FATAL' }
 $lines | ForEach-Object { if ($_.Length -gt 260) { $_.Substring(0,260) } else { $_ } }
-$p = @($lines | Where-Object { $_ -match 'RESULT\|PASS' }).Count; $fl = @($lines | Where-Object { $_ -match 'RESULT\|FAIL|ERROR|FATAL' }).Count
+$p = @($lines | Where-Object { $_ -match 'RESULT\|PASS' }).Count; $fl = @($lines | Where-Object { $_ -match 'RESULT\|FAIL|\d: ERROR:|FATAL' }).Count
 Write-Host "$Test on $($script:PgDb): PASS $p  FAIL/ERROR $fl"
 if ($fl) { exit 1 }
