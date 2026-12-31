@@ -83,6 +83,7 @@ async function submit(page, reason = 'ui test') {
 async function settle(page) { await page.waitForFunction(() => !document.querySelector('.inv-ov[data-inv]')); await page.waitForTimeout(500); }
 const goPanel = (page, name) => page.evaluate(n => showPanel(n), name);   // what restorePanelFromURL() and the topnav call, incl. the permission guard
 const row = (page, panel, name) => (panel === 'inv-warehouses' ? page.locator(`#panel-${panel} .card`).first().locator('tbody tr') : page.locator(`#panel-${panel} tbody tr`)).filter({ has: page.locator('td').first().locator(`:text-is("${name}")`) });
+const gshot = async (page, name, w) => { await page.setViewportSize({ width: w, height: 1300 }); await page.waitForTimeout(500); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };   // top of the page, for side-by-side comparison
 const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: true });
 
 (async () => {
@@ -92,7 +93,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
   const st = await pg.rpc('inv_set_state', { p_state: 'on', p_install_auto_gin: null, p_reason: 'ui test setup' }, MASTER);
   check('UI.00 test setup: module switched on through the real RPC', !st.error, JSON.stringify(st));
   const browser = await chromium.launch();
-  const INV_ITEMS = ['Inventory Warehouses', 'Inventory Items', 'Warehouse Managers', 'User Warehouse Access', 'Warehouse Stock', 'Inventory Documents', 'Delivery Notes', 'Pending Reconciliation', 'Inventory Settings'];
+  const INV_ITEMS = ['Inventory Overview', 'Inventory Warehouses', 'Inventory Items', 'Warehouse Stock', 'Goods Receipt (GRN)', 'Goods Issue (GIN)', 'Stock Requests', 'Stock Transfers', 'Delivery Notes', 'Pending Reconciliation', 'Warehouse Managers', 'User Warehouse Access', 'Inventory Settings'];
 
   // ================= A. a user with no inventory role ===========================
   {
@@ -100,7 +101,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await page.waitForTimeout(1500);
     const errsAtLoad = errors.slice();
     const vis = []; for (const l of INV_ITEMS) vis.push(await navVisible(page, l));
-    check('UI.A1 a plain admin sees none of the nine Inventory menu items', vis.every(v => !v), JSON.stringify(vis));
+    check('UI.A1 a plain admin sees none of the Warehouse menu items', vis.every(v => !v), JSON.stringify(vis));
     check('UI.A2 ... and no "Inventory" menu heading', !(await page.locator('.nav-section:has-text("Inventory")').isVisible()));
     check('UI.A3 the existing Warehouses menu item is still there', await page.locator('.nav-item[aria-label="Warehouses"]').isVisible());
     await page.locator('.nav-item[aria-label="Warehouses"]').click(); await page.waitForSelector('#panel-warehouses.active');
@@ -127,7 +128,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     const { ctx, page, errors } = await newPage(browser, MASTER);
     await page.waitForTimeout(1500);
     const vis = []; for (const l of INV_ITEMS) vis.push(await navVisible(page, l));
-    check('UI.B1 the Master Admin sees all nine Inventory menu items', vis.every(Boolean), JSON.stringify(vis));
+    check('UI.B1 the Master Admin sees all thirteen Warehouse menu items', vis.every(Boolean), JSON.stringify(vis));
 
     // --- overview (the first Inventory menu item)
     check('UI.O1 the Master Admin sees the Overview menu item inside the Inventory section', await navVisible(page, 'Inventory Overview'));
@@ -271,7 +272,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await page.waitForTimeout(1500);
     const vis = {}; for (const l of INV_ITEMS) vis[l] = await navVisible(page, l);
     check('UI.C1 the manager sees Warehouses, Items, Stock, Documents, Delivery Notes and Reconciliation', vis['Inventory Warehouses'] && vis['Inventory Items'] && vis['Warehouse Stock']
-      && vis['Inventory Documents'] && vis['Delivery Notes'] && vis['Pending Reconciliation'], JSON.stringify(vis));
+      && vis['Goods Receipt (GRN)'] && vis['Goods Issue (GIN)'] && vis['Stock Requests'] && vis['Stock Transfers'] && vis['Delivery Notes'] && vis['Pending Reconciliation'], JSON.stringify(vis));
     check('UI.C2 ... but not Managers, Access or Settings', !vis['Warehouse Managers'] && !vis['User Warehouse Access'] && !vis['Inventory Settings'], JSON.stringify(vis));
     await openNav(page, 'Inventory Warehouses', 'inv-warehouses');
     const names = await page.locator('#panel-inv-warehouses .card').first().locator('tbody tr td:first-child').allInnerTexts();
@@ -310,10 +311,11 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     const docNo = async page => (await O(page).locator('header h2').innerText()).split(' — ')[0].trim();
     const act = async (page, a) => { await clearToast(page); await O(page).locator(`[data-a=${a}]`).click(); };
     const okBtn = async page => { await clearToast(page); await O(page).locator('[data-ok]').click(); };
-    const openDocs = async (page, tab) => { await goPanel(page, 'inv-docs'); await page.waitForSelector('#panel-inv-docs.active #inv-d-new'); await page.locator(`#panel-inv-docs [data-tab=${tab}]`).click(); await page.waitForTimeout(500); };
-    const openRow = async (page, no) => { await row(page, 'inv-docs', no).locator('[data-open]').click(); await waitDetail(page); };
+    let docPanel = 'inv-grn';   // each document type has its own page in the Warehouse section
+    const openDocs = async (page, tab) => { docPanel = { GRN: 'inv-grn', GIN: 'inv-gin', SR: 'inv-sr', ST: 'inv-st' }[tab]; await goPanel(page, docPanel); await page.waitForSelector(`#panel-${docPanel}.active #inv-d-new`); await page.waitForTimeout(500); };
+    const openRow = async (page, no) => { await row(page, docPanel, no).locator('[data-open]').first().click(); await waitDetail(page); };
     const detailText = page => O(page).innerText();
-    const newDoc = async (page, tab) => { await openDocs(page, tab); await page.locator('#inv-d-new').click(); await page.waitForSelector('.inv-ov[data-inv] #inv-d-lines tbody tr'); };
+    const newDoc = async (page, tab) => { await openDocs(page, tab); await page.locator(`#panel-${docPanel} #inv-d-new`).click(); await page.waitForSelector('.inv-ov[data-inv] #inv-d-lines tbody tr'); };
     const lineCell = (page, i, f) => O(page).locator(`#inv-d-lines tr[data-i="${i}"] [data-f=${f}]`);
     const closeDetail = page => O(page).locator('[data-x-icon]').click();
 
@@ -395,6 +397,52 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await mgr.page.waitForTimeout(900); await waitDetail(mgr.page);
     check('UI.E12 the posted GIN detail links to its delivery note', await O(mgr.page).locator('[data-dn]').count() === 1);
     await closeDetail(mgr.page);
+
+    // --- Goods issue (GIN) page: layout of the standalone Issues page
+    const seeded = await mgr.page.evaluate(async (spId) => {
+      const c = window.__fakeClient(); const w = (await c.rpc('inv_list_warehouses')).data.find(x => x.name === 'Faheem Van');
+      const mk = async (name, ref, submit) => { const r = await c.rpc('inv_doc_save', { p_key: crypto.randomUUID(), p_doc_id: null, p_type: 'GIN', p_header: { from_warehouse_id: w.id, recipient_name: name, recipient_ref: ref, reason: null }, p_lines: [{ item_id: spId, qty: 1, serial_no: null, note: null }] }); if (submit) await c.rpc('inv_doc_submit', { p_doc_id: r.data.id }); return { id: r.data.id, no: r.data.doc_no }; };
+      return [await mk('Workshop', 'JOB-118', true), await mk('Showroom', null, false), await mk('Office store', 'JOB-120', true)];
+    }, sp.id);
+    await mas.page.evaluate(async id => { const c = window.__fakeClient(); await c.rpc('inv_doc_decide', { p_doc_id: id, p_decision: 'approved', p_comment: null, p_approved: null }); }, seeded[0].id);
+    await goPanel(mas.page, 'inv-gin'); await mas.page.waitForSelector('#panel-inv-gin #inv-g-table tbody tr'); await mas.page.waitForTimeout(600);
+    const gp = mas.page.locator('#panel-inv-gin'); const gTxt = await gp.innerText();
+    check('UI.G1 the GIN page has the standalone layout: header with New goods issue, Waiting for a next step, five filter pills with counts, a search box and the notes table', /Goods issue \(GIN\)/.test(gTxt) && await gp.locator('.head .btn.p').count() === 1 && /Waiting for a next step/.test(gTxt) && await gp.locator('.pills .pill').count() === 5 && await gp.locator('.pills .pill .n').count() === 5 && await gp.locator('#inv-g-q').count() === 1 && /Goods issue notes/.test(gTxt) && await gp.locator('#inv-g-table tbody tr').count() >= 4, gTxt.slice(0, 260));
+    check('UI.G2 the table shows number (with its date), from, issued to, delivery note, lines, quantity, responsible and status, and no purchase or price columns', ['Number', 'From', 'Issued to', 'Delivery note', 'Responsible', 'Status'].every(h => new RegExp('\\b' + h + '\\b').test(gTxt)) && !/\bPrice\b|\bAmount\b|\bTotal\b/.test(await gp.locator('#inv-g-table thead').innerText()));
+    const nAll = await gp.locator('#inv-g-table tbody tr').count();
+    await gp.locator('[data-pill=ready]').click(); await mas.page.waitForTimeout(300);
+    const nReady = await gp.locator('#inv-g-table tbody tr').count(), cReady = Number(await gp.locator('[data-pill=ready] .n').innerText());
+    check('UI.G3 a filter pill narrows the table to that status and its count matches the rows', nReady === cReady && nReady >= 1 && nReady < nAll && /Approved, ready to issue/.test(await gp.locator('#inv-g-table tbody').innerText()), nReady + '/' + cReady);
+    await gp.locator('[data-pill=all]').click(); await gp.locator('#inv-g-q').fill('walk-in'); await mas.page.waitForTimeout(300);
+    const nSearch = await gp.locator('#inv-g-table tbody tr').count();
+    check('UI.G4 search filters by number, issued to or delivery note (no new request)', nSearch >= 1 && nSearch < nAll && /Walk-in Customer/.test(await gp.locator('#inv-g-table tbody').innerText()), String(nSearch));
+    await gp.locator('#inv-g-q').fill(''); await mas.page.waitForTimeout(300);
+    await gshot(mas.page, 'gin-en-1440', 1440);
+    await mas.page.evaluate(() => { const sb = document.querySelector('.sidebar'); if (sb) { const it = sb.querySelector('.inv-nav[data-grp=Movement]'); if (it) it.scrollIntoView({ block: 'center' }); } });
+    await mas.page.locator('.sidebar').screenshot({ path: path.join(SHOTS, 'sidebar-warehouse.png') });
+    await gp.locator('#inv-g-table tr[data-row]').first().click(); await waitDetail(mas.page);
+    const dr = mas.page.locator('aside.drawer');
+    const drTxt = await dr.innerText();
+    check('UI.G5 clicking a row opens the detail drawer: icon, number, status chip, details list, Products and History tabs, Print in the footer', await dr.locator('header .ph.l').count() === 1 && await dr.locator('header .chip').count() === 1 && await dr.locator('dl.dl').count() === 1 && await dr.locator('[data-dtab]').count() === 2 && await dr.locator('footer [data-print]').isVisible() && /Issued from|Issued to/.test(drTxt), drTxt.slice(0, 220));
+    await shot(mas.page, 'gin-drawer-en');
+    await dr.locator('[data-dtab=history]').click();
+    check('UI.G6 the History tab lists who created, submitted, approved and issued it', /Created/.test(await dr.locator('#inv-d-pane-history').innerText()) && await dr.locator('#inv-d-pane-lines').isHidden());
+    await closeDetail(mas.page);
+    const printed = mas.page.evaluate(() => new Promise(res => { const mo = new MutationObserver(() => { const fr = document.querySelector('iframe'); if (fr) { mo.disconnect(); setTimeout(() => res(fr.contentDocument ? fr.contentDocument.body.innerText : ''), 500); } }); mo.observe(document.body, { childList: true }); setTimeout(() => res('TIMEOUT'), 8000); }));
+    await gp.locator('[data-print]').first().click();
+    const paper = await printed;
+    check('UI.G7 Print makes a goods issue note with quantities and no prices', /Goods Issue Note GIN-/.test(paper) && /Quantity/.test(paper) && !/SAR|price|\bVAT\b|total/i.test(paper), String(paper).slice(0, 160));
+    const waitCard = await gp.locator('section.card').first().innerText();
+    check('UI.G8 the waiting card lists submitted and approved issues with a Review button (stock changes only when posted)', /Waiting for a next step/.test(waitCard) && await gp.locator('section.card').first().locator('[data-open]').count() >= 2);
+    await mas.page.evaluate(() => window.InvUI.setLang('ar')); await mas.page.waitForTimeout(1500);
+    check('UI.G9 Arabic: the GIN page is right-to-left and uses the standalone wording', await mas.page.evaluate(() => document.getElementById('panel-inv-gin').getAttribute('dir')) === 'rtl' && /صرف البضائع/.test(await gp.innerText()) && /بانتظار الخطوة التالية/.test(await gp.innerText()), (await gp.innerText()).slice(0, 160));
+    await gshot(mas.page, 'gin-ar-1440', 1440);
+    await mas.page.setViewportSize({ width: 390, height: 844 }); await mas.page.waitForTimeout(700);
+    await gshot(mas.page, 'gin-ar-390', 390);
+    await mas.page.evaluate(() => window.InvUI.setLang('en')); await mas.page.waitForTimeout(1200);
+    check('UI.G10 on a phone the GIN page fits the screen (no sideways scrolling of the page)', await mas.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2));
+    await gshot(mas.page, 'gin-en-390', 390);
+    await mas.page.setViewportSize({ width: 1440, height: 900 }); await mas.page.waitForTimeout(500);
 
     // --- delivery note
     await openNav(mgr.page, 'Delivery Notes', 'inv-dn');

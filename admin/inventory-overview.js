@@ -89,7 +89,7 @@
     const waves = ['M0 60V30q60-22 120 0t120 0 120 0 120 0 120 0 120 0 120 0 120 0V60z', 'M0 60V26q80-18 160 0t160 0 160 0 160 0 160 0 160 0V60z'].map(d => `<svg viewBox="0 0 960 60" preserveAspectRatio="none"><path d="${d}"/></svg>`).join('');
     const sub = `Out of stock: ${outItems.length}. Waiting for you: ${waiting.length + (reconN ? 1 : 0)}.`;
 
-    el.innerHTML = UI.pageHead({ h: 'Overview', p: sub, acts: `<button class="btn" type="button" id="inv-ov-stock">${UI.ic('chart-column', 's')}Warehouse stock</button><button class="btn p" type="button" id="inv-ov-docs">${UI.ic('arrow-left-right', 's')}Transfers and documents</button>` }) +
+    el.innerHTML = UI.pageHead({ h: 'Overview', p: sub, acts: `<button class="btn" type="button" id="inv-ov-stock">${UI.ic('chart-column', 's')}Warehouse stock</button><button class="btn p" type="button" id="inv-ov-docs">${UI.ic('arrow-left-right', 's')}Stock transfers</button>` }) +
       window.Inventory.kit.banner() +
       `<div class="tiles h">
         <div class="hero"><span class="sea" aria-hidden="true">${waves}</span>
@@ -127,7 +127,7 @@
           <section class="card">
             <div class="ch"><h2>Waiting for you</h2></div>
             <div role="region" tabindex="0" aria-label="Waiting for you" style="max-height:min(440px,62vh);overflow-y:auto;">
-              ${waiting.slice(0, 12).map(d => `<div class="li"><div class="g"><span class="b">${esc(d.doc_no)}</span> ${UI.chip('amber', 'Waiting for approval')}<br><span class="small muted">${esc(d.from_name || '—')} → ${esc(d.to_name || '—')}, ${esc(fmt(d.qty))} unit${Number(d.qty) === 1 ? '' : 's'}</span><div class="acts"><button type="button" class="btn sm" data-review="${esc(d.id)}">Review</button></div></div></div>`).join('')}
+              ${waiting.slice(0, 12).map(d => `<div class="li"><div class="g"><span class="b">${esc(d.doc_no)}</span> ${UI.chip('amber', 'Waiting for approval')}<br><span class="small muted">${esc(d.from_name || '—')} → ${esc(d.to_name || '—')}, ${esc(fmt(d.qty))} unit${Number(d.qty) === 1 ? '' : 's'}</span><div class="acts"><button type="button" class="btn sm" data-review="${esc(d.doc_type)}">Review</button></div></div></div>`).join('')}
               ${reconN ? `<div class="li"><div class="g"><span class="b">${N(reconN)} installation${reconN === 1 ? '' : 's'} need reconciliation</span><br><span class="small muted">Stock could not be deducted automatically.</span><div class="acts"><button type="button" class="btn sm" id="inv-ov-recon">Open</button></div></div></div>` : ''}
               ${waiting.length || reconN ? '' : '<div class="li muted">Nothing waiting. New requests appear here.</div>'}
             </div>
@@ -147,10 +147,10 @@
 
     const go = p => { if (window.showPanel) window.showPanel(p, document.querySelector(`.nav-item[onclick*="'${p}'"]`)); };
     el.querySelector('#inv-ov-stock').onclick = () => go('inv-stock');
-    el.querySelector('#inv-ov-docs').onclick = () => go('inv-docs');
+    el.querySelector('#inv-ov-docs').onclick = () => go('inv-st');
     const bi = el.querySelector('#inv-ov-items'); if (bi) bi.onclick = () => go('inv-products');
     const br = el.querySelector('#inv-ov-recon'); if (br) br.onclick = () => go('inv-recon');
-    el.querySelectorAll('[data-review]').forEach(b => b.onclick = () => go('inv-docs'));
+    el.querySelectorAll('[data-review]').forEach(b => b.onclick = () => go({ GRN: 'inv-grn', GIN: 'inv-gin', SR: 'inv-sr', ST: 'inv-st' }[b.dataset.review] || 'inv-gin'));
     const ba = el.querySelector('#inv-ov-all'); if (ba) ba.onclick = () => { OV.all = !OV.all; showOverview(); };
     el.querySelectorAll('[data-wh]').forEach(b => b.onclick = () => { try { sessionStorage.setItem('inv-wh-view', 'tree'); } catch (e) { /* none */ } go('inv-warehouses'); });
 

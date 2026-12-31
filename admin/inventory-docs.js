@@ -12,6 +12,7 @@
 (function () {
   if (!window.Inventory || !window.Inventory.kit) return;
   const { esc, rpc, dialog, field, opts, badge, empty, head, tableWrap, banner, top, fmtDate, num, val, toastErr, isMaster, panelEl, kindLabel } = window.Inventory.kit;
+  const UI = window.InvUI;
 
   const TYPE = {
     GRN: { label: 'GRN', name: 'Goods Received Note', tab: 'GRN', help: 'Goods received into a warehouse. Stock goes up only when the GRN has been approved by someone other than the person who created or submitted it, and then posted.' },
@@ -53,35 +54,45 @@
     ST: ['draft', 'submitted', 'awaiting_dispatch', 'in_transit', 'partially_received', 'received', 'rejected', 'cancelled']
   };
 
-  async function showDocs() {
-    const el = panelEl('inv-docs');
+  // pin = a document type when this is one of the dedicated sidebar pages (panel inv-grn / inv-sr / inv-st); no pin = the combined page with tabs.
+  async function showDocs(pin) {
+    const type = pin || (D.type === 'GIN' ? 'GRN' : D.type);
+    const panel = pin ? 'inv-' + pin.toLowerCase() : 'inv-docs';
+    if (D.lastType !== type) { D.status = ''; D.lastType = type; }
+    const el = panelEl(panel);
     el.innerHTML = '<div class="card"><div style="padding:24px;color:var(--muted);">Loading…</div></div>';
     let r;
-    try { r = await rpc('inv_doc_list', { p_type: D.type, p_status: D.status || null, p_warehouse_id: null, p_limit: 100 }) || { data: [], users: {} }; }
+    try { r = await rpc('inv_doc_list', { p_type: type, p_status: D.status || null, p_warehouse_id: null, p_limit: 100 }) || { data: [], users: {} }; }
     catch (e) { el.innerHTML = banner() + `<div class="card"><div style="padding:24px;">${esc(e.hint === 'module_off' || /off/i.test(e.message) ? 'Documents are not available while the inventory module is off. Switch it on in Inventory Settings (isolated test environments only).' : e.message)}</div></div>`; return; }
     const rows = r.data || [], users = r.users || {};
-    const t = TYPE[D.type];
-    const ext = D.type === 'GRN' ? 'Supplier' : D.type === 'GIN' ? 'Recipient' : null;
-    el.innerHTML = top('inv-docs') + `<div class="card">${head(t.name + 's', `<button class="btn p sm" id="inv-d-new">+ New ${esc(t.label)}</button>`)}
+    const t = TYPE[type];
+    const ext = type === 'GRN' ? 'Supplier' : type === 'GIN' ? 'Recipient' : null;
+    el.innerHTML = top(panel) + `<div class="card">${head(t.name + 's', `<button class="btn p sm" id="inv-d-new">+ New ${esc(t.label)}</button>`)}
       <div style="padding:14px 24px 0;">
         <div class="filter-bar" style="margin-bottom:10px;gap:6px;flex-wrap:wrap;">
-          ${TYPES.map(k => `<button type="button" class="btn sm ${k === D.type ? 'p' : 'q'}" data-tab="${k}">${esc(TYPE[k].tab)}</button>`).join('')}
-          <select id="inv-d-status" aria-label="Filter by status" style="margin-left:auto;">${opts([{ v: '', t: 'All statuses' }, ...STATUS_FILTER[D.type].map(s => ({ v: s, t: (PHASE[s] || [s])[0] }))], D.status)}</select>
+          ${pin ? '' : TYPES.filter(k => k !== 'GIN').map(k => `<button type="button" class="btn sm ${k === type ? 'p' : 'q'}" data-tab="${k}">${esc(TYPE[k].tab)}</button>`).join('')}
+          <select id="inv-d-status" aria-label="Filter by status" style="margin-left:auto;">${opts([{ v: '', t: 'All statuses' }, ...STATUS_FILTER[type].map(s => ({ v: s, t: (PHASE[s] || [s])[0] }))], D.status)}</select>
         </div>
         ${note(esc(t.help))}
       </div>
       ${rows.length ? tableWrap(`<table><thead><tr><th>Number</th><th>Status</th><th>From</th><th>To</th>${ext ? `<th>${ext}</th>` : ''}<th>Lines</th><th style="text-align:right;">Qty</th><th>Created</th><th></th></tr></thead><tbody>${rows.map(x => `<tr>
         <td><b>${esc(x.doc_no)}</b></td><td>${phaseBadge(x.phase)}</td><td>${esc(x.from_name || '—')}</td><td>${esc(x.to_name || '—')}</td>
-        ${ext ? `<td>${esc((D.type === 'GRN' ? x.supplier_name : x.recipient_name) || '—')}${x.delivery_note ? `<div style="font-size:11px;color:var(--muted);">${esc(x.delivery_note)}</div>` : ''}</td>` : ''}
+        ${ext ? `<td>${esc((type === 'GRN' ? x.supplier_name : x.recipient_name) || '—')}${x.delivery_note ? `<div style="font-size:11px;color:var(--muted);">${esc(x.delivery_note)}</div>` : ''}</td>` : ''}
         <td>${esc(x.lines)}</td><td style="text-align:right;">${esc(num(x.qty))}</td>
         <td style="white-space:nowrap;">${esc(fmtDate(x.created_at))}<div style="font-size:11px;color:var(--muted);">${esc(nameOf(users, x.created_by))}</div></td>
         <td style="text-align:right;"><button class="btn q sm" data-open="${esc(x.id)}">Open</button></td></tr>`).join('')}</tbody></table>`)
         : empty(D.status ? 'No documents with this status.' : `No ${t.name.toLowerCase()}s yet.`)}
     </div>`;
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { D.type = b.dataset.tab; D.status = ''; showDocs(); });
-    el.querySelector('#inv-d-status').onchange = e => { D.status = e.target.value; showDocs(); };
-    el.querySelector('#inv-d-new').onclick = () => docForm(D.type, null).catch(toastErr);
+    el.querySelector('#inv-d-status').onchange = e => { D.status = e.target.value; showDocs(pin); };
+    el.querySelector('#inv-d-new').onclick = () => docForm(type, null).catch(toastErr);
     el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => docDetail(b.dataset.open));
+  }
+  // Redraw whichever page shows this document type (a dedicated page if it is the open one, otherwise the combined page).
+  function refreshDocs(ty) {
+    const own = panelEl('inv-' + ty.toLowerCase());
+    if (own && own.classList.contains('active')) return ty === 'GIN' ? showGin() : showDocs(ty);
+    D.type = ty; return showDocs();
   }
 
   // ---------- create / edit a draft ---------------------------------------------
@@ -132,7 +143,7 @@
         else Object.assign(h, { from_warehouse_id: parseInt(val(root, 'inv-d-from'), 10), to_warehouse_id: parseInt(val(root, 'inv-d-to'), 10) });
         const res = await rpc('inv_doc_save', { p_key: key, p_doc_id: doc ? doc.id : null, p_type: type, p_header: h, p_lines: lines });
         showToast(`${res.doc_no} saved as draft`, 'success');
-        D.type = type; await showDocs(); docDetail(res.id);
+        await refreshDocs(type); docDetail(res.id);
       }
     });
     const root = dlg.root;
@@ -200,6 +211,18 @@
   }
 
   // ---------- detail + actions ------------------------------------------------
+  // Chip wording follows the standalone application: a posted goods issue is "Issued".
+  const PH = { draft: ['', 'Draft'], submitted: ['amber', 'Waiting for approval'], approved: ['blue', 'Approved'], rejected: ['', 'Rejected'], cancelled: ['', 'Cancelled'], posted: ['green', 'Posted'], reversed: ['', 'Reversed'],
+    awaiting_dispatch: ['blue', 'Approved, to dispatch'], in_transit: ['amber', 'In transit'], partially_received: ['amber', 'Partly received'], received: ['green', 'Received'] };
+  const docChip = d => {
+    if (d.doc_type === 'GIN' && d.status === 'posted') return UI.chip('green', 'Issued');
+    if (d.doc_type === 'GIN' && d.status === 'approved') return UI.chip('blue', 'Approved, ready to issue');
+    const x = PH[d.phase] || PH[d.status] || ['', d.phase || d.status]; return UI.chip(x[0], x[1]);
+  };
+  const DOC_ICON = { GRN: 'package-check', GIN: 'package-minus', SR: 'inbox', ST: 'arrow-left-right' };
+  const dl = (k, v) => (v == null || v === '' ? '' : `<dt>${esc(k)}</dt><dd>${v}</dd>`);
+  const code = v => `<span class="n" dir="ltr">${esc(v)}</span>`;
+
   async function docDetail(id) {
     let r;
     try { r = await rpc('inv_doc_get', { p_doc_id: id }); } catch (e) { toastErr(e); return; }
@@ -213,44 +236,64 @@
     const isRev = String(d.source_ref || '').startsWith('Reversal of ');
     const canRevReq = isMaster() && d.status === 'posted' && !isRev && (d.doc_type === 'GRN' || d.doc_type === 'GIN') && (d.source_type === 'manual' || d.source_type === 'installation');
     const waiting = d.status === 'submitted' && !can.approve
-      ? note('Waiting for approval by another authorized person. The person who created or submitted a document cannot approve it.') : '';
+      ? `<section>${UI.note('blue', 'info', 'Waiting for approval by another authorized person. The person who created or submitted a document cannot approve it.')}</section>` : '';
+    const by = uid_ => esc(nameOf(users, uid_));
+    const stamp = (at, who) => esc(fmtDate(at)) + (who ? `<br><span class="small muted">${by(who)}</span>` : '');
+
+    const details = `<section><dl class="dl">
+      ${d.doc_type !== 'GRN' ? dl(d.doc_type === 'GIN' ? 'Issued from' : 'From', esc(d.from_name)) : ''}
+      ${d.doc_type !== 'GIN' ? dl(d.doc_type === 'GRN' ? 'Warehouse' : 'To', esc(d.to_name)) : ''}
+      ${d.doc_type === 'GRN' ? dl('Supplier', esc(d.supplier_name)) + dl('Reference', d.supplier_ref ? code(d.supplier_ref) : '') : ''}
+      ${d.doc_type === 'GIN' ? dl('Issued to', esc(d.recipient_name)) + dl('Reference', d.recipient_ref ? code(d.recipient_ref) : '') : ''}
+      ${dl('Date', esc(fmtDate(d.posted_at || d.created_at)))}
+      ${dl('Prepared by', by(d.created_by))}
+      ${d.submitted_at ? dl('Submitted', stamp(d.submitted_at, d.submitted_by)) : ''}
+      ${ap ? dl(ap.decision === 'approved' ? 'Approved by' : 'Rejected by', by(ap.decided_by) + (ap.comment ? `<br><span class="small muted">${esc(ap.comment)}</span>` : '')) : ''}
+      ${d.dispatched_at ? dl('Dispatched', stamp(d.dispatched_at, d.dispatched_by)) : ''}
+      ${d.posted_at ? dl(d.doc_type === 'GIN' ? 'Issued' : 'Posted', stamp(d.posted_at, d.posted_by)) : ''}
+      ${d.reason ? dl('Reason', esc(d.reason).replace(/\n/g, '<br>')) : ''}
+      ${x.delivery_note ? dl('Delivery note', `<button type="button" class="linkish" data-dn="${esc(x.delivery_note.id)}">${code(x.delivery_note.dn_no)}</button>`) : ''}
+    </dl><p class="small muted" style="margin-top:10px;">${esc(flow)}</p></section>`;
+
+    const hasSerial = lines.some(z => z.serial_no);
+    const linesHtml = tableWrap(`<table><thead><tr><th>#</th><th>Item</th>${hasSerial ? '<th>Serial</th>' : ''}<th class="num">Requested</th>${showApproved ? '<th class="num">Approved</th>' : ''}${isMove ? '<th class="num">Sent</th><th class="num">Received</th>' : ''}<th>Note</th></tr></thead><tbody>${lines.map(l => `<tr>
+        <td>${esc(l.line_no)}</td><td>${esc(l.item)}<div class="small muted">${esc(l.sku)}${l.tracking === 'serial' ? ' · serial-tracked' : ''}</div></td>
+        ${hasSerial ? `<td>${esc(l.serial_no || '')}</td>` : ''}
+        <td class="num">${esc(qty(l.qty_requested))} ${esc(l.unit)}</td>${showApproved ? `<td class="num">${esc(qty(l.qty_approved))}</td>` : ''}
+        ${isMove ? `<td class="num">${esc(qty(l.qty_sent))}</td><td class="num">${esc(qty(l.qty_received))}${(l.transit_serials || []).length ? `<div class="small muted">In transit: ${esc(l.transit_serials.join(', '))}</div>` : ''}</td>` : ''}
+        <td class="small">${esc(l.note || '')}</td></tr>`).join('')}</tbody></table>`);
+
+    const step = (k, at, who, extra) => at ? `<div class="li"><div class="g"><span class="b">${esc(k)}</span><br><span class="small muted">${esc(fmtDate(at))}${who ? ' · ' + by(who) : ''}${extra ? ' · ' + esc(extra) : ''}</span></div></div>` : '';
+    const history = `<div style="margin:0 -20px;">${step('Created', d.created_at, d.created_by)}${step('Submitted for approval', d.submitted_at, d.submitted_by)}${ap ? step(ap.decision === 'approved' ? 'Approved' : 'Rejected', ap.decided_at, ap.decided_by, ap.comment) : ''}${step('Dispatched', d.dispatched_at, d.dispatched_by)}${step(d.doc_type === 'GIN' ? 'Issued' : 'Posted', d.posted_at, d.posted_by)}</div>`
+      + ((x.movements || []).length ? `<h3 style="margin-top:14px;">Stock movements created by this document</h3>${tableWrap(`<table><thead><tr><th>Document</th><th>Kind</th><th>Status</th><th>Date</th><th>By</th></tr></thead><tbody>${x.movements.map(m => `<tr><td>${esc(m.doc_no)}</td><td>${m.doc_type === 'GIN' ? 'Sent out (GIN)' : 'Received in (GRN)'}</td><td>${phaseBadge(m.status)}</td><td>${esc(m.posting_date || '')}</td><td>${esc(nameOf(users, m.posted_by))}</td></tr>`).join('')}</tbody></table>`)}` : '');
+
+    const footer = `<button type="button" class="btn" data-print>${UI.ic('printer', 's')}Print</button>
+        <div id="inv-d-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-inline-start:auto;min-height:34px;min-width:1px;">
+          ${can.edit ? '<button type="button" class="btn q" data-a="edit">Edit draft</button>' : ''}
+          ${can.submit ? `<button type="button" class="btn p" data-a="submit">${UI.ic('send', 's')}Submit for approval</button>` : ''}
+          ${can.approve ? `<button type="button" class="btn p" data-a="approve">${UI.ic('check', 's')}Approve</button><button type="button" class="btn d" data-a="reject">Reject</button>` : ''}
+          ${can.post && !isRev ? `<button type="button" class="btn p" data-a="post">Post ${esc(t.label)} — ${d.doc_type === 'GRN' ? 'add to stock' : 'deduct stock'}</button>` : ''}
+          ${isRev && d.status === 'approved' && isMaster() ? '<button type="button" class="btn p" data-a="revpost">Post reversal</button>' : ''}
+          ${canRevReq ? '<button type="button" class="btn q" data-a="revreq">Request reversal (Master)</button>' : ''}
+          ${can.dispatch ? '<button type="button" class="btn p" data-a="dispatch">Dispatch</button>' : ''}
+          ${can.receive ? '<button type="button" class="btn p" data-a="receive">Receive</button>' : ''}
+          ${can.cancel ? '<button type="button" class="btn d" data-a="cancel">Cancel document</button>' : ''}
+        </div>`;
 
     const dlg = dialog({
-      title: `${d.doc_no} — ${t.name}`, wide: true, noFooter: true,
-      body: `<div style="margin-bottom:10px;">${phaseBadge(d.phase)} <span style="font-size:12px;color:var(--muted);margin-left:8px;">${esc(flow)}</span></div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px;">
-          ${d.doc_type !== 'GRN' ? kv('From', esc(d.from_name)) : ''}${d.doc_type !== 'GIN' ? kv('To', esc(d.to_name)) : ''}
-          ${d.doc_type === 'GRN' ? kv('Supplier', esc(d.supplier_name) + (d.supplier_ref ? `<div style="font-size:12px;font-weight:400;">${esc(d.supplier_ref)}</div>` : '')) : ''}
-          ${d.doc_type === 'GIN' ? kv('Recipient', esc(d.recipient_name) + (d.recipient_ref ? `<div style="font-size:12px;font-weight:400;">${esc(d.recipient_ref)}</div>` : '')) : ''}
-          ${kv('Created', esc(fmtDate(d.created_at)) + `<div style="font-size:12px;font-weight:400;">${esc(nameOf(users, d.created_by))}</div>`)}
-          ${d.submitted_at ? kv('Submitted', esc(fmtDate(d.submitted_at)) + `<div style="font-size:12px;font-weight:400;">${esc(nameOf(users, d.submitted_by))}</div>`) : ''}
-          ${ap ? kv(ap.decision === 'approved' ? 'Approved' : 'Rejected', esc(fmtDate(ap.decided_at)) + `<div style="font-size:12px;font-weight:400;">${esc(nameOf(users, ap.decided_by))}${ap.comment ? ' — ' + esc(ap.comment) : ''}</div>`) : ''}
-          ${d.dispatched_at ? kv('Dispatched', esc(fmtDate(d.dispatched_at)) + `<div style="font-size:12px;font-weight:400;">${esc(nameOf(users, d.dispatched_by))}</div>`) : ''}
-          ${d.posted_at ? kv('Posted', esc(fmtDate(d.posted_at)) + `<div style="font-size:12px;font-weight:400;">${esc(nameOf(users, d.posted_by))}</div>`) : ''}
-          ${d.reason ? kv('Notes', esc(d.reason).replace(/\n/g, '<br>')) : ''}
-        </div>
-        ${waiting}
-        ${tableWrap(`<table><thead><tr><th>#</th><th>Item</th>${lines.some(l => l.serial_no) ? '<th>Serial</th>' : ''}<th style="text-align:right;">Requested</th>${showApproved ? '<th style="text-align:right;">Approved</th>' : ''}${isMove ? '<th style="text-align:right;">Sent</th><th style="text-align:right;">Received</th>' : ''}<th>Note</th></tr></thead><tbody>${lines.map(l => `<tr>
-          <td>${esc(l.line_no)}</td><td>${esc(l.item)}<div style="font-size:11px;color:var(--muted);">${esc(l.sku)}${l.tracking === 'serial' ? ' · serial-tracked' : ''}</div></td>
-          ${lines.some(z => z.serial_no) ? `<td>${esc(l.serial_no || '')}</td>` : ''}
-          <td style="text-align:right;">${esc(qty(l.qty_requested))} ${esc(l.unit)}</td>${showApproved ? `<td style="text-align:right;">${esc(qty(l.qty_approved))}</td>` : ''}
-          ${isMove ? `<td style="text-align:right;">${esc(qty(l.qty_sent))}</td><td style="text-align:right;">${esc(qty(l.qty_received))}${(l.transit_serials || []).length ? `<div style="font-size:11px;color:var(--muted);">In transit: ${esc(l.transit_serials.join(', '))}</div>` : ''}</td>` : ''}
-          <td style="font-size:12px;">${esc(l.note || '')}</td></tr>`).join('')}</tbody></table>`)}
-        ${(x.movements || []).length ? `<div style="font-weight:600;margin:14px 0 6px;">Stock movements created by this document</div>${tableWrap(`<table><thead><tr><th>Document</th><th>Kind</th><th>Status</th><th>Date</th><th>By</th></tr></thead><tbody>${x.movements.map(m => `<tr><td>${esc(m.doc_no)}</td><td>${m.doc_type === 'GIN' ? 'Sent out (GIN)' : 'Received in (GRN)'}</td><td>${phaseBadge(m.status)}</td><td>${esc(m.posting_date || '')}</td><td>${esc(nameOf(users, m.posted_by))}</td></tr>`).join('')}</tbody></table>`)}` : ''}
-        ${x.delivery_note ? `<div style="margin-top:14px;"><button type="button" class="btn p sm" data-dn="${esc(x.delivery_note.id)}">Open delivery note ${esc(x.delivery_note.dn_no)}</button></div>` : ''}
-        <div id="inv-d-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--border,#e5e7eb);">
-          ${can.edit ? '<button type="button" class="btn q sm" data-a="edit">Edit draft</button>' : ''}
-          ${can.submit ? '<button type="button" class="btn p sm" data-a="submit">Submit for approval</button>' : ''}
-          ${can.approve ? '<button type="button" class="btn sm" data-a="approve">Approve</button><button type="button" class="btn d sm" data-a="reject">Reject</button>' : ''}
-          ${can.post && !isRev ? `<button type="button" class="btn p sm" data-a="post">Post ${esc(t.label)} — ${d.doc_type === 'GRN' ? 'add to stock' : 'deduct stock'}</button>` : ''}
-          ${isRev && d.status === 'approved' && isMaster() ? '<button type="button" class="btn p sm" data-a="revpost">Post reversal</button>' : ''}
-          ${canRevReq ? '<button type="button" class="btn q sm" data-a="revreq">Request reversal (Master)</button>' : ''}
-          ${can.dispatch ? '<button type="button" class="btn p sm" data-a="dispatch">Dispatch</button>' : ''}
-          ${can.receive ? '<button type="button" class="btn p sm" data-a="receive">Receive</button>' : ''}
-          ${can.cancel ? '<button type="button" class="btn q sm" data-a="cancel">Cancel document</button>' : ''}
-        </div>`
+      title: d.doc_no, subHtml: esc(t.name) + ', ' + docChip(d), icon: DOC_ICON[d.doc_type] || 'file-text', wide: true, noFooter: true, drawer: true, footer,
+      body: `${details}${waiting}
+        <section style="padding-block:10px;"><div class="seg sm wrap" role="group"><button type="button" data-dtab="lines" aria-pressed="true">Products</button><button type="button" data-dtab="history" aria-pressed="false">History</button></div></section>
+        <section id="inv-d-pane-lines">${linesHtml}</section>
+        <section id="inv-d-pane-history" hidden>${history}</section>`
     });
-    const reopen = async () => { await showDocs(); docDetail(id); };
+    dlg.root.querySelectorAll('[data-dtab]').forEach(b => b.onclick = () => {
+      dlg.root.querySelectorAll('[data-dtab]').forEach(z => z.setAttribute('aria-pressed', String(z === b)));
+      dlg.root.querySelector('#inv-d-pane-lines').hidden = b.dataset.dtab !== 'lines';
+      dlg.root.querySelector('#inv-d-pane-history').hidden = b.dataset.dtab !== 'history';
+    });
+    dlg.root.querySelector('[data-print]').onclick = () => printDoc(x, users);
+    const reopen = async () => { await refreshDocs(d.doc_type); docDetail(id); };
     const act = {
       edit: () => { dlg.close(); docForm(d.doc_type, x).catch(toastErr); },
       submit: async () => { try { await rpc('inv_doc_submit', { p_doc_id: id }); showToast('Submitted for approval', 'success'); dlg.close(); reopen(); } catch (e) { toastErr(e); } },
@@ -266,6 +309,34 @@
     dlg.root.querySelectorAll('[data-a]').forEach(b => b.onclick = act[b.dataset.a]);
     const dnb = dlg.root.querySelector('[data-dn]'); if (dnb) dnb.onclick = () => { dlg.close(); dnDetail(dnb.dataset.dn); };
   }
+
+  // ---------- print (an iframe, no popup). Quantities only: no prices, no amounts. ----------
+  function printHtml(title, inner, foot) {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+    document.body.appendChild(f);
+    const w = f.contentWindow;
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+        body{font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#111;margin:24px;}
+        table{border-collapse:collapse;width:100%;margin-top:10px;} .dn-lines th,.dn-lines td{border:1px solid #999;padding:6px 8px;text-align:left;} .dn-lines th{background:#eee;}
+        .dn-meta td{padding:3px 12px 3px 0;} </style></head><body>${inner}<p style="margin-top:24px;font-size:11px;color:#666;">${esc(foot)}</p></body></html>`);
+    w.document.close();
+    setTimeout(() => { try { w.focus(); w.print(); } finally { setTimeout(() => f.remove(), 2000); } }, 250);
+  }
+  function docPaperHtml(x, users) {
+    const d = x.document, lines = x.lines || [], ap = x.approval, t = TYPE[d.doc_type];
+    const meta = [['Number', d.doc_no], ['Status', (PH[d.phase] || PH[d.status] || [0, d.status])[1]],
+      d.doc_type !== 'GRN' ? [d.doc_type === 'GIN' ? 'Issued from' : 'From', d.from_name] : null, d.doc_type !== 'GIN' ? [d.doc_type === 'GRN' ? 'Warehouse' : 'To', d.to_name] : null,
+      d.doc_type === 'GRN' ? ['Supplier', [d.supplier_name, d.supplier_ref].filter(Boolean).join(' — ')] : null,
+      d.doc_type === 'GIN' ? ['Issued to', [d.recipient_name, d.recipient_ref].filter(Boolean).join(' — ')] : null,
+      ['Date', fmtDate(d.posted_at || d.created_at)], ['Prepared by', nameOf(users, d.created_by)], ap ? [ap.decision === 'approved' ? 'Approved by' : 'Rejected by', nameOf(users, ap.decided_by)] : null,
+      d.reason ? ['Reason', d.reason] : null].filter(Boolean);
+    const hasSerial = lines.some(l => l.serial_no);
+    return `<h2 style="margin:0 0 10px;">${esc(t.name)} ${esc(d.doc_no)}</h2><table class="dn-meta">${meta.map(m => `<tr><td><b>${esc(m[0])}</b></td><td>${esc(m[1] || '')}</td></tr>`).join('')}</table>
+      <table class="dn-lines"><thead><tr><th>#</th><th>SKU</th><th>Item</th>${hasSerial ? '<th>Serial</th>' : ''}<th style="text-align:right;">Quantity</th></tr></thead><tbody>${lines.map(l => `<tr><td>${esc(l.line_no)}</td><td>${esc(l.sku)}</td><td>${esc(l.item)}</td>${hasSerial ? `<td>${esc(l.serial_no || '')}</td>` : ''}<td style="text-align:right;">${esc(num(l.qty_approved != null ? l.qty_approved : l.qty_requested))} ${esc(l.unit || '')}</td></tr>`).join('')}</tbody></table>`;
+  }
+  function printDoc(x, users) { printHtml(x.document.doc_no, docPaperHtml(x, users), 'This document shows quantities only. It does not move stock.'); }
 
   function approveDialog(x, id, done) {
     const d = x.document, lines = x.lines || [];
@@ -401,6 +472,66 @@
     });
   }
 
+  // ============================================================ Goods issue (GIN) page
+  // Layout of the standalone application's Issues page (page header, "Waiting for a next step", filter pills with counts, search, table,
+  // pagination, detail drawer, print), filled from inv_doc_list. Fields the list does not return (purpose, products, reference) are left out.
+  const G = { f: 'all', q: '', page: 0, rows: [], users: {} };
+  const GPAGE = 25;
+  const GIN_GROUP = { waiting: ['draft', 'submitted'], ready: ['approved'], issued: ['posted'], other: ['rejected', 'cancelled', 'reversed'] };
+  const ginIn = (d, k) => k === 'all' || (GIN_GROUP[k] || []).includes(d.status);
+  const ginCount = k => G.rows.filter(d => ginIn(d, k)).length;
+  const ginMatch = d => { const q = G.q.trim().toLowerCase(); return !q || [d.doc_no, d.recipient_name, d.from_name, d.delivery_note].join(' ').toLowerCase().includes(q); };
+  const fmtDay = v => { const d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString(UI.lang() === 'ar' ? 'ar-u-nu-latn-ca-gregory' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); };
+  const WAIT_MAX = 5;
+  const plural = (n, one, many, shown) => (shown == null ? n : shown) + ' ' + (n === 1 ? one : many);
+
+  function ginTable(el) {
+    const R = G.rows.filter(d => ginIn(d, G.f) && ginMatch(d));
+    const pages = Math.max(1, Math.ceil(R.length / GPAGE)), pg = Math.min(G.page, pages - 1), shown = R.slice(pg * GPAGE, pg * GPAGE + GPAGE);
+    const box = el.querySelector('#inv-g-table');
+    box.innerHTML = UI.ch('Goods issue notes') + (shown.length ? tableWrap(`<table><thead><tr><th>Number</th><th>From</th><th>Issued to</th><th>Delivery note</th><th class="num">Quantity</th><th>Responsible</th><th>Status</th><th></th></tr></thead><tbody>${shown.map(x => `<tr class="click" tabindex="0" data-row="${esc(x.id)}">
+        <td><button type="button" class="linkish" data-open="${esc(x.id)}"><span class="n" dir="ltr">${esc(x.doc_no)}</span></button><br><span class="small muted">${esc(fmtDay(x.created_at))}</span></td>
+        <td>${esc(x.from_name || '—')}</td><td>${esc(x.recipient_name || '—')}</td>
+        <td>${x.delivery_note ? `<span class="n" dir="ltr">${esc(x.delivery_note)}</span>` : '<span class="muted">—</span>'}</td>
+        <td class="num"><span class="n" dir="ltr">${esc(num(x.qty))}</span><br><span class="small muted">${esc(plural(Number(x.lines), 'line', 'lines'))}</span></td>
+        <td>${esc(nameOf(G.users, x.created_by))}</td><td class="nowrap">${ginChip(x)}</td>
+        <td class="end"><button type="button" class="btn sm" data-print="${esc(x.id)}">${UI.ic('printer', 's')}Print</button></td></tr>`).join('')}</tbody></table>`)
+      : `<div class="cb" style="padding:18px 20px;"><span class="muted">${esc(G.rows.length ? 'No issue matches this filter.' : 'No goods issued yet.')}</span></div>`)
+      + (R.length > GPAGE ? `<div class="cb" style="display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:10px 20px 14px;"><span class="small muted"><span dir="ltr">${pg * GPAGE + 1}–${Math.min(R.length, pg * GPAGE + GPAGE)}</span> of <span class="n">${R.length}</span></span>
+        <button type="button" class="btn sm" data-pg="-1" ${pg === 0 ? 'disabled' : ''}>Previous</button><button type="button" class="btn sm" data-pg="1" ${pg >= pages - 1 ? 'disabled' : ''}>Next</button></div>` : '');
+    UI.finish(box);
+    box.querySelectorAll('[data-open]').forEach(b => b.onclick = e => { e.stopPropagation(); docDetail(b.dataset.open); });
+    box.querySelectorAll('tr[data-row]').forEach(tr => { tr.onclick = e => { if (!e.target.closest('button')) docDetail(tr.dataset.row); }; tr.onkeydown = e => { if (e.key === 'Enter' && e.target === tr) docDetail(tr.dataset.row); }; });
+    box.querySelectorAll('[data-print]').forEach(b => b.onclick = async e => { e.stopPropagation(); try { const r = await rpc('inv_doc_get', { p_doc_id: b.dataset.print }); printDoc(r.data, r.users || {}); } catch (err) { toastErr(err); } });
+    box.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { G.page = pg + Number(b.dataset.pg); ginTable(el); });
+  }
+  const GIN_CHIP = { draft: ['', 'Draft'], submitted: ['amber', 'Waiting for approval'], approved: ['blue', 'Approved, ready to issue'], posted: ['green', 'Issued'], rejected: ['', 'Rejected'], cancelled: ['', 'Cancelled'], reversed: ['', 'Reversed'] };
+  const ginChip = d => { const x = GIN_CHIP[d.status] || ['', d.status]; return UI.chip(x[0], x[1]); };
+
+  async function showGin() {
+    const el = panelEl('inv-gin');
+    el.innerHTML = '<div class="card"><div style="padding:24px;color:var(--muted);">Loading…</div></div>';
+    let r;
+    try { r = await rpc('inv_doc_list', { p_type: 'GIN', p_status: null, p_warehouse_id: null, p_limit: 200 }) || { data: [], users: {} }; }
+    catch (e) { el.innerHTML = banner() + `<div class="card"><div style="padding:24px;">${esc(e.hint === 'module_off' || /off/i.test(e.message) ? 'Documents are not available while the inventory module is off. Switch it on in Inventory Settings (isolated test environments only).' : e.message)}</div></div>`; return; }
+    G.rows = r.data || []; G.users = r.users || {}; G.page = 0;
+    const active = G.rows.filter(d => ['submitted', 'approved'].includes(d.status));
+    el.innerHTML = UI.pageHead({ h: 'Goods issue (GIN)', p: 'Stock leaves a warehouse with a goods issue note. A second person approves it, then it is issued: stock goes down once and the delivery note is created automatically.',
+        acts: `<button type="button" class="btn p" id="inv-d-new">${UI.ic('plus', 's')}New goods issue</button>` }) + banner()
+      + (active.length ? `<section class="card">${UI.ch('Waiting for a next step', '', 'Approve first, then issue. Stock goes down only when issued.')}${active.slice(0, WAIT_MAX).map(d => `<div class="li"><div class="g"><span class="b"><span class="n" dir="ltr">${esc(d.doc_no)}</span></span> <span class="small muted">${esc(d.from_name || '—')}, ${esc(d.recipient_name || '')}</span><br>
+          <span class="small muted">${esc(plural(Number(d.lines), 'line', 'lines'))}, ${esc(plural(Number(d.qty), 'unit', 'units', num(d.qty)))}</span>
+          <div class="acts"><button type="button" class="btn sm" data-open="${esc(d.id)}">Review</button></div></div><span class="end">${ginChip(d)}</span></div>`).join('')}${active.length > WAIT_MAX ? `<div class="li"><div class="g small muted">${esc(active.length - WAIT_MAX)} more are waiting. Use the filters below to see them.</div></div>` : ''}</section>` : '')
+      + UI.pills(G.f, [['all', 'All issues', G.rows.length], ['waiting', 'Waiting for approval', ginCount('waiting')], ['ready', 'Ready to issue', ginCount('ready')], ['issued', 'Issued', ginCount('issued')], ['other', 'Rejected or cancelled', ginCount('other')]],
+          `<label><span class="sr">Search</span><input class="inp" type="search" id="inv-g-q" value="${esc(G.q)}" placeholder="Number, issued to, delivery note" style="width:260px;max-width:100%;"></label>`)
+      + '<section class="card" id="inv-g-table"></section>'
+      + (G.rows.length >= 200 ? '<p class="small muted" style="margin-top:8px;">The latest 200 issue notes are shown.</p>' : '');
+    ginTable(el);
+    el.querySelector('#inv-d-new').onclick = () => docForm('GIN', null).catch(toastErr);
+    el.querySelectorAll('.card [data-open]').forEach(b => { if (!b.closest('#inv-g-table')) b.onclick = () => docDetail(b.dataset.open); });
+    el.querySelectorAll('[data-pill]').forEach(b => b.onclick = () => { G.f = b.dataset.pill; G.page = 0; el.querySelectorAll('[data-pill]').forEach(z => z.setAttribute('aria-pressed', String(z === b))); ginTable(el); });
+    el.querySelector('#inv-g-q').oninput = e => { G.q = e.target.value; G.page = 0; ginTable(el); };
+  }
+
   // ============================================================ Delivery Notes
   async function showDn() {
     const el = panelEl('inv-dn');
@@ -431,19 +562,7 @@
     const n = r.data, users = r.users || {};
     const dlg = dialog({ title: n.dn_no, wide: true, noFooter: true,
       body: `<div id="inv-dn-print">${dnHtml(n, users)}</div><div style="margin-top:16px;"><button type="button" class="btn p sm" id="inv-dn-printbtn">Print</button></div>` });
-    dlg.root.querySelector('#inv-dn-printbtn').onclick = () => {
-      const f = document.createElement('iframe');
-      f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-      document.body.appendChild(f);
-      const w = f.contentWindow;
-      w.document.open();
-      w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(n.dn_no)}</title><style>
-        body{font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#111;margin:24px;}
-        table{border-collapse:collapse;width:100%;margin-top:10px;} .dn-lines th,.dn-lines td{border:1px solid #999;padding:6px 8px;text-align:left;} .dn-lines th{background:#eee;}
-        .dn-meta td{padding:3px 12px 3px 0;} </style></head><body>${dnHtml(n, users)}<p style="margin-top:24px;font-size:11px;color:#666;">This document shows quantities only. It does not move stock.</p></body></html>`);
-      w.document.close();
-      setTimeout(() => { try { w.focus(); w.print(); } finally { setTimeout(() => f.remove(), 2000); } }, 250);
-    };
+    dlg.root.querySelector('#inv-dn-printbtn').onclick = () => printHtml(n.dn_no, dnHtml(n, users), 'This document shows quantities only. It does not move stock.');
   }
 
   // ============================================================ Reconciliation
@@ -505,5 +624,5 @@
       onOk: async (root) => { const c = val(root, 'inv-r-reason').trim(); if (!c) throw new Error('Give a reason.'); await rpc('inv_recon_dismiss', { p_recon_id: r.id, p_reason: c }); showToast('Dismissed', 'success'); await showRecon(); window.Inventory.refreshBadge(); } });
   }
 
-  window.Inventory.register({ 'inv-docs': showDocs, 'inv-dn': showDn, 'inv-recon': showRecon });
+  window.Inventory.register({ 'inv-docs': () => showDocs(), 'inv-grn': () => showDocs('GRN'), 'inv-gin': showGin, 'inv-sr': () => showDocs('SR'), 'inv-st': () => showDocs('ST'), 'inv-dn': showDn, 'inv-recon': showRecon });
 })();

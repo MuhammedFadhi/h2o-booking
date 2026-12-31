@@ -63,27 +63,29 @@
   const pageHead = ({ h, p, acts }) => `<div class="head"><div><h1>${esc(h)}</h1>${p ? `<p>${esc(p)}</p>` : ''}</div><div class="acts">${acts || ''}${langSeg()}</div></div>`;
   const tile = ({ l, v, s, i, k }) => `<div class="tile"><span class="l"><span class="ti ${k || ''}">${ic(i, 's')}</span>${esc(l)}</span><span class="v">${esc(v)}</span><span class="s">${esc(s || '')}</span></div>`;
   const tiles = list => `<div class="tiles" style="margin-bottom:12px">${list.map(tile).join('')}</div>`;
+  // Filter pills with counts, as in the standalone application: opts = [[key, label, count], ...]; x = extra html on the right (e.g. a search box).
+  const pills = (value, opts, x) => `<div class="pills" role="group">${opts.map(o => `<button type="button" class="pill" data-pill="${esc(o[0])}" aria-pressed="${value === o[0]}">${esc(o[1])}${o[2] !== undefined ? ` <span class="n">${esc(o[2])}</span>` : ''}</button>`).join('')}${x ? `<div class="x">${x}</div>` : ''}</div>`;
   const ch = (h, x, p) => `<div class="ch"><h2>${esc(h)}</h2>${p ? `<p>${esc(p)}</p>` : ''}${x ? `<div class="x">${x}</div>` : ''}</div>`;
 
   // ---- dialog / drawer ------------------------------------------------------------------------------------------------
   // One overlay for every Inventory dialog. drawer:true opens it as the side drawer the standalone application uses for details.
   // Returns { close, root }; onOk(root) may reject to keep it open (the caller shows the error).
-  function overlay({ title, sub, body, okLabel, onOk, wide, noFooter, drawer, onError }) {
+  function overlay({ title, sub, subHtml, icon, footer, body, okLabel, onOk, wide, noFooter, drawer, onError }) {
     sprite();
     const ov = document.createElement('div');
     ov.className = 'inv-ov inv-skin'; ov.dataset.inv = '1';
     const box = drawer ? 'aside class="drawer"' : `div class="dialog${wide ? ' wide' : ''}"`; const boxEnd = drawer ? 'aside' : 'div';
     ov.innerHTML = `<div class="scrim"></div><${box} role="dialog" aria-modal="true" aria-label="${esc(title)}">
-      <header><div><h2>${esc(title)}</h2>${sub ? `<p class="muted small">${esc(sub)}</p>` : ''}</div><button type="button" class="icon-btn" data-x-icon aria-label="Close">${ic('x')}</button></header>
+      <header>${icon ? `<span class="ph l" aria-hidden="true">${ic(icon)}</span>` : ''}<div><h2>${esc(title)}</h2>${subHtml ? `<p class="muted small">${subHtml}</p>` : sub ? `<p class="muted small">${esc(sub)}</p>` : ''}</div><button type="button" class="icon-btn" data-x-icon aria-label="Close">${ic('x')}</button></header>
       <div class="body">${body}</div>
-      <footer style="${noFooter ? 'display:none;' : ''}"><button class="btn q" type="button" data-x>Cancel</button><button class="btn p" type="button" data-ok>${ic('check', 's')}${esc(okLabel || 'Save')}</button></footer></${boxEnd}>`;
+      <footer style="${noFooter && !footer ? 'display:none;' : ''}">${footer || `<button class="btn q" type="button" data-x>Cancel</button><button class="btn p" type="button" data-ok>${ic('check', 's')}${esc(okLabel || 'Save')}</button>`}</footer></${boxEnd}>`;
     const close = () => { document.removeEventListener('keydown', key); ov.remove(); };
     const key = e => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', key);
-    ov.querySelector('[data-x-icon]').onclick = close; ov.querySelector('[data-x]').onclick = close;
+    ov.querySelector('[data-x-icon]').onclick = close; const bx = ov.querySelector('[data-x]'); if (bx) bx.onclick = close;
     ov.querySelector('.scrim').onclick = close;
     const ok = ov.querySelector('[data-ok]');
-    ok.onclick = async () => {
+    if (ok) ok.onclick = async () => {
       ok.disabled = true;
       try { await onOk(ov); close(); } catch (e) { if (onError) onError(e); } finally { ok.disabled = false; }
     };
@@ -96,5 +98,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sprite); else sprite();
   if (L === 'ar') loadAr();
-  window.InvUI = { esc, ic, chip, note, pageHead, tile, tiles, ch, langSeg, lang, setLang, t, finish, translate, overlay, applyDir };
+  window.InvUI = { esc, ic, chip, note, pageHead, tile, tiles, pills, ch, langSeg, lang, setLang, t, finish, translate, overlay, applyDir };
 })();

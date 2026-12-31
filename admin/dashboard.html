@@ -2718,27 +2718,33 @@
     <div class="nav-item" tabindex="0" role="button" aria-label="ZATCA Pending" onclick="showPanel('zatca-pending', this)">
       <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g></svg></span><span class="nav-label">ZATCA Pending</span> <span id="zatca-pending-navcount" style="display:none;margin-left:auto;background:#F59E0B;color:#fff;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;"></span></div>
 
-    <div class="nav-section" role="button" tabindex="0" aria-expanded="true" style="display:none;"><span>Inventory</span><svg class="nav-section-chev" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6-6"/></svg></div>
-    <div class="nav-item" tabindex="0" role="button" aria-label="Inventory Overview" onclick="showPanel('inv-overview', this)" style="display:none;">
-      <span class="nav-icon">📊</span><span class="nav-label">Overview</span></div>
-    <div class="nav-item" tabindex="0" role="button" aria-label="Inventory Warehouses" onclick="showPanel('inv-warehouses', this)" style="display:none;">
-      <span class="nav-icon">🏬</span><span class="nav-label">Inventory Warehouses</span></div>
-    <div class="nav-item" tabindex="0" role="button" aria-label="Inventory Items" onclick="showPanel('inv-products', this)" style="display:none;">
-      <span class="nav-icon">📦</span><span class="nav-label">Inventory Items</span></div>
-    <div class="nav-item" tabindex="0" role="button" aria-label="Warehouse Managers" onclick="showPanel('inv-managers', this)" style="display:none;">
-      <span class="nav-icon">🧑‍💼</span><span class="nav-label">Warehouse Managers</span></div>
-    <div class="nav-item" tabindex="0" role="button" aria-label="User Warehouse Access" onclick="showPanel('inv-access', this)" style="display:none;">
-      <span class="nav-icon">🔑</span><span class="nav-label">User Warehouse Access</span></div>
-    <div class="nav-item" tabindex="0" role="button" aria-label="Warehouse Stock" onclick="showPanel('inv-stock', this)" style="display:none;">
-      <span class="nav-icon">📊</span><span class="nav-label">Warehouse Stock</span></div>
-    <div class="nav-item" tabindex="0" role="button" aria-label="Inventory Documents" onclick="showPanel('inv-docs', this)" style="display:none;">
-      <span class="nav-icon">📝</span><span class="nav-label">GRN / GIN / Transfers</span></div>
-    <div class="nav-item" tabindex="0" role="button" aria-label="Delivery Notes" onclick="showPanel('inv-dn', this)" style="display:none;">
-      <span class="nav-icon">🚚</span><span class="nav-label">Delivery Notes</span></div>
-    <div class="nav-item" tabindex="0" role="button" aria-label="Pending Reconciliation" onclick="showPanel('inv-recon', this)" style="display:none;">
-      <span class="nav-icon">⚠️</span><span class="nav-label">Reconciliation</span> <span id="inv-recon-navcount" style="display:none;margin-left:auto;background:#F59E0B;color:#fff;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;"></span></div>
-    <div class="nav-item" tabindex="0" role="button" aria-label="Inventory Settings" onclick="showPanel('inv-settings', this)" style="display:none;">
-      <span class="nav-icon">⚙️</span><span class="nav-label">Inventory Settings</span></div>
+    <div class="nav-section" role="button" tabindex="0" aria-expanded="true" style="display:none;"><span>Warehouse</span><svg class="nav-section-chev" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6-6"/></svg></div>
+    <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Inventory Overview" onclick="showPanel('inv-overview', this)" style="display:none;">
+      <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-layout-dashboard"/></svg></span><span class="nav-label">Overview</span></div>
+    <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Inventory Warehouses" onclick="showPanel('inv-warehouses', this)" style="display:none;">
+      <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-warehouse"/></svg></span><span class="nav-label">Warehouses</span></div>
+    <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Inventory Items" onclick="showPanel('inv-products', this)" style="display:none;">
+      <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-package"/></svg></span><span class="nav-label">Items</span></div>
+    <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Warehouse Stock" onclick="showPanel('inv-stock', this)" style="display:none;">
+      <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-chart-column"/></svg></span><span class="nav-label">Warehouse Stock</span></div>
+    <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Goods Receipt (GRN)" onclick="showPanel('inv-grn', this)" data-grp="Movement" style="display:none;">
+      <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-package-check"/></svg></span><span class="nav-label">Goods receipt (GRN)</span></div>
+    <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Goods Issue (GIN)" onclick="showPanel('inv-gin', this)" style="display:none;">
+      <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-package-minus"/></svg></span><span class="nav-label">Goods issue (GIN)</span></div>
+    <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Stock Requests" onclick="showPanel('inv-sr', this)" style="display:none;">
+      <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-inbox"/></svg></span><span class="nav-label">Stock requests</span></div>
+    <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Stock Transfers" onclick="showPanel('inv-st', this)" style="display:none;">
+      <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-arrow-left-right"/></svg></span><span class="nav-label">Stock transfers</span></div>
+    <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Delivery Notes" onclick="showPanel('inv-dn', this)" style="display:none;">
+      <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-truck"/></svg></span><span class="nav-label">Delivery notes</span></div>
+    <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Pending Reconciliation" onclick="showPanel('inv-recon', this)" data-grp="Control" style="display:none;">
+      <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-triangle-alert"/></svg></span><span class="nav-label">Reconciliation</span> <span id="inv-recon-navcount" style="display:none;margin-left:auto;background:#F59E0B;color:#fff;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;"></span></div>
+    <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Warehouse Managers" onclick="showPanel('inv-managers', this)" style="display:none;">
+      <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-users"/></svg></span><span class="nav-label">Warehouse Managers</span></div>
+    <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="User Warehouse Access" onclick="showPanel('inv-access', this)" style="display:none;">
+      <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-key-round"/></svg></span><span class="nav-label">User access</span></div>
+    <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Inventory Settings" onclick="showPanel('inv-settings', this)" style="display:none;">
+      <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-settings"/></svg></span><span class="nav-label">Settings</span></div>
 
     <div class="nav-section" role="button" tabindex="0" aria-expanded="true"><span>Users</span><svg class="nav-section-chev" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6-6"/></svg></div>
     <div class="nav-item" tabindex="0" role="button" aria-label="User Management" onclick="showPanel('installers', this)">
@@ -3594,6 +3600,10 @@
 
     <!-- INVENTORY PANELS (filled by inventory.js; hidden unless the signed-in user has an inventory role) -->
     <div class="panel inv-skin" id="panel-inv-overview"></div>
+    <div class="panel inv-skin" id="panel-inv-grn"></div>
+    <div class="panel inv-skin" id="panel-inv-gin"></div>
+    <div class="panel inv-skin" id="panel-inv-sr"></div>
+    <div class="panel inv-skin" id="panel-inv-st"></div>
     <div class="panel inv-skin" id="panel-inv-warehouses"></div>
     <div class="panel inv-skin" id="panel-inv-products"></div>
     <div class="panel inv-skin" id="panel-inv-managers"></div>
@@ -5507,6 +5517,10 @@ const PANEL_PERM = {
   activity: 'team',
   // Inventory: shown only when inventory.js reports an inventory role (the database enforces it regardless).
   'inv-overview': '__inv__',
+  'inv-grn': '__inv__',
+  'inv-gin': '__inv__',
+  'inv-sr': '__inv__',
+  'inv-st': '__inv__',
   'inv-warehouses': '__inv__',
   'inv-products': '__inv__',
   'inv-stock': '__inv__',
@@ -5892,6 +5906,10 @@ window.addEventListener('resize', sizeWaPanelRow);
 // ============================================================
 const panelTitles = {
   'inv-overview': ['Inventory Overview', 'Stock, movements and what is waiting for you'],
+  'inv-grn': ['Goods Receipt (GRN)', 'Goods received into a warehouse'],
+  'inv-gin': ['Goods Issue (GIN)', 'Stock issued out of a warehouse'],
+  'inv-sr': ['Stock Requests', 'One warehouse asks another for stock'],
+  'inv-st': ['Stock Transfers', 'Stock moving between warehouses'],
   'inv-warehouses': ['Inventory Warehouses', 'Warehouses, stock handling, people and connections'],
   'inv-products': ['Inventory Items', 'Which H2O products and other items are stocked, and how'],
   'inv-managers': ['Warehouse Managers', 'Who can manage warehouses'],

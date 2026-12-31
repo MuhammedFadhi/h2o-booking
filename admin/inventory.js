@@ -77,8 +77,8 @@
   const opts = (list, sel) => list.map(o => `<option value="${esc(o.v)}"${String(o.v) === String(sel) ? ' selected' : ''}>${esc(o.t)}</option>`).join('');
 
   // One reusable dialog. onOk(root) returns a promise; the dialog stays open if it rejects.
-  function dialog({ title, sub, body, okLabel, onOk, wide, noFooter, drawer }) {
-    return UI.overlay({ title, sub, body, okLabel, onOk, wide, noFooter, drawer: drawer !== undefined ? drawer : !!(wide && noFooter), onError: toastErr });
+  function dialog({ title, sub, subHtml, icon, footer, body, okLabel, onOk, wide, noFooter, drawer }) {
+    return UI.overlay({ title, sub, subHtml, icon, footer, body, okLabel, onOk, wide, noFooter, drawer: drawer !== undefined ? drawer : !!(wide && noFooter), onError: toastErr });
   }
   const val = (root, id) => { const el = root.querySelector('#' + id); return el ? el.value : ''; };
   function needReason(root) {
@@ -94,6 +94,10 @@
     'inv-access': ['User warehouse access', 'Which warehouses each person can work in, and what they may do.'],
     'inv-stock': ['Warehouse stock', 'What each warehouse holds, and every stock movement.'],
     'inv-docs': ['GRN, GIN and transfers', 'Goods received, goods issued, stock requests and transfers.'],
+    'inv-grn': ['Goods receipt (GRN)', 'Goods received into a warehouse. Stock goes up when a second person has approved it and it is posted.'],
+    'inv-gin': ['Goods issue (GIN)', 'Stock leaves a warehouse with a goods issue note.'],
+    'inv-sr': ['Stock requests', 'One warehouse asks another for stock. The supplying warehouse dispatches it and the requesting warehouse receives it.'],
+    'inv-st': ['Stock transfers', 'Move stock from one warehouse to another, through transit.'],
     'inv-dn': ['Delivery notes', 'Created automatically when an external GIN is posted.'],
     'inv-recon': ['Pending reconciliation', 'Installations whose stock could not be deducted automatically.'],
     'inv-settings': ['Inventory settings', 'Module state, and the audit log of every change.']
