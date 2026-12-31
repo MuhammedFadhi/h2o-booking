@@ -11,7 +11,7 @@
 // ============================================================
 (function () {
   if (!window.Inventory || !window.Inventory.kit) return;
-  const { esc, rpc, dialog, field, opts, badge, empty, head, tableWrap, banner, top, fmtDate, num, val, toastErr, isMaster, panelEl, kindLabel } = window.Inventory.kit;
+  const { esc, rpc, dialog, field, opts, badge, empty, head, tableWrap, banner, top, fmtDate, num, val, toastErr, isMaster, moduleState, panelEl, kindLabel } = window.Inventory.kit;
   const UI = window.InvUI;
 
   const TYPE = {
@@ -91,7 +91,7 @@
   // Redraw whichever page shows this document type (a dedicated page if it is the open one, otherwise the combined page).
   function refreshDocs(ty) {
     const own = panelEl('inv-' + ty.toLowerCase());
-    if (own && own.classList.contains('active')) return ty === 'GIN' ? showGin() : showDocs(ty);
+    if (own && own.classList.contains('active')) return ty === 'GIN' ? showGin() : showDocPage(ty);
     D.type = ty; return showDocs();
   }
 
@@ -532,6 +532,148 @@
     el.querySelector('#inv-g-q').oninput = e => { G.q = e.target.value; G.page = 0; ginTable(el); };
   }
 
+  // ============================================================ GRN, Stock request and Stock transfer pages
+  // The same layout as the GIN page above (page header, "Waiting for a next step", filter pills with counts, search, table, pagination,
+  // detail drawer, print), one builder for the three types. Everything is filled from inv_doc_list; nothing is calculated or invented.
+  // Standalone columns that inv_doc_list does not return (products list, purchase order, priority, required date, approval chip) are left out.
+  const DP = { GRN: { f: 'all', q: '', page: 0, rows: [], users: {} }, SR: { f: 'all', q: '', page: 0, rows: [], users: {} }, ST: { f: 'all', q: '', page: 0, rows: [], users: {} } };
+  const DP_PANEL = { GRN: 'inv-grn', SR: 'inv-sr', ST: 'inv-st' };
+  const phaseOf = d => d.phase || d.status;
+  const DP_GROUP = {
+    GRN: { waiting: ['draft', 'submitted'], ready: ['approved'], done: ['posted'], other: ['rejected', 'cancelled', 'reversed'] },
+    SR: { waiting: ['draft', 'submitted'], ready: ['awaiting_dispatch'], moving: ['in_transit', 'partially_received'], done: ['received'], other: ['rejected', 'cancelled', 'reversed'] },
+    ST: { waiting: ['draft', 'submitted'], ready: ['awaiting_dispatch'], moving: ['in_transit', 'partially_received'], done: ['received'], other: ['rejected', 'cancelled', 'reversed'] }
+  };
+  const DP_NEXT = { GRN: ['submitted', 'approved'], SR: ['submitted', 'awaiting_dispatch', 'in_transit', 'partially_received'], ST: ['submitted', 'awaiting_dispatch', 'in_transit', 'partially_received'] };
+  const refText = s => { const m = /^Reversal of (.+)$/.exec(String(s || '')); return m ? UI.t(s, 'عكس ' + m[1]) : String(s || ''); };
+  const dpIn = (type, d, k) => k === 'all' || (DP_GROUP[type][k] || []).includes(phaseOf(d));
+  const dpCount = (type, k) => DP[type].rows.filter(d => dpIn(type, d, k)).length;
+  const dpMatch = (type, d) => { const q = DP[type].q.trim().toLowerCase(); return !q || [d.doc_no, d.supplier_name, d.recipient_name, d.from_name, d.to_name, d.parent_doc_no, d.delivery_note].join(' ').toLowerCase().includes(q); };
+  const dpChip = (type, d) => {
+    const t = UI.t, p = phaseOf(d);
+    const X = {
+      draft: ['', t('Draft', 'مسودة')], submitted: ['amber', t('Waiting for approval', 'بانتظار الموافقة')],
+      approved: ['blue', type === 'GRN' ? t('Approved, ready to post', 'معتمد، جاهز للترحيل') : t('Approved', 'معتمد')],
+      awaiting_dispatch: ['blue', t('Approved, ready to dispatch', 'معتمد، جاهز للإرسال')], in_transit: ['blue', t('In transit', 'في الطريق')],
+      partially_received: ['amber', t('Partly received', 'استلام جزئي')], received: ['green', t('Received', 'تم الاستلام')], posted: ['green', t('Posted', 'مرحّل')],
+      rejected: ['red', t('Rejected', 'مرفوض')], cancelled: ['', t('Cancelled', 'ملغى')], reversed: ['', t('Reversed', 'معكوس')]
+    }[p] || ['', p];
+    return UI.chip(X[0], X[1]);
+  };
+  const dpCfg = type => {
+    const t = UI.t;
+    if (type === 'GRN') return {
+      h: t('Goods receipt (GRN)', 'استلام البضائع (GRN)'), p: t('Goods received into a warehouse. Stock goes up when a second person has approved it and it is posted.', 'تُستلم البضائع في المستودع. يزيد المخزون بعد أن يعتمدها شخص آخر وتُرحَّل.'),
+      newLbl: t('New goods receipt', 'سند استلام جديد'), tableH: t('Receipts', 'الإيصالات'), nextP: t('Approve first, then post. Stock goes up only when posted.', 'الاعتماد أولاً ثم الترحيل، ولا يزيد المخزون إلا عند الترحيل.'),
+      pills: [['all', t('All receipts', 'كل الإيصالات')], ['waiting', t('Waiting for approval', 'بانتظار الموافقة')], ['ready', t('Ready to post', 'جاهز للترحيل')], ['done', t('Posted', 'مرحّل')], ['other', t('Rejected or cancelled', 'مرفوض أو ملغى')]],
+      search: t('Number, supplier, warehouse', 'الرقم أو المورّد أو المستودع'), none: t('No deliveries received yet.', 'لم تُستلم أي شحنة بعد.'), noMatch: t('No receipt matches this filter.', 'لا يوجد إيصال يطابق هذا الفلتر.'),
+      cols: [t('Received into', 'استُلم في'), t('Supplier or source', 'المورّد أو المصدر')],
+      cells: x => [esc(x.to_name || '—'), x.supplier_name ? esc(x.supplier_name) : x.from_name ? `<span class="muted">${esc(t('From', 'من'))}</span> ${esc(x.from_name)}` : '<span class="muted">—</span>']
+    };
+    if (type === 'SR') return {
+      h: t('Stock requests', 'طلبات التحويل'), p: t('One warehouse asks another for stock. Approving a request does not move stock: the supplying warehouse dispatches it, then the requesting warehouse receives it.', 'يطلب مستودع مخزوناً من مستودع آخر. موافقة الطلب لا تحرّك المخزون: يرسله المستودع المورِّد ثم يستلمه المستودع الطالب.'),
+      newLbl: t('New stock request', 'طلب تحويل جديد'), tableH: t('Requests', 'الطلبات'), nextP: t('Approve, dispatch, then receive. Stock leaves the source on dispatch and arrives on receipt.', 'الموافقة ثم الإرسال ثم الاستلام. يخرج المخزون من المصدر عند الإرسال ويصل عند الاستلام.'),
+      pills: [['all', t('All requests', 'كل الطلبات')], ['waiting', t('Waiting for approval', 'بانتظار الموافقة')], ['ready', t('Ready to dispatch', 'جاهز للإرسال')], ['moving', t('In transit', 'في الطريق')], ['done', t('Received', 'تم الاستلام')], ['other', t('Rejected or cancelled', 'مرفوض أو ملغى')]],
+      search: t('Number, warehouse', 'الرقم أو المستودع'), none: t('No transfer requests yet.', 'لا توجد طلبات تحويل بعد.'), noMatch: t('No request matches this filter.', 'لا يوجد طلب يطابق هذا الفلتر.'),
+      cols: [t('Requested by', 'مقدّم الطلب'), t('Asked from', 'مطلوب من')],
+      cells: x => [esc(x.to_name || '—'), esc(x.from_name || '—')]
+    };
+    return {
+      h: t('Stock transfers', 'تحويلات المخزون'), p: t('Stock moves from one warehouse to another: approve, dispatch (in transit, still counted), then the receiving warehouse receives it. No delivery note is made for internal transfers.', 'ينتقل المخزون من مستودع إلى آخر: موافقة ثم إرسال (في الطريق ومحسوب) ثم يستلمه المستودع المستقبل. لا يُنشأ إشعار تسليم للتحويلات الداخلية.'),
+      newLbl: t('New stock transfer', 'تحويل جديد'), tableH: t('Transfers', 'التحويلات'), nextP: t('Approve, dispatch, then receive. Stock leaves the source on dispatch and arrives on receipt.', 'الموافقة ثم الإرسال ثم الاستلام. يخرج المخزون من المصدر عند الإرسال ويصل عند الاستلام.'),
+      pills: [['all', t('All transfers', 'كل التحويلات')], ['waiting', t('Waiting for approval', 'بانتظار الموافقة')], ['ready', t('Ready to dispatch', 'جاهز للإرسال')], ['moving', t('In transit', 'في الطريق')], ['done', t('Received', 'تم الاستلام')], ['other', t('Rejected or cancelled', 'مرفوض أو ملغى')]],
+      search: t('Number, warehouse, request', 'الرقم أو المستودع أو الطلب'), none: t('No stock transfers yet.', 'لا توجد تحويلات بعد.'), noMatch: t('No transfer matches this filter.', 'لا يوجد تحويل يطابق هذا الفلتر.'),
+      cols: [t('From', 'من'), t('To', 'إلى')],
+      cells: x => [esc(x.from_name || '—'), esc(x.to_name || '—')]
+    };
+  };
+
+  function dpTable(type, el) {
+    const S = DP[type], C = dpCfg(type);
+    const R = S.rows.filter(d => dpIn(type, d, S.f) && dpMatch(type, d));
+    const pages = Math.max(1, Math.ceil(R.length / GPAGE)), pg = Math.min(S.page, pages - 1), shown = R.slice(pg * GPAGE, pg * GPAGE + GPAGE);
+    const box = el.querySelector('#inv-dp-table');
+    box.innerHTML = UI.ch(C.tableH) + (shown.length ? tableWrap(`<table><thead><tr><th>${esc(UI.t('Number', 'الرقم'))}</th><th>${esc(C.cols[0])}</th><th>${esc(C.cols[1])}</th><th class="num">${esc(UI.t('Quantity', 'الكمية'))}</th><th>${esc(UI.t('Responsible', 'المسؤول'))}</th><th>${esc(UI.t('Status', 'الحالة'))}</th><th></th></tr></thead><tbody>${shown.map(x => { const c = C.cells(x); return `<tr class="click" tabindex="0" data-row="${esc(x.id)}">
+        <td><button type="button" class="linkish" data-open="${esc(x.id)}"><span class="n" dir="ltr">${esc(x.doc_no)}</span></button><br><span class="small muted">${esc(fmtDay(x.created_at))}${x.parent_doc_no ? ` · <span dir="auto">${esc(refText(x.parent_doc_no))}</span>` : ''}</span></td>
+        <td>${c[0]}</td><td>${c[1]}</td>
+        <td class="num"><span class="n" dir="ltr">${esc(num(x.qty))}</span><br><span class="small muted">${esc(plural(Number(x.lines), 'line', 'lines'))}</span></td>
+        <td>${esc(nameOf(S.users, x.created_by))}</td><td class="nowrap">${dpChip(type, x)}</td>
+        <td class="end"><button type="button" class="btn sm" data-print="${esc(x.id)}">${UI.ic('printer', 's')}${esc(UI.t('Print', 'طباعة'))}</button></td></tr>`; }).join('')}</tbody></table>`)
+      : `<div class="cb" style="padding:18px 20px;"><span class="muted">${esc(S.rows.length ? C.noMatch : C.none)}</span></div>`)
+      + (R.length > GPAGE ? `<div class="cb" style="display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:10px 20px 14px;"><span class="small muted"><span dir="ltr">${pg * GPAGE + 1}–${Math.min(R.length, pg * GPAGE + GPAGE)}</span> ${esc(UI.t('of', 'من'))} <span class="n">${R.length}</span></span>
+        <button type="button" class="btn sm" data-pg="-1" ${pg === 0 ? 'disabled' : ''}>${esc(UI.t('Previous', 'السابق'))}</button><button type="button" class="btn sm" data-pg="1" ${pg >= pages - 1 ? 'disabled' : ''}>${esc(UI.t('Next', 'التالي'))}</button></div>` : '');
+    UI.finish(box);
+    box.querySelectorAll('[data-open]').forEach(b => b.onclick = e => { e.stopPropagation(); docDetail(b.dataset.open); });
+    box.querySelectorAll('tr[data-row]').forEach(tr => { tr.onclick = e => { if (!e.target.closest('button')) docDetail(tr.dataset.row); }; tr.onkeydown = e => { if (e.key === 'Enter' && e.target === tr) docDetail(tr.dataset.row); }; });
+    box.querySelectorAll('[data-print]').forEach(b => b.onclick = async e => { e.stopPropagation(); try { const r = await rpc('inv_doc_get', { p_doc_id: b.dataset.print }); printDoc(r.data, r.users || {}); } catch (err) { toastErr(err); } });
+    box.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { S.page = pg + Number(b.dataset.pg); dpTable(type, el); });
+  }
+
+  async function showDocPage(type) {
+    const el = panelEl(DP_PANEL[type]), S = DP[type];
+    el.innerHTML = '<div class="card"><div style="padding:24px;color:var(--muted);">' + UI.t('Loading…', 'جارٍ التحميل…') + '</div></div>';
+    let r;
+    try { r = await rpc('inv_doc_list', { p_type: type, p_status: null, p_warehouse_id: null, p_limit: 200 }) || { data: [], users: {} }; }
+    catch (e) { el.innerHTML = banner() + `<div class="card"><div style="padding:24px;">${esc(e.hint === 'module_off' || /off/i.test(e.message) ? UI.t('Documents are not available while the inventory module is off. Switch it on in Inventory Settings (isolated test environments only).', 'المستندات غير متاحة أثناء توقف وحدة المخزون. شغّلها من إعدادات المخزون (بيئات الاختبار المعزولة فقط).') : e.message)}</div></div>`; return; }
+    S.rows = r.data || []; S.users = r.users || {}; S.page = 0;
+    const C = dpCfg(type), active = S.rows.filter(d => DP_NEXT[type].includes(phaseOf(d)));
+    const sub = x => type === 'GRN' ? `${esc(x.from_name ? x.from_name + ' → ' : '')}${esc(x.to_name || '—')}${x.supplier_name ? ', ' + esc(x.supplier_name) : ''}` : `${esc(x.from_name || '—')} → ${esc(x.to_name || '—')}`;
+    el.innerHTML = UI.pageHead({ h: C.h, p: C.p, acts: `<button type="button" class="btn p" id="inv-d-new">${UI.ic('plus', 's')}${esc(C.newLbl)}</button>` }) + banner()
+      + (active.length ? `<section class="card">${UI.ch(UI.t('Waiting for a next step', 'بانتظار الخطوة التالية'), '', C.nextP)}${active.slice(0, WAIT_MAX).map(d => `<div class="li"><div class="g"><span class="b"><span class="n" dir="ltr">${esc(d.doc_no)}</span></span> <span class="small muted">${sub(d)}</span><br>
+          <span class="small muted">${esc(plural(Number(d.lines), 'line', 'lines'))}, ${esc(plural(Number(d.qty), 'unit', 'units', num(d.qty)))}</span>
+          <div class="acts"><button type="button" class="btn sm" data-open="${esc(d.id)}">${esc(UI.t('Review', 'مراجعة'))}</button></div></div><span class="end">${dpChip(type, d)}</span></div>`).join('')}${active.length > WAIT_MAX ? `<div class="li"><div class="g small muted">${esc(UI.t(`${active.length - WAIT_MAX} more are waiting. Use the filters below to see them.`, `${active.length - WAIT_MAX} أخرى بانتظارك. استخدم المرشحات أدناه لعرضها.`))}</div></div>` : ''}</section>` : '')
+      + UI.pills(S.f, C.pills.map(p => [p[0], p[1], p[0] === 'all' ? S.rows.length : dpCount(type, p[0])]),
+          `<label><span class="sr">${esc(UI.t('Search', 'بحث'))}</span><input class="inp" type="search" id="inv-dp-q" value="${esc(S.q)}" placeholder="${esc(C.search)}" style="width:260px;max-width:100%;"></label>`)
+      + '<section class="card" id="inv-dp-table"></section>'
+      + (S.rows.length >= 200 ? `<p class="small muted" style="margin-top:8px;">${esc(UI.t('The latest 200 documents are shown.', 'تُعرض آخر 200 مستند.'))}</p>` : '');
+    dpTable(type, el);
+    el.querySelector('#inv-d-new').onclick = () => docForm(type, null).catch(toastErr);
+    el.querySelectorAll('.card [data-open]').forEach(b => { if (!b.closest('#inv-dp-table')) b.onclick = () => docDetail(b.dataset.open); });
+    el.querySelectorAll('[data-pill]').forEach(b => b.onclick = () => { S.f = b.dataset.pill; S.page = 0; el.querySelectorAll('[data-pill]').forEach(z => z.setAttribute('aria-pressed', String(z === b))); dpTable(type, el); });
+    el.querySelector('#inv-dp-q').oninput = e => { S.q = e.target.value; S.page = 0; dpTable(type, el); };
+  }
+
+  // ============================================================ Stock ledger page
+  // Every movement of one warehouse, newest first (inv_ledger, read only). The ledger returns no warehouse name per line, so the page
+  // shows one warehouse at a time; the filters are warehouse, item and how many lines.
+  const LG = { wh: '', item: '', limit: 100 };
+  async function showLedger() {
+    const el = panelEl('inv-ledger'), t = UI.t;
+    el.innerHTML = '<div class="card"><div style="padding:24px;color:var(--muted);">' + t('Loading…', 'جارٍ التحميل…') + '</div></div>';
+    const head1 = UI.pageHead({ h: t('Stock ledger', 'سجل المخزون'), p: t('Every movement, newest first. Corrections are new lines, never edits.', 'كل حركة، الأحدث أولاً. التصحيح سطر جديد وليس تعديلاً.') });
+    if (moduleState() === 'off') { el.innerHTML = head1 + banner(); return; }
+    let whs, items;
+    try { [whs, items] = await Promise.all([rpc('inv_list_warehouses'), rpc('inv_list_items')]); } catch (e) { el.innerHTML = head1 + banner() + `<div class="card"><div style="padding:24px;">${esc(e.message)}</div></div>`; return; }
+    whs = (whs || []).filter(w => w.is_active && w.stock_enabled); items = (items || []).filter(i => i.is_active && i.stock_enabled).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    if (!whs.length) { el.innerHTML = head1 + banner() + `<div class="card"><div class="cb" style="padding:20px;">${UI.note('blue', 'warehouse', t('No warehouse with stock handling is available to you.', 'لا يوجد مستودع يتعامل مع المخزون متاح لك.'))}</div></div>`; return; }
+    if (!whs.some(w => String(w.id) === String(LG.wh))) LG.wh = String(whs[0].id);
+    if (LG.item && !items.some(i => String(i.id) === String(LG.item))) LG.item = '';
+    let r;
+    try { r = await rpc('inv_ledger', { p_warehouse_id: Number(LG.wh), p_item_id: LG.item || null, p_limit: LG.limit }) || { data: [], users: {} }; }
+    catch (e) { r = null; var err = e.message; }
+    const rows = (r && r.data) || [], users = (r && r.users) || {};
+    const sel = (id, label, optsHtml) => `<label class="small muted" style="display:inline-flex;align-items:center;gap:6px;"><span>${esc(label)}</span><select class="sel" id="${id}" style="min-width:150px;max-width:240px;">${optsHtml}</select></label>`;
+    const o = (v, txt, cur) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(txt)}</option>`;
+    const filters = `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">`
+      + sel('inv-lg-wh', t('Warehouse', 'المستودع'), whs.map(w => o(w.id, w.name, LG.wh)).join(''))
+      + sel('inv-lg-item', t('Item', 'الصنف'), o('', t('All items', 'كل الأصناف'), LG.item) + items.map(i => o(i.id, i.name + ' (' + i.sku + ')', LG.item)).join(''))
+      + sel('inv-lg-limit', t('Show', 'عرض'), [50, 100, 200, 500].map(n => o(n, t('Last ' + n, 'آخر ' + n), LG.limit)).join('')) + '</div>';
+    el.innerHTML = head1 + banner() + `<section class="card">${UI.ch(t('Stock ledger', 'سجل المخزون'), filters, t('Every movement, newest first', 'كل حركة، الأحدث أولاً'))}
+      ${err ? `<div class="cb" style="padding:18px 20px;"><span class="muted">${esc(err)}</span></div>` : rows.length ? tableWrap(`<table><thead><tr><th>${esc(t('When', 'الوقت'))}</th><th>${esc(t('Item', 'الصنف'))}</th><th class="num">${esc(t('Change', 'التغيير'))}</th><th class="num">${esc(t('Balance after', 'الرصيد بعدها'))}</th><th>${esc(t('Stock', 'المخزون'))}</th><th>${esc(t('Document', 'المستند'))}</th><th>${esc(t('By', 'بواسطة'))}</th></tr></thead><tbody>${rows.map(x => `<tr>
+        <td class="small muted nowrap">${esc(fmtDate(x.posted_at))}</td>
+        <td><b class="b">${esc(x.item)}</b><br><span class="small muted">${esc(x.sku || '')}${x.serial_no ? ` · <span class="n" dir="ltr">${esc(x.serial_no)}</span>` : ''}</span></td>
+        <td class="num"><span class="b ${Number(x.qty_change) < 0 ? '' : 'green'}" dir="ltr">${Number(x.qty_change) > 0 ? '+' : ''}${esc(num(x.qty_change))}</span></td>
+        <td class="num"><span class="n" dir="ltr">${esc(num(x.balance_after))}</span></td>
+        <td>${x.bucket === 'in_transit' ? UI.chip('blue', t('In transit', 'في الطريق')) : UI.chip('', t('Available', 'المتاح'))}</td>
+        <td><span class="n" dir="ltr">${esc(x.doc_no)}</span></td><td class="small">${esc(nameOf(users, x.actor) || '—')}</td></tr>`).join('')}</tbody></table>`)
+        : `<div class="cb" style="padding:18px 20px;"><span class="muted">${esc(LG.item ? t('No movement matches these filters.', 'لا توجد حركة تطابق هذه المرشحات.') : t('No stock has moved yet.', 'لم تتحرك أي كمية بعد.'))}</span></div>`}
+      ${rows.length >= LG.limit ? `<div class="cb" style="padding:8px 20px 14px;"><span class="small muted">${esc(t('The latest ' + LG.limit + ' movements are shown. Raise the limit to see more.', 'تُعرض آخر ' + LG.limit + ' حركة. ارفع الحد لعرض المزيد.'))}</span></div>` : ''}</section>`;
+    UI.finish(el);
+    el.querySelector('#inv-lg-wh').onchange = e => { LG.wh = e.target.value; showLedger(); };
+    el.querySelector('#inv-lg-item').onchange = e => { LG.item = e.target.value; showLedger(); };
+    el.querySelector('#inv-lg-limit').onchange = e => { LG.limit = Number(e.target.value); showLedger(); };
+  }
+
   // ============================================================ Delivery Notes
   async function showDn() {
     const el = panelEl('inv-dn');
@@ -624,5 +766,5 @@
       onOk: async (root) => { const c = val(root, 'inv-r-reason').trim(); if (!c) throw new Error('Give a reason.'); await rpc('inv_recon_dismiss', { p_recon_id: r.id, p_reason: c }); showToast('Dismissed', 'success'); await showRecon(); window.Inventory.refreshBadge(); } });
   }
 
-  window.Inventory.register({ 'inv-docs': () => showDocs(), 'inv-grn': () => showDocs('GRN'), 'inv-gin': showGin, 'inv-sr': () => showDocs('SR'), 'inv-st': () => showDocs('ST'), 'inv-dn': showDn, 'inv-recon': showRecon });
+  window.Inventory.register({ 'inv-docs': () => showDocs(), 'inv-grn': () => showDocPage('GRN'), 'inv-gin': showGin, 'inv-sr': () => showDocPage('SR'), 'inv-st': () => showDocPage('ST'), 'inv-ledger': showLedger, 'inv-dn': showDn, 'inv-recon': showRecon });
 })();

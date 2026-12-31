@@ -18,8 +18,8 @@
   // Warehouses are generic (v151): there is no Main / Sub / Van type any more. Kept as a no-op so older callers still work.
   const kindLabel = () => '';
   const ITEM_KIND = { product: 'Product', spare_part: 'Spare part', filter: 'Filter', consumable: 'Consumable' };
-  const SCOPE_LABEL = { all: 'All warehouses', assigned: 'Assigned warehouses only', none: 'No access' };
-  const ACTION_LABEL = {
+  const SCOPE_EN = { all: 'All warehouses', assigned: 'Assigned warehouses only', none: 'No access' };
+  const ACTION_EN = {
     'warehouse.view': 'View warehouses', 'warehouse.manage': 'Create / edit warehouses', 'route.manage': 'Configure transfer connections', 'warehouse.assign': 'Assign users to warehouses',
     'role.assign': 'Assign the Warehouse Manager role', 'item.manage': 'Configure inventory items', 'settings.manage': 'Inventory settings',
     'permission.manage': 'Change these permissions', 'audit.view': 'View the audit log', 'inventory.view': 'View stock balances',
@@ -28,8 +28,23 @@
     'request.create': 'Stock request: create', 'request.approve': 'Stock request: approve',
     'transfer.approve': 'Transfer: approve', 'delivery_note.view': 'View delivery notes',
     'transfer.prepare': 'Transfer: prepare', 'transfer.dispatch': 'Transfer: dispatch', 'transfer.receive': 'Transfer: receive',
-    'reconciliation.resolve': 'Resolve reconciliation'
+    'reconciliation.resolve': 'Resolve reconciliation', 'booking.source_select': 'Booking: choose the source warehouse', 'booking.stock_view': 'Booking: view stock', 'reversal.post': 'Reverse a posted document'
   };
+  const SCOPE_AR = { all: 'كل المستودعات', assigned: 'المستودعات المخصصة فقط', none: 'بلا وصول' };
+  const ACTION_AR = {
+    'warehouse.view': 'عرض المستودعات', 'warehouse.manage': 'إنشاء المستودعات وتعديلها', 'route.manage': 'ضبط مسارات التحويل', 'warehouse.assign': 'تخصيص المستخدمين للمستودعات',
+    'role.assign': 'منح دور مدير المستودع', 'item.manage': 'إعداد أصناف المخزون', 'settings.manage': 'إعدادات المخزون',
+    'permission.manage': 'تغيير هذه الصلاحيات', 'audit.view': 'عرض سجل التدقيق', 'inventory.view': 'عرض أرصدة المخزون',
+    'grn.create': 'استلام البضائع: إنشاء', 'grn.submit': 'استلام البضائع: إرسال', 'grn.approve': 'استلام البضائع: اعتماد', 'grn.post': 'استلام البضائع: ترحيل',
+    'gin.create': 'صرف البضائع: إنشاء', 'gin.submit': 'صرف البضائع: إرسال', 'gin.approve': 'صرف البضائع: اعتماد', 'gin.post': 'صرف البضائع: ترحيل',
+    'request.create': 'طلب المخزون: إنشاء', 'request.approve': 'طلب المخزون: موافقة',
+    'transfer.approve': 'التحويل: موافقة', 'delivery_note.view': 'عرض إشعارات التسليم',
+    'transfer.prepare': 'التحويل: تجهيز', 'transfer.dispatch': 'التحويل: إرسال', 'transfer.receive': 'التحويل: استلام',
+    'reconciliation.resolve': 'معالجة التسويات', 'booking.source_select': 'الحجز: اختيار مستودع المصدر', 'booking.stock_view': 'الحجز: عرض المخزون', 'reversal.post': 'عكس مستند مرحّل'
+  };
+  // the English wording, or the Arabic one while the Inventory screens are in Arabic (read when used, so a language switch is picked up)
+  const bilingual = (en, ar) => new Proxy(en, { get: (t, k) => (typeof k === 'string' && window.InvUI && window.InvUI.lang() === 'ar' && ar[k] ? ar[k] : t[k]) });
+  const ACTION_LABEL = bilingual(ACTION_EN, ACTION_AR), SCOPE_LABEL = bilingual(SCOPE_EN, SCOPE_AR);
   const fmtDate = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
   const num = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 3 });
 
@@ -89,11 +104,11 @@
   }
   const TITLES = {
     'inv-overview': ['Overview', 'Stock, movements and what is waiting for you.'],
-    'inv-warehouses': ['Warehouses', 'Create warehouses, choose which ones hold stock, and set the connections stock can move along.'],
-    'inv-products': ['Inventory items', 'The items that can be stocked, with their unit and serial tracking.'],
-    'inv-managers': ['Warehouse Managers', 'Accounts that hold the Warehouse Manager role.'],
-    'inv-access': ['User warehouse access', 'Which warehouses each person can work in, and what they may do.'],
-    'inv-stock': ['Warehouse stock', 'What each warehouse holds, and every stock movement.'],
+    'inv-warehouses': ['Warehouses', 'Create warehouses, choose which ones hold stock, and set the connections stock can move along.', 'المستودعات', 'أنشئ المستودعات، وحدّد أيها يحتفظ بالمخزون، واضبط المسارات التي ينتقل عبرها المخزون.'],
+    'inv-products': ['Items', 'The items that can be stocked, with their unit and serial tracking.', 'الأصناف', 'الأصناف التي يمكن تخزينها، مع وحدتها وتتبعها بالأرقام التسلسلية.'],
+    'inv-managers': ['Warehouse Managers', 'Accounts that hold the Warehouse Manager role.', 'مديرو المستودعات', 'الحسابات التي تحمل دور مدير المستودع.'],
+    'inv-access': ['User warehouse access', 'Which warehouses each person can work in, and what they may do.', 'وصول المستخدمين إلى المستودعات', 'المستودعات التي يعمل فيها كل شخص، وما يُسمح له بفعله.'],
+    'inv-stock': ['Warehouse stock', 'What each warehouse holds, and every stock movement.', 'مخزون المستودع', 'ما يحتفظ به كل مستودع، وكل حركة مخزون.'],
     'inv-docs': ['GRN, GIN and transfers', 'Goods received, goods issued, stock requests and transfers.'],
     'inv-grn': ['Goods receipt (GRN)', 'Goods received into a warehouse. Stock goes up when a second person has approved it and it is posted.'],
     'inv-gin': ['Goods issue (GIN)', 'Stock leaves a warehouse with a goods issue note.'],
@@ -101,16 +116,23 @@
     'inv-st': ['Stock transfers', 'Move stock from one warehouse to another, through transit.'],
     'inv-dn': ['Delivery notes', 'Created automatically when an external GIN is posted.'],
     'inv-recon': ['Pending reconciliation', 'Installations whose stock could not be deducted automatically.'],
-    'inv-settings': ['Inventory settings', 'Module state, and the audit log of every change.']
+    'inv-settings': ['Inventory settings', 'Module state, and the audit log of every change.', 'إعدادات المخزون', 'حالة الوحدة وسجل التدقيق لكل تغيير.']
   };
-  function top(key, tiles, acts) { const x = TITLES[key] || ['Inventory', '']; return UI.pageHead({ h: x[0], p: x[1], acts }) + banner() + (tiles ? UI.tiles(tiles) : ''); }
+  function top(key, tiles, acts) { const x = TITLES[key] || ['Inventory', '']; return UI.pageHead({ h: UI.t(x[0], x[2] || x[0]), p: UI.t(x[1], x[3] || x[1]), acts }) + banner() + (tiles ? UI.tiles(tiles) : ''); }
   const panelEl = name => document.getElementById('panel-' + name);
+  const T = UI.t;
+  const searchBox = (id, v, ph) => `<label><span class="sr">Search</span><input class="inp" type="search" id="${id}" value="${esc(v)}" placeholder="${esc(ph)}" style="width:210px;max-width:100%;"></label>`;
+  const infoNote = html => `<div class="cb" style="padding-bottom:0">${UI.note('blue', 'info', html)}</div>`;
 
   function head(title, rightHtml) { return UI.ch(title, rightHtml || ''); }
   const tableWrap = html => `<div class="tw">${html}</div>`;
 
   // ---------- 1. Warehouses -----------------------------------------------------
-  const W = { rows: [], routes: [], q: '', view: (() => { try { return sessionStorage.getItem('inv-wh-view') === 'list' ? 'list' : 'tree'; } catch (e) { return 'tree'; } })(), sel: null, tab: 'stock', det: null };
+  // Layout of the standalone Warehouses page: title row with Tree / List and the add button, filter pills with search, one card.
+  // Warehouses are generic (no Main / Sub / Van type, no parent), so there is no Type or "Belongs to" column.
+  const W = { rows: [], routes: [], q: '', f: 'all', view: (() => { try { return sessionStorage.getItem('inv-wh-view') === 'list' ? 'list' : 'tree'; } catch (e) { return 'tree'; } })(), sel: null, tab: 'stock', det: null };
+  const whStatus = w => (w.is_active ? UI.chip('green', 'Active') : UI.chip('', 'Inactive'));
+  const whStock = w => (w.stock_enabled ? UI.chip('blue', 'Enabled') : UI.chip('', 'Off'));
   async function showWarehouses() {
     const el = panelEl('inv-warehouses');
     el.innerHTML = '<div class="card"><div style="padding:24px;color:var(--muted);">Loading…</div></div>';
@@ -121,36 +143,40 @@
     const el = panelEl('inv-warehouses');
     const master = isMaster();
     const q = W.q.trim().toLowerCase();
-    const rows = W.rows.filter(w => !q || (w.name + ' ' + (w.code || '')).toLowerCase().includes(q));
-    const acts = `<div class="seg" role="group" aria-label="View"><button type="button" data-view="tree" aria-pressed="${W.view === 'tree'}">Tree</button><button type="button" data-view="list" aria-pressed="${W.view === 'list'}">List</button></div>` + (master && W.view === 'tree' ? '<button class="btn p" id="inv-wh-new">' + UI.ic('plus', 's') + 'New warehouse</button>' : '');
-    el.innerHTML = top('inv-warehouses', [{ l: 'Warehouses', v: W.rows.length, s: 'visible to you', i: 'building-2' }, { l: 'Active', v: W.rows.filter(w => w.is_active).length, s: 'in use', i: 'circle-check' }, { l: 'Stock handling on', v: W.rows.filter(w => w.stock_enabled).length, s: 'hold stock', i: 'package-check' }, { l: 'Connections on', v: W.routes.filter(r => r.enabled).length, s: 'of ' + W.routes.length, i: 'cable' }], acts) + (W.view === 'tree' ? treeHtml(rows) : `<div class="card">${head('Warehouses', master ? '<button class="btn p sm" id="inv-wh-new">+ New warehouse</button>' : '')}
-      <div style="padding:16px 24px 0;">
-        <div class="filter-bar" style="margin-bottom:12px;"><input id="inv-wh-q" placeholder="Search warehouses" value="${esc(W.q)}" style="min-width:220px;"></div>
-      </div>
-      ${rows.length ? tableWrap(`<table><thead><tr><th>Name</th><th>Code</th><th>Status</th><th>Stock handling</th><th>Managers</th><th></th></tr></thead><tbody>${rows.map(w => `<tr>
-        <td><b>${esc(w.name)}</b></td><td>${esc(w.code || '')}</td>
-        <td>${w.is_active ? badge('Active', 'status-completed') : badge('Inactive', 'status-cancelled')}</td>
-        <td>${w.stock_enabled ? badge('Enabled', 'status-installed') : badge('Off', 'status-pending')}</td>
-        <td>${esc(w.assignments)}</td>
-        <td style="white-space:nowrap;text-align:right;">
+    const bySearch = w => !q || (w.name + ' ' + (w.code || '')).toLowerCase().includes(q);
+    const cnt = { all: W.rows.length, stock: W.rows.filter(w => w.is_active && w.stock_enabled).length, nostock: W.rows.filter(w => w.is_active && !w.stock_enabled).length, inactive: W.rows.filter(w => !w.is_active).length };
+    const byPill = w => W.f === 'all' || (W.f === 'inactive' ? !w.is_active : w.is_active && (W.f === 'stock' ? w.stock_enabled : !w.stock_enabled));
+    const acts = `<div class="seg" role="group" aria-label="View"><button type="button" data-view="tree" aria-pressed="${W.view === 'tree'}">Tree</button><button type="button" data-view="list" aria-pressed="${W.view === 'list'}">List</button></div>` + (master ? '<button class="btn p" id="inv-wh-new">' + UI.ic('plus', 's') + 'Add warehouse</button>' : '');
+    let main;
+    if (W.view === 'tree') main = treeHtml(W.rows.filter(bySearch));
+    else {
+      const rows = W.rows.filter(w => byPill(w) && bySearch(w));
+      main = UI.pills(W.f, [['all', T('All', 'الكل'), cnt.all], ['stock', T('Holds stock', 'يحتفظ بالمخزون'), cnt.stock], ['nostock', T('No stock handling', 'بلا تعامل مع المخزون'), cnt.nostock], ['inactive', T('Inactive', 'غير نشط'), cnt.inactive]], searchBox('inv-wh-q', W.q, T('Name or code', 'الاسم أو الرمز')))
+        + `<section class="card">${rows.length ? tableWrap(`<table><thead><tr><th>Warehouse</th><th class="num">People</th><th>Status</th><th>Stock handling</th><th></th></tr></thead><tbody>${rows.map(w => `<tr>
+        <td><b class="b">${esc(w.name)}</b>${w.code ? `<br><span class="small muted n" dir="ltr">${esc(w.code)}</span>` : ''}</td>
+        <td class="num">${esc(w.assignments)}</td>
+        <td>${whStatus(w)}</td><td>${whStock(w)}</td>
+        <td style="white-space:nowrap;text-align:end;">
           <button class="btn q sm" data-act="view" data-id="${w.id}">View</button>
           ${master ? `<button class="btn q sm" data-act="edit" data-id="${w.id}">Edit</button>
           <button class="btn q sm" data-act="stock" data-id="${w.id}">${w.stock_enabled ? 'Stock off' : 'Stock on'}</button>
           <button class="btn ${w.is_active ? 'd' : ''} sm" data-act="active" data-id="${w.id}">${w.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}
-        </td></tr>`).join('')}</tbody></table>`) : empty(W.rows.length ? 'No warehouse matches your search.' : 'No warehouses are visible to you.')}
-    </div>`) + `
-    <div class="card" style="margin-top:20px;" id="inv-routes-card">${head('Transfer connections', master ? '<button class="btn p sm" id="inv-rt-new">+ New connection</button>' : '')}
-      <div style="padding:12px 24px;font-size:13px;color:var(--muted);">A Stock Request or Stock Transfer can only run from one warehouse to another along a connection that is <b>switched on</b> here. A connection works in one direction only (sender → receiver). Receiving stock that is already in transit is never blocked. No connection exists until the Master Admin creates it.</div>
+        </td></tr>`).join('')}</tbody></table>`) : empty(W.rows.length ? T('No warehouse matches.', 'لا يوجد مستودع مطابق.') : T('No warehouses are visible to you.', 'لا توجد مستودعات ظاهرة لك.'))}</section>`;
+    }
+    el.innerHTML = top('inv-warehouses', null, acts) + main + `
+    <section class="card" id="inv-routes-card">${UI.ch(T('Transfer connections', 'مسارات التحويل'), master ? '<button class="btn p sm" id="inv-rt-new">' + UI.ic('plus', 's') + 'New connection</button>' : '')}
+      ${infoNote(T('A Stock Request or Stock Transfer can only run from one warehouse to another along a connection that is <b>switched on</b> here. A connection works in one direction only (sender → receiver). Receiving stock that is already in transit is never blocked. No connection exists until the Master Admin creates it.', 'لا يعمل طلب المخزون أو تحويله إلا من مستودع إلى آخر عبر مسار <b>مفعّل</b> هنا. المسار باتجاه واحد فقط (المرسل ← المستلم). استلام مخزون في الطريق لا يُمنع أبداً. لا يوجد مسار حتى ينشئه المشرف العام.'))}
       ${W.routes.length ? tableWrap(`<table><thead><tr><th>From (sends)</th><th>To (receives)</th><th>Status</th><th>Reason</th>${master ? '<th></th>' : ''}</tr></thead><tbody>${W.routes.map(r => `<tr>
-        <td><b>${esc(r.from_name)}</b></td><td><b>${esc(r.to_name)}</b></td><td>${r.enabled ? badge('On', 'status-completed') : badge('Off', 'status-cancelled')}</td><td style="font-size:12px;">${esc(r.reason || '')}</td>
-        ${master ? `<td style="text-align:right;white-space:nowrap;"><button class="btn ${r.enabled ? 'd' : ''} sm" data-rt="${esc(r.id)}">${r.enabled ? 'Switch off' : 'Switch on'}</button></td>` : ''}</tr>`).join('')}</tbody></table>`) : empty('No transfer connections have been set up yet.')}
-    </div>`;
+        <td><b class="b">${esc(r.from_name)}</b></td><td><b class="b">${esc(r.to_name)}</b></td><td>${r.enabled ? UI.chip('green', 'On') : UI.chip('', 'Off')}</td><td class="small">${esc(r.reason || '')}</td>
+        ${master ? `<td style="text-align:end;white-space:nowrap;"><button class="btn ${r.enabled ? 'd' : ''} sm" data-rt="${esc(r.id)}">${r.enabled ? 'Switch off' : 'Switch on'}</button></td>` : ''}</tr>`).join('')}</tbody></table>`) : empty(T('No transfer connections have been set up yet.', 'لم يُنشأ أي مسار تحويل بعد.'))}
+    </section>`;
     el.querySelector('#inv-wh-q').oninput = e => { W.q = e.target.value; const pos = e.target.selectionStart; renderWarehouses(); const i = el.querySelector('#inv-wh-q'); i.focus(); i.setSelectionRange(pos, pos); };
+    el.querySelectorAll('[data-pill]').forEach(b => b.onclick = () => { W.f = b.dataset.pill; renderWarehouses(); });
     const nw = el.querySelector('#inv-wh-new'); if (nw) nw.onclick = () => warehouseForm(null);
     const rn = el.querySelector('#inv-rt-new'); if (rn) rn.onclick = () => routeForm();
     el.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => {
       const r = W.routes.find(x => String(x.id) === b.dataset.rt); if (!r) return; const to = !r.enabled;
-      dialog({ title: `${to ? 'Switch on' : 'Switch off'}: ${r.from_name} → ${r.to_name}`, okLabel: to ? 'Switch on' : 'Switch off',
+      dialog({ title: T(`${to ? 'Switch on' : 'Switch off'}: ${r.from_name} → ${r.to_name}`, `${to ? 'تشغيل' : 'إيقاف'}: ${r.from_name} ← ${r.to_name}`), okLabel: to ? 'Switch on' : 'Switch off',
         body: `<p style="font-size:14px;margin-bottom:14px;">${to ? 'Transfers and requests can run along this connection again.' : 'New transfers and requests along this connection are refused, and approved ones cannot be dispatched until it is switched on again. Stock already in transit can still be received.'}</p>` + reasonField(),
         onOk: async (root) => { await rpc('inv_set_route', { p_from: r.from_warehouse_id, p_to: r.to_warehouse_id, p_enabled: to, p_reason: needReason(root) }); showToast('Connection ' + (to ? 'switched on' : 'switched off'), 'success'); await showWarehouses(); } });
     });
@@ -171,8 +197,8 @@
   // Master / detail layout of the standalone Warehouses page: the list on the left, the selected warehouse on the right.
   function treeHtml(rows) {
     if (!W.sel || !W.rows.some(w => String(w.id) === String(W.sel))) W.sel = (rows[0] || W.rows[0] || {}).id;
-    const items = rows.map(w => `<button type="button" class="k" data-wh="${esc(w.id)}" aria-pressed="${String(w.id) === String(W.sel)}">${UI.ic('warehouse', 's')}<span><span class="b">${esc(w.name)}</span><br><span class="small muted">${w.is_active ? esc(w.code || (w.stock_enabled ? 'Stock handling on' : 'Stock handling off')) : 'Inactive'}</span></span>${Number(w.assignments) ? `<span class="cnt">${esc(w.assignments)}</span>` : ''}</button>`).join('');
-    return `<div class="grid g2r"><nav class="card tree" style="padding:10px;align-self:start;max-height:74vh;overflow:auto;" aria-label="Warehouses"><div style="padding:0 2px 8px;"><input id="inv-wh-q" class="inp" type="search" placeholder="Search warehouses" value="${esc(W.q)}" style="width:100%;"></div>${items || empty('No warehouse matches your search.')}</nav><div class="stack" id="inv-wh-detail">${W.rows.length ? '' : `<div class="card">${empty('No warehouses are visible to you.')}</div>`}</div></div>`;
+    const items = rows.map(w => `<button type="button" class="k" data-wh="${esc(w.id)}" aria-pressed="${String(w.id) === String(W.sel)}"><span class="mini"><i style="height:${w.stock_enabled && w.is_active ? 100 : 0}%;opacity:.35"></i></span><span><span class="b">${esc(w.name)}</span><br><span class="small muted">${w.is_active ? (w.code ? `<span class="n" dir="ltr">${esc(w.code)}</span>` : esc(w.stock_enabled ? 'Stock handling on' : 'Stock handling off')) : 'Inactive'}</span></span>${Number(w.assignments) ? `<span class="cnt">${esc(w.assignments)}</span>` : ''}</button>`).join('');
+    return `<div class="grid g2r"><nav class="card tree" style="padding:10px;align-self:start;max-height:74vh;overflow:auto;" aria-label="Warehouses"><div style="padding:0 2px 8px;"><input id="inv-wh-q" class="inp" type="search" placeholder="${esc(T('Search warehouses', 'ابحث في المستودعات'))}" value="${esc(W.q)}" style="width:100%;"></div>${items || empty(T('No warehouse matches.', 'لا يوجد مستودع مطابق.'))}</nav><div class="stack" id="inv-wh-detail">${W.rows.length ? '' : `<div class="card">${empty(T('No warehouses are visible to you.', 'لا توجد مستودعات ظاهرة لك.'))}</div>`}</div></div>`;
   }
   async function loadWhDetail() {
     const box = panelEl('inv-warehouses').querySelector('#inv-wh-detail'); if (!box || W.sel == null) return;
@@ -180,7 +206,7 @@
     box.innerHTML = '<div class="card"><div class="cb" style="padding:20px;"><span class="muted">Loading…</span></div></div>';
     let d, stock = null, serr = '';
     try { d = await rpc('inv_warehouse_detail', { p_id: id }); } catch (e) { box.innerHTML = `<div class="card">${empty(e.message)}</div>`; return; }
-    try { stock = (await rpc('inv_stock', { p_warehouse_id: parseInt(id, 10) })) || []; } catch (e) { serr = e.hint === 'module_off' || /off/i.test(e.message) ? 'Stock is not available while the inventory module is off.' : e.message; }
+    try { stock = (await rpc('inv_stock', { p_warehouse_id: parseInt(id, 10) })) || []; } catch (e) { serr = e.hint === 'module_off' || /off/i.test(e.message) ? T('Stock is not available while the inventory module is off.', 'المخزون غير متاح أثناء توقف وحدة المخزون.') : e.message; }
     if (String(id) !== String(W.sel)) return;
     W.det = { d, stock, serr }; renderWhDetail();
   }
@@ -192,21 +218,21 @@
     const tabs = [['stock', 'Stock'], ['people', 'People'], ['details', 'Details']];
     let body;
     if (W.tab === 'people') {
-      const who = a => a.user ? `<b class="b">${esc(a.user.name || a.user.email)}</b><br><span class="small muted">${esc(a.user.email || '')}</span>` : esc(a.user_id);
-      body = `<div class="ch"><h2>People assigned to this warehouse</h2></div>` + ((d.assignments || []).length ? tableWrap(`<table><thead><tr><th>User</th><th>Since</th><th>Status</th><th>Reason</th></tr></thead><tbody>${d.assignments.map(a => `<tr><td>${who(a)}</td><td class="small">${esc(fmtDate(a.assigned_at))}</td><td>${a.ended_at ? UI.chip('', 'Ended ' + fmtDate(a.ended_at)) : UI.chip('green', 'Current')}</td><td class="small">${esc(a.reason || '')}</td></tr>`).join('')}</tbody></table>`) : empty('Nobody is assigned to this warehouse.'));
+      const who = a => a.user ? `<b class="b">${esc(a.user.name || a.user.email)}</b><br><span class="small muted" dir="ltr">${esc(a.user.email || '')}</span>` : esc(a.user_id);
+      body = `<div class="ch"><h2>People assigned to this warehouse</h2></div>` + ((d.assignments || []).length ? tableWrap(`<table><thead><tr><th>User</th><th>Since</th><th>Status</th><th>Reason</th></tr></thead><tbody>${d.assignments.map(a => `<tr><td>${who(a)}</td><td class="small">${esc(fmtDate(a.assigned_at))}</td><td>${a.ended_at ? UI.chip('', T('Ended ' + fmtDate(a.ended_at), 'انتهى ' + fmtDate(a.ended_at))) : UI.chip('green', 'Current')}</td><td class="small">${esc(a.reason || '')}</td></tr>`).join('')}</tbody></table>`) : empty(T('Nobody is assigned to this warehouse.', 'لم يُخصص أحد لهذا المستودع.')));
     } else if (W.tab === 'details') {
       body = `<div class="ch"><h2>Details</h2></div><div class="cb"><dl class="dl"><dt>Code</dt><dd>${esc(w.code || '—')}</dd><dt>Status</dt><dd>${w.is_active ? 'Active' : 'Inactive'}</dd><dt>Stock handling</dt><dd>${w.stock_enabled ? 'Enabled' : 'Off'}</dd><dt>Created</dt><dd>${esc(fmtDate(w.created_at))}</dd><dt>Stock history</dt><dd>${w.has_history ? 'Has stock history (cannot be deleted)' : 'None'}</dd></dl></div>`;
     } else {
-      body = `<div class="ch"><h2>Stock at this warehouse</h2>${stock ? `<p>${stock.length} line${stock.length === 1 ? '' : 's'}</p>` : ''}</div>` + (serr ? `<div class="cb" style="padding:16px 20px;">${UI.note('blue', 'info', esc(serr))}</div>` : stock.length ? tableWrap(`<table><thead><tr><th>Item</th><th>SKU</th><th>Bucket</th><th class="num">Quantity</th></tr></thead><tbody>${stock.map(r => `<tr><td><b class="b">${esc(r.item)}</b></td><td class="small muted">${esc(r.sku)}</td><td>${r.bucket === 'in_transit' ? UI.chip('blue', 'In transit') : UI.chip('green', 'Available')}</td><td class="num">${esc(num(r.on_hand))}</td></tr>`).join('')}</tbody></table>`) : empty('No stock recorded at this warehouse.'));
+      body = `<div class="ch"><h2>Stock at this warehouse</h2>${stock ? `<p>${T(`${stock.length} line${stock.length === 1 ? '' : 's'}`, `${stock.length} سطر`)}</p>` : ''}</div>` + (serr ? `<div class="cb" style="padding:16px 20px;">${UI.note('blue', 'info', esc(serr))}</div>` : stock.length ? tableWrap(`<table><thead><tr><th>Item</th><th>SKU</th><th>Bucket</th><th class="num">Quantity</th></tr></thead><tbody>${stock.map(r => `<tr><td><b class="b">${esc(r.item)}</b></td><td class="small muted">${esc(r.sku)}</td><td>${r.bucket === 'in_transit' ? UI.chip('blue', 'In transit') : UI.chip('green', 'Available')}</td><td class="num">${esc(num(r.on_hand))}</td></tr>`).join('')}</tbody></table>`) : empty(T('No stock recorded at this warehouse.', 'لا يوجد مخزون مسجل في هذا المستودع.')));
     }
-    box.innerHTML = `<section class="card"><div class="ch" style="align-items:flex-start;"><div><h2 style="font-size:19px;">${esc(w.name)} ${w.is_active ? '' : UI.chip('', 'Inactive')}</h2><p>${esc(w.code || '')}${w.code ? ', ' : ''}${w.stock_enabled ? 'stock handling on' : 'stock handling off'}</p></div><div class="x">${master ? `<button class="btn sm" data-act="edit" data-id="${esc(w.id)}">${UI.ic('pencil', 's')}Edit</button><button class="btn sm" data-act="stock" data-id="${esc(w.id)}">${w.stock_enabled ? 'Stock off' : 'Stock on'}</button><button class="btn sm ${w.is_active ? 'd' : ''}" data-act="active" data-id="${esc(w.id)}">${w.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}</div></div><dl class="strip">${fig('People assigned', esc(people))}${fig('Available', esc(num(st.available)))}${fig('In transit', esc(num(st.in_transit)))}${fig('Stock lines', esc(st.lines || 0))}</dl><div class="cb" style="padding-top:10px;"><div class="seg sm" role="group">${tabs.map(x => `<button type="button" data-tab="${x[0]}" aria-pressed="${W.tab === x[0]}">${x[1]}</button>`).join('')}</div></div></section><section class="card">${body}</section>`;
+    box.innerHTML = `<section class="card"><div class="ch" style="align-items:flex-start;"><div><h2 style="font-size:19px;">${esc(w.name)} ${w.is_active ? '' : UI.chip('', 'Inactive')}</h2><p>${esc(w.code || '')}${w.code ? T(', ', '، ') : ''}${T(w.stock_enabled ? 'stock handling on' : 'stock handling off', w.stock_enabled ? 'التعامل مع المخزون مفعّل' : 'التعامل مع المخزون متوقف')}</p></div><div class="x">${master ? `<button class="btn sm" data-act="edit" data-id="${esc(w.id)}">${UI.ic('pencil', 's')}Edit</button><button class="btn sm" data-act="stock" data-id="${esc(w.id)}">${w.stock_enabled ? 'Stock off' : 'Stock on'}</button><button class="btn sm ${w.is_active ? 'd' : ''}" data-act="active" data-id="${esc(w.id)}">${w.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}</div></div><dl class="strip">${fig('People assigned', esc(people))}${fig('Available', esc(num(st.available)))}${fig('In transit', esc(num(st.in_transit)))}${fig('Stock lines', esc(st.lines || 0))}</dl><div class="cb" style="padding-top:10px;"><div class="seg sm" role="group">${tabs.map(x => `<button type="button" data-tab="${x[0]}" aria-pressed="${W.tab === x[0]}">${x[1]}</button>`).join('')}</div></div></section><section class="card">${body}</section>`;
     wireActs(box);
     box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { W.tab = b.dataset.tab; renderWhDetail(); });
   }
   function routeForm() {
     const act = W.rows.filter(w => w.is_active && w.stock_enabled).map(w => ({ v: w.id, t: w.name }));
     dialog({ title: 'New transfer connection', okLabel: 'Switch on',
-      body: (act.length < 2 ? '<div style="font-size:13px;color:#9A3412;margin-bottom:12px;">At least two active, stock-enabled warehouses are needed.</div>' : '')
+      body: (act.length < 2 ? `<div style="font-size:13px;color:#9A3412;margin-bottom:12px;">${T('At least two active, stock-enabled warehouses are needed.', 'يلزم مستودعان نشطان على الأقل يتعاملان مع المخزون.')}</div>` : '')
         + field('From (sends the stock)', `<select class="sel" id="inv-r-from">${opts(act, '')}</select>`)
         + field('To (receives the stock)', `<select class="sel" id="inv-r-to">${opts(act, act[1] ? act[1].v : '')}</select>`, 'One direction only. Create the opposite connection separately if stock may also move back.')
         + reasonField(),
@@ -215,10 +241,10 @@
   function warehouseForm(w) {
     const editing = !!w;
     dialog({
-      title: editing ? `Edit warehouse — ${w.name}` : 'New warehouse', okLabel: editing ? 'Save changes' : 'Create warehouse',
+      title: editing ? T(`Edit warehouse — ${w.name}`, `تعديل المستودع — ${w.name}`) : 'New warehouse', okLabel: editing ? 'Save changes' : 'Create warehouse',
       body: field('Name', `<input class="inp" id="inv-f-name" maxlength="60" value="${esc(w ? w.name : '')}">`, 'The name is also what the invoice warehouse list shows. Old invoices keep the name they were saved with.')
         + field('Code (optional)', `<input class="inp" id="inv-f-code" maxlength="20" value="${esc(w ? (w.code || '') : '')}">`)
-        + (editing ? '' : field('Stock handling', '<label style="text-transform:none;font-weight:500;"><input type="checkbox" id="inv-f-stock"> Enable stock handling</label>'))
+        + (editing ? '' : field('Stock handling', `<label style="text-transform:none;font-weight:500;"><input type="checkbox" id="inv-f-stock"> ${T('Enable stock handling', 'تفعيل التعامل مع المخزون')}</label>`))
         + reasonField(),
       onOk: async (root) => {
         const reason = needReason(root);
@@ -232,7 +258,7 @@
   function toggleActive(w) {
     const to = !w.is_active;
     dialog({
-      title: `${to ? 'Activate' : 'Deactivate'} ${w.name}`, okLabel: to ? 'Activate' : 'Deactivate',
+      title: T(`${to ? 'Activate' : 'Deactivate'} ${w.name}`, `${to ? 'تفعيل' : 'إيقاف'} ${w.name}`), okLabel: to ? 'Activate' : 'Deactivate',
       body: `<p style="font-size:14px;margin-bottom:14px;">${to ? 'The warehouse becomes usable again.' : 'Deactivating also switches stock handling off. A warehouse that still holds stock (or units in transit), or has open documents, cannot be deactivated. Nothing is deleted and history is kept.'}</p>` + reasonField(),
       onOk: async (root) => { await rpc('inv_set_warehouse_active', { p_id: w.id, p_active: to, p_reason: needReason(root) }); showToast('Warehouse ' + (to ? 'activated' : 'deactivated'), 'success'); await showWarehouses(); }
     });
@@ -240,7 +266,7 @@
   function toggleStock(w) {
     const to = !w.stock_enabled;
     dialog({
-      title: `Stock handling — ${w.name}`, okLabel: to ? 'Enable' : 'Disable',
+      title: T(`Stock handling — ${w.name}`, `التعامل مع المخزون — ${w.name}`), okLabel: to ? 'Enable' : 'Disable',
       body: `<p style="font-size:14px;margin-bottom:14px;">${to ? 'Enable stock handling for this warehouse. It must be active.' : 'Disable stock handling. Not possible while the warehouse holds stock.'}</p>` + reasonField(),
       onOk: async (root) => { await rpc('inv_set_warehouse_stock', { p_id: w.id, p_enabled: to, p_reason: needReason(root) }); showToast('Stock handling ' + (to ? 'enabled' : 'disabled'), 'success'); await showWarehouses(); }
     });
@@ -249,39 +275,47 @@
     let d;
     try { d = await rpc('inv_warehouse_detail', { p_id: id }); } catch (e) { toastErr(e); return; }
     const w = d.warehouse, st = d.stock || {};
-    const who = a => a.user ? `${esc(a.user.name || a.user.email)}<div style="font-size:12px;color:var(--muted);">${esc(a.user.email || '')}</div>` : esc(a.user_id);
+    const who = a => a.user ? `<b class="b">${esc(a.user.name || a.user.email)}</b><div class="small muted" dir="ltr">${esc(a.user.email || '')}</div>` : esc(a.user_id);
     dialog({
-      title: w.name, wide: true, noFooter: true,
-      body: `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px;font-size:13px;">
-        <div><div style="color:var(--muted)">Code</div><b>${esc(w.code || '—')}</b></div>
-        <div><div style="color:var(--muted)">Status</div><b>${w.is_active ? 'Active' : 'Inactive'}</b></div>
-        <div><div style="color:var(--muted)">Stock handling</div><b>${w.stock_enabled ? 'Enabled' : 'Off'}</b></div>
-        <div><div style="color:var(--muted)">Created</div><b>${esc(fmtDate(w.created_at))}</b></div></div>
-        <div style="font-size:13px;margin-bottom:16px;"><b>Stock:</b> ${esc(st.lines || 0)} line(s) · available ${esc(num(st.available))} · in transit ${esc(num(st.in_transit))}${w.has_history ? ' · has stock history (cannot be deleted)' : ''}</div>
-        <div style="font-weight:600;margin-bottom:6px;">People assigned to this warehouse</div>
-        ${(d.assignments || []).length ? tableWrap(`<table><thead><tr><th>User</th><th>Since</th><th>Status</th><th>Reason</th></tr></thead><tbody>${d.assignments.map(a => `<tr><td>${who(a)}</td><td>${esc(fmtDate(a.assigned_at))}</td><td>${a.ended_at ? badge('Ended ' + fmtDate(a.ended_at), 'status-cancelled') : badge('Active', 'status-completed')}</td><td style="font-size:12px;">${esc(a.reason || '')}${a.end_reason ? '<br>Ended: ' + esc(a.end_reason) : ''}</td></tr>`).join('')}</tbody></table>`) : '<div style="font-size:13px;color:var(--muted);">Nobody is assigned.</div>'}`
+      title: w.name, wide: true, noFooter: true, drawer: true,
+      body: `<dl class="strip" style="margin:0 0 16px;"><div><dt>Code</dt><dd><b>${esc(w.code || '—')}</b></dd></div><div><dt>Status</dt><dd>${whStatus(w)}</dd></div><div><dt>Stock handling</dt><dd>${whStock(w)}</dd></div><div><dt>Created</dt><dd><b>${esc(fmtDate(w.created_at))}</b></dd></div></dl>
+        <p class="small muted" style="margin-bottom:16px;">${T(`${st.lines || 0} stock line(s) · available ${num(st.available)} · in transit ${num(st.in_transit)}${w.has_history ? ' · has stock history (cannot be deleted)' : ''}`, `${st.lines || 0} سطر مخزون · المتاح ${num(st.available)} · في الطريق ${num(st.in_transit)}${w.has_history ? ' · له سجل مخزون (لا يمكن حذفه)' : ''}`)}</p>
+        <div class="ch" style="padding:0 0 8px;"><h2>People assigned to this warehouse</h2></div>
+        ${(d.assignments || []).length ? tableWrap(`<table><thead><tr><th>User</th><th>Since</th><th>Status</th><th>Reason</th></tr></thead><tbody>${d.assignments.map(a => `<tr><td>${who(a)}</td><td class="small">${esc(fmtDate(a.assigned_at))}</td><td>${a.ended_at ? UI.chip('', T('Ended ' + fmtDate(a.ended_at), 'انتهى ' + fmtDate(a.ended_at))) : UI.chip('green', 'Active')}</td><td class="small">${esc(a.reason || '')}${a.end_reason ? '<br>' + esc(T('Ended: ', 'سبب الإنهاء: ') + a.end_reason) : ''}</td></tr>`).join('')}</tbody></table>`) : `<div class="small muted">${T('Nobody is assigned.', 'لم يُخصص أحد.')}</div>`}`
     });
   }
 
-  // ---------- 2. Product / item configuration ----------------------------------
+  // ---------- 2. Items (inventory item configuration) ---------------------------
+  const IT = { items: [], q: '', f: 'all' };
   async function showProducts() {
     const el = panelEl('inv-products');
     el.innerHTML = '<div class="card"><div style="padding:24px;color:var(--muted);">Loading…</div></div>';
-    let items;
-    try { items = await rpc('inv_list_items') || []; } catch (e) { el.innerHTML = `<div class="card"><div style="padding:24px;">${esc(e.message)}</div></div>`; return; }
-    const master = isMaster();
-    el.innerHTML = top('inv-products', [{ l: 'Items', v: items.length, s: 'configured', i: 'package' }, { l: 'Active', v: items.filter(i => i.is_active).length, s: 'in use', i: 'circle-check' }, { l: 'Serial tracked', v: items.filter(i => i.tracking === 'serial').length, s: 'one serial per unit', i: 'scan-line' }, { l: 'Stock handling on', v: items.filter(i => i.stock_enabled).length, s: 'hold stock', i: 'package-check' }]) + `<div class="card">${head('Inventory items', master ? '<button class="btn p sm" id="inv-it-map">+ Map H2O product</button><button class="btn q sm" id="inv-it-other">+ Other item</button>' : '')}
-      <div style="padding:12px 24px;font-size:13px;color:var(--muted);">Items reuse the existing H2O product list — prices, warranty and invoicing stay in the Products page and are not copied here.</div>
-      ${items.length ? tableWrap(`<table><thead><tr><th>SKU</th><th>Name</th><th>H2O product</th><th>Type</th><th>Unit</th><th>Serial tracking</th><th>Stock</th><th>On hand</th><th>Status</th><th></th></tr></thead><tbody>${items.map(i => `<tr>
-        <td><b>${esc(i.sku)}</b></td><td>${esc(i.name)}</td><td>${esc(i.product_name || '—')}</td><td>${esc(ITEM_KIND[i.kind] || i.kind)}</td><td>${esc(i.unit)}</td>
-        <td>${i.tracking === 'serial' ? 'Serial' : 'None'}</td><td>${i.stock_enabled ? badge('Enabled', 'status-installed') : badge('Off', 'status-pending')}</td>
-        <td>${esc(num(i.on_hand))}</td><td>${i.is_active ? badge('Active', 'status-completed') : badge('Inactive', 'status-cancelled')}</td>
-        <td style="white-space:nowrap;text-align:right;">${master ? `<button class="btn q sm" data-edit="${esc(i.id)}">Edit</button>
-          <button class="btn ${i.is_active ? 'd' : ''} sm" data-active="${esc(i.id)}">${i.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}</td></tr>`).join('')}</tbody></table>`) : empty('No items are configured yet.' + (master ? ' Use “Map H2O product” to add one.' : ''))}
-    </div>`;
+    try { IT.items = await rpc('inv_list_items') || []; } catch (e) { el.innerHTML = `<div class="card"><div style="padding:24px;">${esc(e.message)}</div></div>`; return; }
+    renderItems();
+  }
+  function renderItems() {
+    const el = panelEl('inv-products'), master = isMaster(), items = IT.items;
+    const q = IT.q.trim().toLowerCase();
+    const live = i => i.is_active, has = i => Number(i.on_hand) > 0;
+    const cnt = { all: items.length, in: items.filter(i => live(i) && has(i)).length, out: items.filter(i => live(i) && !has(i)).length, off: items.filter(i => !live(i)).length };
+    const byPill = i => IT.f === 'all' || (IT.f === 'off' ? !live(i) : live(i) && (IT.f === 'in' ? has(i) : !has(i)));
+    const rows = items.filter(i => byPill(i) && (!q || (i.sku + ' ' + i.name + ' ' + (i.product_name || '')).toLowerCase().includes(q)));
+    const acts = master ? `<button class="btn p" id="inv-it-map" type="button">${UI.ic('plus', 's')}Map H2O product</button><button class="btn" id="inv-it-other" type="button">Other item</button>` : '';
+    el.innerHTML = top('inv-products', null, acts)
+      + `<p class="small muted" style="margin:0 0 4px;">${T('Items reuse the existing H2O product list. Prices, warranty and invoicing stay on the Products page and are not copied here.', 'تعيد الأصناف استخدام قائمة منتجات H2O الحالية. تبقى الأسعار والضمان والفوترة في صفحة المنتجات ولا تُنسخ هنا.')}</p>`
+      + UI.pills(IT.f, [['all', T('All', 'الكل'), cnt.all], ['in', T('In stock', 'في المخزون'), cnt.in], ['out', T('Out of stock', 'نفد المخزون'), cnt.out], ['off', T('Inactive', 'غير نشط'), cnt.off]], searchBox('inv-it-q', IT.q, T('Name, SKU or H2O product', 'الاسم أو الرمز أو منتج H2O')))
+      + `<section class="card">${rows.length ? tableWrap(`<table><thead><tr><th>Item</th><th>H2O product</th><th>Kind</th><th>Serial tracking</th><th>Stock handling</th><th class="num">On hand</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(i => `<tr>
+        <td><span class="prod"><span class="ph" aria-hidden="true">${UI.ic('package')}</span><span><b>${esc(i.name)}</b><small class="n" dir="ltr">${esc(i.sku)}</small></span></span></td>
+        <td>${i.product_name ? esc(i.product_name) : '<span class="muted">—</span>'}</td><td>${esc(ITEM_KIND[i.kind] || i.kind)}</td>
+        <td>${i.tracking === 'serial' ? 'Serial' : '<span class="muted">None</span>'}</td><td>${i.stock_enabled ? UI.chip('blue', 'Enabled') : UI.chip('', 'Off')}</td>
+        <td class="num"><span class="n" dir="ltr">${esc(num(i.on_hand))}</span> <span class="muted small">${esc(i.unit)}</span></td><td>${i.is_active ? UI.chip('green', 'Active') : UI.chip('', 'Inactive')}</td>
+        <td style="white-space:nowrap;text-align:end;">${master ? `<button class="btn q sm" data-edit="${esc(i.id)}">Edit</button>
+          <button class="btn ${i.is_active ? 'd' : ''} sm" data-active="${esc(i.id)}">${i.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}</td></tr>`).join('')}</tbody></table>`) : empty(items.length ? T('No item matches.', 'لا يوجد صنف مطابق.') : T('No items are configured yet.', 'لم تُضف أصناف بعد.') + (master ? T(' Use “Map H2O product” to add one.', ' استخدم «ربط منتج H2O» لإضافة صنف.') : ''))}</section>`;
     const byId = id => items.find(i => i.id === id);
     el.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => itemEdit(byId(b.dataset.edit)));
     el.querySelectorAll('[data-active]').forEach(b => b.onclick = () => itemActive(byId(b.dataset.active)));
+    el.querySelectorAll('[data-pill]').forEach(b => b.onclick = () => { IT.f = b.dataset.pill; renderItems(); });
+    el.querySelector('#inv-it-q').oninput = e => { IT.q = e.target.value; const pos = e.target.selectionStart; renderItems(); const i = el.querySelector('#inv-it-q'); i.focus(); i.setSelectionRange(pos, pos); };
     const m = el.querySelector('#inv-it-map'); if (m) m.onclick = itemMap;
     const o = el.querySelector('#inv-it-other'); if (o) o.onclick = itemOther;
   }
@@ -290,7 +324,7 @@
   async function itemMap() {
     let list;
     try { list = await rpc('inv_unmapped_products') || []; } catch (e) { toastErr(e); return; }
-    if (!list.length) { showToast('Every H2O product is already mapped.'); return; }
+    if (!list.length) { showToast(T('Every H2O product is already mapped.', 'كل منتجات H2O مربوطة بالفعل.')); return; }
     dialog({
       title: 'Map an H2O product', okLabel: 'Map product',
       body: field('H2O product', `<select class="sel" id="inv-i-prod">${opts(list.map(p => ({ v: p.id, t: p.name })), list[0].id)}</select>`)
@@ -324,8 +358,8 @@
   function itemEdit(i) {
     const lock = i.has_history ? ' disabled' : '';
     dialog({
-      title: `Edit item — ${i.sku}`, okLabel: 'Save changes',
-      body: (i.has_history ? '<div style="font-size:12px;color:var(--muted);margin-bottom:12px;">This item has stock history, so its SKU, unit and serial tracking are locked. The name can still change.</div>' : '')
+      title: T(`Edit item — ${i.sku}`, `تعديل الصنف — ${i.sku}`), okLabel: 'Save changes',
+      body: (i.has_history ? `<div style="font-size:12px;color:var(--muted);margin-bottom:12px;">${T('This item has stock history, so its SKU, unit and serial tracking are locked. The name can still change.', 'لهذا الصنف سجل مخزون، لذلك يُقفل رمزه ووحدته وتتبعه بالأرقام التسلسلية. يمكن تغيير الاسم فقط.')}</div>` : '')
         + field('Name', `<input class="inp" id="inv-i-name" maxlength="120" value="${esc(i.name)}">`)
         + field('SKU / inventory code', `<input class="inp" id="inv-i-sku" maxlength="40" value="${esc(i.sku)}"${lock}>`)
         + field('Unit', `<input class="inp" id="inv-i-unit" maxlength="20" value="${esc(i.unit)}"${lock}>`)
@@ -343,11 +377,12 @@
   }
   function itemActive(i) {
     const to = !i.is_active;
-    dialog({ title: `${to ? 'Activate' : 'Deactivate'} ${i.sku}`, okLabel: to ? 'Activate' : 'Deactivate', body: reasonField(),
+    dialog({ title: T(`${to ? 'Activate' : 'Deactivate'} ${i.sku}`, `${to ? 'تفعيل' : 'إيقاف'} ${i.sku}`), okLabel: to ? 'Activate' : 'Deactivate', body: reasonField(),
       onOk: async (root) => { await rpc('inv_set_item_active', { p_item_id: i.id, p_active: to, p_reason: needReason(root) }); showToast('Item ' + (to ? 'activated' : 'deactivated'), 'success'); await showProducts(); } });
   }
 
   // ---------- 3. Warehouse managers ---------------------------------------------
+  const MG = { f: 'people' };
   async function showManagers() {
     const el = panelEl('inv-managers');
     el.innerHTML = '<div class="card"><div style="padding:24px;color:var(--muted);">Loading…</div></div>';
@@ -356,22 +391,24 @@
     cands = cands || []; asg = asg || { roles: [], warehouses: [] };
     const activeRole = new Set((asg.roles || []).filter(r => !r.ended_at && r.role === 'warehouse_manager').map(r => r.user_id));
     const whCount = {}; (asg.warehouses || []).filter(a => !a.ended_at).forEach(a => { whCount[a.user_id] = (whCount[a.user_id] || 0) + 1; });
-    el.innerHTML = top('inv-managers', [{ l: 'Warehouse Managers', v: activeRole.size, s: 'hold the role', i: 'users' }, { l: 'Eligible accounts', v: cands.length, s: 'admin or staff', i: 'user-plus' }]) + `<div class="card">${head('Warehouse Managers')}
-      <div style="padding:12px 24px;font-size:13px;color:var(--muted);">Any active admin or staff account can be made a Warehouse Manager. The role alone gives no warehouse access: assign warehouses under “User Warehouse Access”. Technicians are not given inventory ownership.</div>
-      ${cands.length ? tableWrap(`<table><thead><tr><th>User</th><th>Account type</th><th>Warehouse Manager</th><th>Warehouses</th><th></th></tr></thead><tbody>${cands.map(c => { const on = activeRole.has(c.id); return `<tr>
-        <td><b>${esc(c.name || c.email)}</b><div style="font-size:12px;color:var(--muted);">${esc(c.email || '')}</div></td><td>${esc(c.type === 'admin' ? 'Admin' : 'Staff')}</td>
-        <td>${on ? badge('Active', 'status-completed') : badge('Not assigned', 'status-pending')}</td><td>${on ? esc(whCount[c.id] || 0) : '—'}</td>
-        <td style="text-align:right;"><button class="btn ${on ? 'd' : 'p'} sm" data-user="${esc(c.id)}" data-on="${on ? '1' : ''}">${on ? 'Remove role' : 'Make Warehouse Manager'}</button></td></tr>`; }).join('')}</tbody></table>`) : empty('No eligible admin or staff accounts found.')}
-    </div>
-    <div class="card" style="margin-top:20px;">${head('Role history')}
-      ${(asg.roles || []).length ? tableWrap(`<table><thead><tr><th>User</th><th>Assigned</th><th>By</th><th>Reason</th><th>Status</th></tr></thead><tbody>${asg.roles.map(r => `<tr>
-        <td>${esc(r.user ? (r.user.name || r.user.email) : r.user_id)}</td><td>${esc(fmtDate(r.assigned_at))}</td><td>${esc(r.assigned_by_user ? (r.assigned_by_user.name || r.assigned_by_user.email) : '')}</td><td style="font-size:12px;">${esc(r.reason || '')}</td>
-        <td>${r.ended_at ? badge('Ended ' + fmtDate(r.ended_at), 'status-cancelled') + `<div style="font-size:12px;color:var(--muted);">${esc(r.end_reason || '')}</div>` : badge('Active', 'status-completed')}</td></tr>`).join('')}</tbody></table>`) : empty('No role changes yet.')}
-    </div>`;
+    const roles = asg.roles || [];
+    const people = `<section class="card">${cands.length ? tableWrap(`<table><thead><tr><th>User</th><th>Account type</th><th>Warehouse Manager</th><th class="num">Warehouses</th><th></th></tr></thead><tbody>${cands.map(c => { const on = activeRole.has(c.id); return `<tr>
+        <td><b class="b">${esc(c.name || c.email)}</b><br><span class="small muted" dir="ltr">${esc(c.email || '')}</span></td><td>${c.type === 'admin' ? 'Admin' : 'Staff'}</td>
+        <td>${on ? UI.chip('green', 'Active') : UI.chip('', 'Not assigned')}</td><td class="num">${on ? esc(whCount[c.id] || 0) : '<span class="muted">—</span>'}</td>
+        <td style="text-align:end;white-space:nowrap;"><button class="btn ${on ? 'd' : 'p'} sm" data-user="${esc(c.id)}" data-on="${on ? '1' : ''}">${on ? 'Remove role' : 'Make Warehouse Manager'}</button></td></tr>`; }).join('')}</tbody></table>`) : empty(T('No eligible admin or staff accounts found.', 'لا توجد حسابات إدارية أو موظفين مؤهلة.'))}</section>`;
+    const history = `<section class="card">${UI.ch(T('Role history', 'سجل الأدوار'), '', T('Every role given or ended, with who did it and why', 'كل دور مُنح أو أُنهي، ومن فعل ذلك ولماذا'))}
+      ${roles.length ? tableWrap(`<table><thead><tr><th>User</th><th>Assigned</th><th>By</th><th>Reason</th><th>Status</th></tr></thead><tbody>${roles.map(r => `<tr>
+        <td><b class="b">${esc(r.user ? (r.user.name || r.user.email) : r.user_id)}</b></td><td class="small">${esc(fmtDate(r.assigned_at))}</td><td>${esc(r.assigned_by_user ? (r.assigned_by_user.name || r.assigned_by_user.email) : '')}</td><td class="small">${esc(r.reason || '')}</td>
+        <td>${r.ended_at ? UI.chip('', T('Ended ' + fmtDate(r.ended_at), 'انتهى ' + fmtDate(r.ended_at))) + `<div class="small muted">${esc(r.end_reason || '')}</div>` : UI.chip('green', 'Active')}</td></tr>`).join('')}</tbody></table>`) : empty(T('No role changes yet.', 'لا توجد تغييرات في الأدوار بعد.'))}</section>`;
+    el.innerHTML = top('inv-managers')
+      + `<div style="margin-bottom:12px;">${UI.note('blue', 'info', T('Any active admin or staff account can be made a Warehouse Manager. The role alone gives no warehouse access: assign warehouses under “User Warehouse Access”. Technicians are not given inventory ownership.', 'يمكن منح أي حساب إداري أو موظف نشط دور مدير المستودع. الدور وحده لا يمنح وصولاً إلى أي مستودع: خصّص المستودعات من «وصول المستخدمين إلى المستودعات». لا يُمنح الفنيون ملكية المخزون.'))}</div>`
+      + UI.pills(MG.f, [['people', T('People', 'الأشخاص'), cands.length], ['history', T('Role history', 'سجل الأدوار'), roles.length]], `<span class="small muted">${T(`${activeRole.size} hold the role`, `${activeRole.size} يحملون الدور`)}</span>`)
+      + (MG.f === 'people' ? people : history);
+    el.querySelectorAll('[data-pill]').forEach(b => b.onclick = () => { MG.f = b.dataset.pill; showManagers(); });
     el.querySelectorAll('[data-user]').forEach(b => b.onclick = () => {
       const c = cands.find(x => x.id === b.dataset.user); const on = !!b.dataset.on;
-      dialog({ title: `${on ? 'Remove Warehouse Manager role from' : 'Make Warehouse Manager:'} ${c.name || c.email}`, okLabel: on ? 'Remove role' : 'Assign role',
-        body: (on ? '<p style="font-size:14px;margin-bottom:14px;">Their warehouse assignments stay on record but stop working while they have no role.</p>' : '') + reasonField(),
+      dialog({ title: T(`${on ? 'Remove Warehouse Manager role from' : 'Make Warehouse Manager:'} ${c.name || c.email}`, `${on ? 'إزالة دور مدير المستودع من' : 'جعله مدير مستودع:'} ${c.name || c.email}`), okLabel: on ? 'Remove role' : 'Assign role',
+        body: (on ? `<p style="font-size:14px;margin-bottom:14px;">${T('Their warehouse assignments stay on record but stop working while they have no role.', 'تبقى تخصيصات مستودعاتهم مسجلة لكنها تتوقف عن العمل ما دام لا دور لديهم.')}</p>` : '') + reasonField(),
         onOk: async (root) => {
           const reason = needReason(root);
           if (on) await rpc('inv_end_role', { p_user: c.id, p_role: 'warehouse_manager', p_reason: reason });
@@ -390,29 +427,32 @@
     asg = asg || { roles: [], warehouses: [] }; rules = rules || []; whs = whs || []; ovr = ovr || [];
     const managers = (asg.roles || []).filter(r => !r.ended_at && r.role === 'warehouse_manager');
     const active = (asg.warehouses || []).filter(a => !a.ended_at), ended = (asg.warehouses || []).filter(a => a.ended_at);
-    const nm = a => esc(a.user ? (a.user.name || a.user.email) : a.user_id);
+    const nm = a => `<b class="b">${esc(a.user ? (a.user.name || a.user.email) : a.user_id)}</b>`;
     const mgr = rules.filter(r => r.role === 'warehouse_manager');
-    el.innerHTML = top('inv-access', [{ l: 'Warehouse Managers', v: managers.length, s: 'active', i: 'users' }, { l: 'Warehouse assignments', v: active.length, s: 'current', i: 'key-round' }]) + `<div class="card">${head('User warehouse access', managers.length ? '<button class="btn p sm" id="inv-ac-add">+ Assign warehouse</button>' : '')}
-      <div style="padding:12px 24px;font-size:13px;color:var(--muted);">A user can have many warehouses and a warehouse can have many users. ${managers.length ? '' : '<b>No Warehouse Managers yet</b> — assign the role first under “Warehouse Managers”.'}</div>
+    const liveOvr = ovr.filter(o => !o.ended_at);
+    const addBtn = (id, label) => managers.length ? `<button class="btn p sm" id="${id}">${UI.ic('plus', 's')}${label}</button>` : '';
+    el.innerHTML = top('inv-access', null, '') + `
+    <section class="card">${UI.ch(T('User warehouse access', 'وصول المستخدمين إلى المستودعات'), addBtn('inv-ac-add', 'Assign warehouse'), T('A user can have many warehouses and a warehouse can have many users.', 'يمكن أن يكون للمستخدم عدة مستودعات وللمستودع عدة مستخدمين.'))}
+      ${managers.length ? '' : infoNote(T('<b>No Warehouse Managers yet</b> — assign the role first under “Warehouse Managers”.', '<b>لا يوجد مديرو مستودعات بعد</b> — امنح الدور أولاً من «مديرو المستودعات».'))}
       ${active.length ? tableWrap(`<table><thead><tr><th>User</th><th>Warehouse</th><th>Since</th><th>Reason</th><th></th></tr></thead><tbody>${active.map(a => `<tr>
-        <td>${nm(a)}</td><td>${esc(a.warehouse_name)}</td><td>${esc(fmtDate(a.assigned_at))}</td><td style="font-size:12px;">${esc(a.reason || '')}</td>
-        <td style="text-align:right;"><button class="btn d sm" data-revoke="${esc(a.user_id)}" data-wh="${esc(a.warehouse_id)}">Revoke</button></td></tr>`).join('')}</tbody></table>`) : empty('No warehouse assignments.')}
-    </div>
-    <div class="card" style="margin-top:20px;">${head('What a Warehouse Manager may do')}
-      <div style="padding:12px 24px;font-size:13px;color:var(--muted);">These defaults are <b>proposed</b> and pending management confirmation. The Master Admin always has full access. “Fixed” rows cannot be changed. A document can never be approved by the person who created or submitted it, whatever these rules say.</div>
-      ${tableWrap(`<table><thead><tr><th>Action</th><th>Warehouse Manager</th></tr></thead><tbody>${mgr.map(r => `<tr><td>${esc(ACTION_LABEL[r.action] || r.action)}<div style="font-size:11px;color:var(--muted);">${esc(r.action)}</div></td>
-        <td>${r.configurable ? `<select class="sel" style="max-width:260px;padding:8px 10px;" data-rule="${esc(r.action)}" data-old="${esc(r.scope)}">${opts((r.allowed_scopes || []).map(s => ({ v: s, t: SCOPE_LABEL[s] || s })), r.scope)}</select>` : `${esc(SCOPE_LABEL[r.scope] || r.scope)} ${badge('Fixed', 'status-pending')}`}</td></tr>`).join('')}</tbody></table>`)}
-    </div>
-    <div class="card" style="margin-top:20px;">${head('Permissions for one person at one warehouse', managers.length ? '<button class="btn p sm" id="inv-ov-add">+ Add</button>' : '')}
-      <div style="padding:12px 24px;font-size:13px;color:var(--muted);">Refine the defaults above for ONE person at ONE warehouse and ONE action. <b>Deny</b> always wins. <b>Allow</b> adds an action the default does not give, and only works while the person is assigned to that warehouse. Fixed rules cannot be overridden, and nobody can ever approve a document they created or submitted.</div>
-      ${ovr.filter(o => !o.ended_at).length ? tableWrap(`<table><thead><tr><th>User</th><th>Warehouse</th><th>Action</th><th>Effect</th><th>Since</th><th>Reason</th><th></th></tr></thead><tbody>${ovr.filter(o => !o.ended_at).map(o => `<tr>
-        <td>${esc(o.user ? (o.user.name || o.user.email) : o.user_id)}</td><td>${esc(o.warehouse_name)}</td><td>${esc(ACTION_LABEL[o.action] || o.action)}</td>
-        <td>${o.effect === 'deny' ? badge('Deny', 'status-cancelled') : badge('Allow', 'status-completed')}</td><td>${esc(fmtDate(o.assigned_at))}</td><td style="font-size:12px;">${esc(o.reason || '')}</td>
-        <td style="text-align:right;"><button class="btn q sm" data-ov-clear="${esc(o.id)}">Back to default</button></td></tr>`).join('')}</tbody></table>`) : empty('No overrides: everybody follows the defaults above.')}
-    </div>
-    <div class="card" style="margin-top:20px;">${head('Assignment history')}
-      ${ended.length ? tableWrap(`<table><thead><tr><th>User</th><th>Warehouse</th><th>From</th><th>Ended</th><th>Reason ended</th></tr></thead><tbody>${ended.map(a => `<tr><td>${nm(a)}</td><td>${esc(a.warehouse_name)}</td><td>${esc(fmtDate(a.assigned_at))}</td><td>${esc(fmtDate(a.ended_at))}</td><td style="font-size:12px;">${esc(a.end_reason || '')}</td></tr>`).join('')}</tbody></table>`) : empty('No ended assignments.')}
-    </div>`;
+        <td>${nm(a)}</td><td>${esc(a.warehouse_name)}</td><td class="small">${esc(fmtDate(a.assigned_at))}</td><td class="small">${esc(a.reason || '')}</td>
+        <td style="text-align:end;"><button class="btn d sm" data-revoke="${esc(a.user_id)}" data-wh="${esc(a.warehouse_id)}">Revoke</button></td></tr>`).join('')}</tbody></table>`) : empty(T('No warehouse assignments.', 'لا توجد تخصيصات مستودعات.'))}
+    </section>
+    <section class="card">${UI.ch(T('What a Warehouse Manager may do', 'ما يُسمح لمدير المستودع بفعله'))}
+      ${infoNote(T('These defaults are <b>proposed</b> and pending management confirmation. The Master Admin always has full access. “Fixed” rows cannot be changed. A document can never be approved by the person who created or submitted it, whatever these rules say.', 'هذه الإعدادات الافتراضية <b>مقترحة</b> وبانتظار تأكيد الإدارة. للمشرف العام وصول كامل دائماً. الصفوف «الثابتة» لا تتغير. لا يمكن اعتماد مستند من الشخص الذي أنشأه أو أرسله مهما كانت هذه القواعد.'))}
+      ${tableWrap(`<table><thead><tr><th>Action</th><th>Warehouse Manager</th></tr></thead><tbody>${mgr.map(r => `<tr><td>${esc(ACTION_LABEL[r.action] || r.action)}<div class="small muted n" dir="ltr">${esc(r.action)}</div></td>
+        <td>${r.configurable ? `<select class="sel" style="max-width:260px;padding:8px 10px;" data-rule="${esc(r.action)}" data-old="${esc(r.scope)}">${opts((r.allowed_scopes || []).map(s => ({ v: s, t: SCOPE_LABEL[s] || s })), r.scope)}</select>` : `${esc(SCOPE_LABEL[r.scope] || r.scope)} ${UI.chip('', 'Fixed')}`}</td></tr>`).join('')}</tbody></table>`)}
+    </section>
+    <section class="card">${UI.ch(T('Permissions for one person at one warehouse', 'صلاحيات شخص واحد في مستودع واحد'), addBtn('inv-ov-add', 'Add'))}
+      ${infoNote(T('Refine the defaults above for ONE person at ONE warehouse and ONE action. <b>Deny</b> always wins. <b>Allow</b> adds an action the default does not give, and only works while the person is assigned to that warehouse. Fixed rules cannot be overridden, and nobody can ever approve a document they created or submitted.', 'عدّل الإعدادات الافتراضية أعلاه لشخص واحد في مستودع واحد ولإجراء واحد. <b>المنع</b> هو الغالب دائماً. <b>السماح</b> يضيف إجراءً لا يمنحه الافتراضي، ولا يعمل إلا ما دام الشخص مخصصاً لذلك المستودع. لا تُلغى القواعد الثابتة، ولا يمكن لأحد اعتماد مستند أنشأه أو أرسله.'))}
+      ${liveOvr.length ? tableWrap(`<table><thead><tr><th>User</th><th>Warehouse</th><th>Action</th><th>Effect</th><th>Since</th><th>Reason</th><th></th></tr></thead><tbody>${liveOvr.map(o => `<tr>
+        <td><b class="b">${esc(o.user ? (o.user.name || o.user.email) : o.user_id)}</b></td><td>${esc(o.warehouse_name)}</td><td>${esc(ACTION_LABEL[o.action] || o.action)}</td>
+        <td>${o.effect === 'deny' ? UI.chip('red', 'Deny') : UI.chip('green', 'Allow')}</td><td class="small">${esc(fmtDate(o.assigned_at))}</td><td class="small">${esc(o.reason || '')}</td>
+        <td style="text-align:end;"><button class="btn q sm" data-ov-clear="${esc(o.id)}">Back to default</button></td></tr>`).join('')}</tbody></table>`) : empty(T('No overrides: everybody follows the defaults above.', 'لا توجد استثناءات: الجميع يتبع الإعدادات الافتراضية أعلاه.'))}
+    </section>
+    <section class="card">${UI.ch(T('Assignment history', 'سجل التخصيص'), '', T('Who was given access, until when, and why it ended', 'من مُنح الوصول وحتى متى ولماذا انتهى'))}
+      ${ended.length ? tableWrap(`<table><thead><tr><th>User</th><th>Warehouse</th><th>From</th><th>Ended</th><th>Reason ended</th></tr></thead><tbody>${ended.map(a => `<tr><td>${nm(a)}</td><td>${esc(a.warehouse_name)}</td><td class="small">${esc(fmtDate(a.assigned_at))}</td><td class="small">${esc(fmtDate(a.ended_at))}</td><td class="small">${esc(a.end_reason || '')}</td></tr>`).join('')}</tbody></table>`) : empty(T('No ended assignments.', 'لا توجد تخصيصات منتهية.'))}
+    </section>`;
     const add = el.querySelector('#inv-ac-add');
     if (add) add.onclick = () => dialog({ title: 'Assign a warehouse', okLabel: 'Assign',
       body: field('Warehouse Manager', `<select class="sel" id="inv-a-user">${opts(managers.map(m => ({ v: m.user_id, t: m.user ? (m.user.name || m.user.email) : m.user_id })), '')}</select>`)
@@ -427,15 +467,15 @@
       onOk: async (root) => { await rpc('inv_set_user_permission', { p_user: val(root, 'inv-o-user'), p_warehouse: parseInt(val(root, 'inv-o-wh'), 10), p_action: val(root, 'inv-o-act'), p_effect: val(root, 'inv-o-eff'), p_reason: needReason(root) }); showToast('Permission saved', 'success'); await showAccess(); } });
     el.querySelectorAll('[data-ov-clear]').forEach(b => b.onclick = () => {
       const o = ovr.find(x => String(x.id) === b.dataset.ovClear); if (!o) return;
-      dialog({ title: 'Back to the default', okLabel: 'Restore default', body: `<p style="font-size:14px;margin-bottom:14px;">${esc(o.user ? (o.user.name || o.user.email) : '')} · ${esc(o.warehouse_name)} · ${esc(ACTION_LABEL[o.action] || o.action)} follows the default again.</p>` + reasonField(),
+      dialog({ title: 'Back to the default', okLabel: 'Restore default', body: `<p style="font-size:14px;margin-bottom:14px;">${T(`${o.user ? (o.user.name || o.user.email) : ''} · ${o.warehouse_name} · ${ACTION_LABEL[o.action] || o.action} follows the default again.`, `${o.user ? (o.user.name || o.user.email) : ''} · ${o.warehouse_name} · ${ACTION_AR[o.action] || o.action} يتبع الإعداد الافتراضي من جديد.`)}</p>` + reasonField(),
         onOk: async (root) => { await rpc('inv_set_user_permission', { p_user: o.user_id, p_warehouse: o.warehouse_id, p_action: o.action, p_effect: 'clear', p_reason: needReason(root) }); showToast('Default restored', 'success'); await showAccess(); } });
     });
     el.querySelectorAll('[data-revoke]').forEach(b => b.onclick = () => dialog({ title: 'Revoke warehouse access', okLabel: 'Revoke', body: reasonField(),
       onOk: async (root) => { await rpc('inv_end_warehouse_assignment', { p_user: b.dataset.revoke, p_warehouse_id: parseInt(b.dataset.wh, 10), p_reason: needReason(root) }); showToast('Access revoked', 'success'); await showAccess(); } }));
     el.querySelectorAll('[data-rule]').forEach(sel => sel.onchange = () => {
       const old = sel.dataset.old, to = sel.value;
-      dialog({ title: `Change “${ACTION_LABEL[sel.dataset.rule] || sel.dataset.rule}”`, okLabel: 'Change',
-        body: `<p style="font-size:14px;margin-bottom:14px;">Warehouse Manager scope: <b>${esc(SCOPE_LABEL[old] || old)}</b> → <b>${esc(SCOPE_LABEL[to] || to)}</b></p>` + reasonField(),
+      dialog({ title: T(`Change “${ACTION_LABEL[sel.dataset.rule] || sel.dataset.rule}”`, `تغيير «${ACTION_AR[sel.dataset.rule] || sel.dataset.rule}»`), okLabel: 'Change',
+        body: `<p style="font-size:14px;margin-bottom:14px;">${T(`Warehouse Manager scope: <b>${esc(SCOPE_LABEL[old] || old)}</b> → <b>${esc(SCOPE_LABEL[to] || to)}</b>`, `نطاق مدير المستودع: <b>${esc(SCOPE_AR[old] || old)}</b> ← <b>${esc(SCOPE_AR[to] || to)}</b>`)}</p>` + reasonField(),
         onOk: async (root) => { await rpc('inv_set_permission_rule', { p_action: sel.dataset.rule, p_role: 'warehouse_manager', p_scope: to, p_reason: needReason(root) }); showToast('Permission updated', 'success'); await showAccess(); } })
         .root.querySelector('[data-x]').addEventListener('click', () => { sel.value = old; });
     });
@@ -483,25 +523,40 @@
   }
 
   // ---------- 6. Settings ---------------------------------------------------------
+  // Standalone Settings layout: the module card with the On / Read only / Off switch, then the rest. Changing the state still goes through
+  // the same dialog (reason required) and the same RPC. Automatic installation GIN is shown OFF and locked, with no control at all.
+  const STATE_NAME = { off: ['OFF', 'متوقف'], read_only: ['READ-ONLY', 'للقراءة فقط'], on: ['ON', 'يعمل'] };
+  const STATE_CHIP = { on: ['green', 'On'], read_only: ['amber', 'Read only'], off: ['', 'Off'] };
   async function showSettings() {
     const el = panelEl('inv-settings');
     el.innerHTML = '<div class="card"><div style="padding:24px;color:var(--muted);">Loading…</div></div>';
     let s, log;
     try { [s, log] = await Promise.all([rpc('inv_get_settings'), rpc('inv_audit_log', { p_limit: 50, p_table: null })]); } catch (e) { el.innerHTML = `<div class="card"><div style="padding:24px;">${esc(e.message)}</div></div>`; return; }
     const c = s.counts || {};
-    el.innerHTML = top('inv-settings', [{ l: 'Module state', v: ({ off: 'OFF', read_only: 'READ-ONLY', on: 'ON' }[s.state] || s.state), s: 'switched in Settings', i: 'power' }, { l: 'Warehouses', v: c.warehouses == null ? 0 : c.warehouses, s: (c.stock_enabled || 0) + ' stock-enabled', i: 'building-2' }, { l: 'Items', v: c.items == null ? 0 : c.items, s: 'configured', i: 'package' }, { l: 'Active managers', v: c.managers == null ? 0 : c.managers, s: (c.assignments || 0) + ' assignments', i: 'users' }]) + `<div class="card">${head('Inventory settings', '<button class="btn p sm" id="inv-se-change">Change module state</button>')}
-      <div style="padding:20px 24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;font-size:13px;">
-        <div><div style="color:var(--muted)">Module state</div><b style="font-size:16px;">${esc({ off: 'OFF', read_only: 'READ-ONLY', on: 'ON' }[s.state] || s.state)}</b></div>
-        <div><div style="color:var(--muted)">Automatic installation GIN</div><b style="font-size:16px;">OFF</b><div style="font-size:12px;color:var(--muted);">Locked. It stays off until the booking security hardening is applied, tested and verified, and management approves it. It cannot be switched on from this page.</div></div>
-        <div><div style="color:var(--muted)">Warehouses</div><b>${esc(c.warehouses)}</b> <span style="color:var(--muted)">(${esc(c.stock_enabled)} stock-enabled)</span></div>
-        <div><div style="color:var(--muted)">Items / active managers / assignments</div><b>${esc(c.items)} / ${esc(c.managers)} / ${esc(c.assignments)}</b></div>
-      </div></div>
-    <div class="card" style="margin-top:20px;">${head('Recent changes (audit log)')}
-      ${(log || []).length ? tableWrap(`<table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Reason</th></tr></thead><tbody>${log.map(a => `<tr><td style="white-space:nowrap;">${esc(fmtDate(a.at))}</td><td>${esc(a.actor_user ? (a.actor_user.name || a.actor_user.email) : (a.actor_email || ''))}</td><td>${esc(a.action)} · ${esc(a.table_name)}</td><td style="font-size:12px;">${esc(a.reason || '')}</td></tr>`).join('')}</tbody></table>`) : empty('No changes recorded yet.')}
-    </div>`;
-    el.querySelector('#inv-se-change').onclick = () => dialog({ title: 'Change module state', okLabel: 'Save',
-      body: field('State', `<select class="sel" id="inv-s-state">${opts([{ v: 'off', t: 'OFF — no stock operations' }, { v: 'read_only', t: 'READ-ONLY — stock can be viewed' }, { v: 'on', t: 'ON' }], s.state)}</select>`, 'Turning the module on does not change any existing H2O behaviour: bookings, PIRs and invoices never touch inventory in this release.') + reasonField(),
+    const sn = STATE_NAME[s.state] || [s.state, s.state], sc = STATE_CHIP[s.state] || ['', s.state];
+    const fig = (l, v) => `<div><dt>${esc(l)}</dt><dd><b>${v}</b></dd></div>`;
+    const stateBtn = (k, ic, label) => `<button type="button" data-st="${k}" aria-pressed="${s.state === k}">${ic ? UI.ic(ic, 's') + ' ' : ''}${label}</button>`;
+    el.innerHTML = top('inv-settings') + `
+    <section class="card"><div class="ch" style="align-items:flex-start;"><div><h2>Inventory module</h2><p>${T('Only the Master Admin can switch it. Data is always kept, whatever the setting.', 'المشرف العام فقط يستطيع تغييره. البيانات محفوظة دائماً مهما كان الإعداد.')}</p></div><div class="x">${UI.chip(sc[0], sc[1])}</div></div>
+      <div class="cb" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+        <div class="seg" role="group" aria-label="Module state">${stateBtn('on', 'power', 'On')}${stateBtn('read_only', 'lock', 'Read only')}${stateBtn('off', '', 'Off')}</div>
+        <button class="btn sm" id="inv-se-change" type="button">Change module state</button>
+        <span class="small muted">${T(`Module state: ${sn[0]}`, `حالة الوحدة: ${sn[1]}`)}</span>
+      </div>
+      <dl class="strip"><div><dt>Warehouses</dt><dd><b>${esc(c.warehouses == null ? 0 : c.warehouses)}</b> <span class="small muted">${T(`(${c.stock_enabled || 0} stock-enabled)`, `(${c.stock_enabled || 0} تتعامل مع المخزون)`)}</span></dd></div>${fig('Items', esc(c.items == null ? 0 : c.items))}${fig('Active managers', esc(c.managers == null ? 0 : c.managers))}${fig('Warehouse assignments', esc(c.assignments == null ? 0 : c.assignments))}</dl>
+    </section>
+    <section class="card"><div class="ch"><h2>Automatic installation GIN</h2><p>${T('Locked off', 'مقفل ومتوقف')}</p><div class="x">${UI.ic('lock')}</div></div>
+      <div class="cb"><b style="font-size:16px;">${T('OFF', 'متوقف')}</b>
+        <p class="small muted" style="margin-top:6px;">${T('Locked. It stays off until the booking security hardening is applied, tested and verified, and management approves it. It cannot be switched on from this page.', 'مقفل. يبقى متوقفاً حتى يُطبَّق تحصين أمان الحجوزات ويُختبر ويُتحقق منه وتوافق عليه الإدارة. لا يمكن تشغيله من هذه الصفحة.')}</p></div>
+    </section>
+    <section class="card">${UI.ch(T('Audit history', 'سجل التدقيق'), '', T('Recent changes, with who made them and why', 'آخر التغييرات، ومن أجراها ولماذا'))}
+      ${(log || []).length ? tableWrap(`<table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Reason</th></tr></thead><tbody>${log.map(a => `<tr><td class="small" style="white-space:nowrap;">${esc(fmtDate(a.at))}</td><td>${esc(a.actor_user ? (a.actor_user.name || a.actor_user.email) : (a.actor_email || ''))}</td><td><span class="n" dir="ltr">${esc(a.action)} · ${esc(a.table_name)}</span></td><td class="small">${esc(a.reason || '')}</td></tr>`).join('')}</tbody></table>`) : empty(T('No changes recorded yet.', 'لم تُسجَّل تغييرات بعد.'))}
+    </section>`;
+    const change = (pre) => dialog({ title: 'Change module state', okLabel: 'Save',
+      body: field('State', `<select class="sel" id="inv-s-state">${opts([{ v: 'off', t: 'OFF — no stock operations' }, { v: 'read_only', t: 'READ-ONLY — stock can be viewed' }, { v: 'on', t: 'ON' }], pre)}</select>`, 'Turning the module on does not change any existing H2O behaviour: bookings, PIRs and invoices never touch inventory in this release.') + reasonField(),
       onOk: async (root) => { await rpc('inv_set_state', { p_state: val(root, 'inv-s-state'), p_install_auto_gin: null, p_reason: needReason(root) }); showToast('Module state saved', 'success'); await loadAccess(); if (window.applyPermissionUI) window.applyPermissionUI(); await showSettings(); } });
+    el.querySelector('#inv-se-change').onclick = () => change(s.state);
+    el.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { if (b.dataset.st !== s.state) change(b.dataset.st); });
   }
 
   const SCREENS = { 'inv-warehouses': showWarehouses, 'inv-products': showProducts, 'inv-managers': showManagers, 'inv-access': showAccess, 'inv-stock': showStock, 'inv-settings': showSettings };

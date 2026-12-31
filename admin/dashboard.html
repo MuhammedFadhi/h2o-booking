@@ -2737,6 +2737,8 @@
       <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-arrow-left-right"/></svg></span><span class="nav-label">Stock transfers</span></div>
     <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Delivery Notes" onclick="showPanel('inv-dn', this)" style="display:none;">
       <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-truck"/></svg></span><span class="nav-label">Delivery notes</span></div>
+    <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Stock Ledger" onclick="showPanel('inv-ledger', this)" style="display:none;">
+      <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-history"/></svg></span><span class="nav-label">Stock ledger</span></div>
     <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Pending Reconciliation" onclick="showPanel('inv-recon', this)" data-grp="Control" style="display:none;">
       <span class="nav-icon"><svg class="inv-ni" width="1em" height="1em" aria-hidden="true"><use href="#i-triangle-alert"/></svg></span><span class="nav-label">Reconciliation</span> <span id="inv-recon-navcount" style="display:none;margin-left:auto;background:#F59E0B;color:#fff;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;"></span></div>
     <div class="nav-item inv-nav" tabindex="0" role="button" aria-label="Warehouse Managers" onclick="showPanel('inv-managers', this)" style="display:none;">
@@ -3611,6 +3613,7 @@
     <div class="panel inv-skin" id="panel-inv-stock"></div>
     <div class="panel inv-skin" id="panel-inv-docs"></div>
     <div class="panel inv-skin" id="panel-inv-dn"></div>
+    <div class="panel inv-skin" id="panel-inv-ledger"></div>
     <div class="panel inv-skin" id="panel-inv-recon"></div>
     <div class="panel inv-skin" id="panel-inv-settings"></div>
 
@@ -5526,6 +5529,7 @@ const PANEL_PERM = {
   'inv-stock': '__inv__',
   'inv-docs': '__inv__',
   'inv-dn': '__inv__',
+  'inv-ledger': '__inv__',
   'inv-recon': '__inv__',
   'inv-managers': '__inv_master__',
   'inv-access': '__inv_master__',
@@ -5917,6 +5921,7 @@ const panelTitles = {
   'inv-stock': ['Warehouse Stock', 'Current stock balances in the warehouses you can access'],
   'inv-docs': ['Inventory Documents', 'GRN, GIN, stock requests and transfers'],
   'inv-dn': ['Delivery Notes', 'Created when an external GIN is posted'],
+  'inv-ledger': ['Stock Ledger', 'Every stock movement, newest first'],
   'inv-recon': ['Pending Reconciliation', 'Installation stock that could not be posted yet'],
   'inv-settings': ['Inventory Settings', 'Module state and recent configuration changes'],
   overview: ['Dashboard', 'Everything that needs your attention today'],

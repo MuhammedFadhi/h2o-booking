@@ -110,7 +110,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
   const st = await pg.rpc('inv_set_state', { p_state: 'on', p_install_auto_gin: null, p_reason: 'ui test setup' }, MASTER);
   check('UI.00 test setup: module switched on through the real RPC', !st.error, JSON.stringify(st));
   const browser = await chromium.launch();
-  const INV_ITEMS = ['Inventory Overview', 'Inventory Warehouses', 'Inventory Items', 'Warehouse Stock', 'Goods Receipt (GRN)', 'Goods Issue (GIN)', 'Stock Requests', 'Stock Transfers', 'Delivery Notes', 'Pending Reconciliation', 'Warehouse Managers', 'User Warehouse Access', 'Inventory Settings'];
+  const INV_ITEMS = ['Inventory Overview', 'Inventory Warehouses', 'Inventory Items', 'Warehouse Stock', 'Goods Receipt (GRN)', 'Goods Issue (GIN)', 'Stock Requests', 'Stock Transfers', 'Delivery Notes', 'Stock Ledger', 'Pending Reconciliation', 'Warehouse Managers', 'User Warehouse Access', 'Inventory Settings'];
 
   // ================= A. a user with no inventory role ===========================
   {
@@ -305,7 +305,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await page.waitForTimeout(1500);
     const vis = {}; for (const l of INV_ITEMS) vis[l] = await navVisible(page, l);
     check('UI.C1 the manager sees Warehouses, Items, Stock, Documents, Delivery Notes and Reconciliation', vis['Inventory Warehouses'] && vis['Inventory Items'] && vis['Warehouse Stock']
-      && vis['Goods Receipt (GRN)'] && vis['Goods Issue (GIN)'] && vis['Stock Requests'] && vis['Stock Transfers'] && vis['Delivery Notes'] && vis['Pending Reconciliation'], JSON.stringify(vis));
+      && vis['Goods Receipt (GRN)'] && vis['Goods Issue (GIN)'] && vis['Stock Requests'] && vis['Stock Transfers'] && vis['Delivery Notes'] && vis['Stock Ledger'] && vis['Pending Reconciliation'], JSON.stringify(vis));
     check('UI.C2 ... but not Managers, Access or Settings', !vis['Warehouse Managers'] && !vis['User Warehouse Access'] && !vis['Inventory Settings'], JSON.stringify(vis));
     await openNav(page, 'Inventory Warehouses', 'inv-warehouses');
     const names = await page.locator('#panel-inv-warehouses .card').first().locator('tbody tr td:first-child').allInnerTexts();
@@ -600,6 +600,35 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await a.page.evaluate(id => window.Inventory.openBookingStock(id), F); await a.page.waitForTimeout(600);
     check('UI.F9 a plain admin (no inventory role) gets no stock dialog', await a.page.locator('.inv-ov[data-inv]').count() === 0);
     await a.ctx.close();
+  }
+
+  // ================= P. every redesigned page: renders, Arabic right-to-left, phone width ===========
+  {
+    const { ctx, page, errors } = await newPage(browser, MASTER);
+    await page.waitForTimeout(1500);
+    const PAGES = ['inv-overview', 'inv-warehouses', 'inv-products', 'inv-stock', 'inv-grn', 'inv-gin', 'inv-sr', 'inv-st', 'inv-ledger', 'inv-managers', 'inv-access', 'inv-settings'];
+    const bad = { render: [], rtl: [], phone: [], english: [] };
+    for (const p of PAGES) {
+      await page.evaluate(() => window.InvUI.setLang('en')); await page.setViewportSize({ width: 1440, height: 1000 });
+      await goPanel(page, p); await page.waitForSelector('#panel-' + p + '.active', { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(900);
+      const txt = await page.locator('#panel-' + p).innerText().catch(() => '');
+      if (!(await page.locator('#panel-' + p + ' h1').count()) || txt.length < 40 || /Something went wrong|undefined|\[object Object\]/.test(txt)) bad.render.push(p);
+      await page.setViewportSize({ width: 390, height: 900 }); await page.waitForTimeout(500);
+      if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2)) bad.phone.push(p);
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.evaluate(() => window.InvUI.setLang('ar')); await goPanel(page, p); await page.waitForTimeout(1100);
+      if (await page.evaluate(i => document.getElementById('panel-' + i).getAttribute('dir'), p) !== 'rtl' || !/[\u0600-\u06FF]/.test(await page.locator('#panel-' + p + ' h1').first().innerText().catch(() => ''))) bad.rtl.push(p);
+      // headings, buttons, pills and table headers must not stay in English (data such as names and codes is ignored)
+      const eng = await page.evaluate(i => [...document.querySelectorAll('#panel-' + i + ' h1, #panel-' + i + ' h2, #panel-' + i + ' th, #panel-' + i + ' .btn, #panel-' + i + ' .pills button')].map(e => e.innerText.trim()).filter(t => /^[A-Za-z][A-Za-z ,'&()\/.-]{3,}$/.test(t) && !/^[A-Z0-9 -]+$/.test(t)), p);
+      if (eng.length) bad.english.push(p + ': ' + [...new Set(eng)].slice(0, 6).join(' | '));
+    }
+    await page.evaluate(() => window.InvUI.setLang('en'));
+    check('UI.P1 all twelve Inventory pages draw a heading and content (no error text)', !bad.render.length, JSON.stringify(bad.render));
+    check('UI.P2 all twelve pages switch to Arabic right-to-left with an Arabic heading', !bad.rtl.length, JSON.stringify(bad.rtl));
+    check('UI.P3 all twelve pages fit a 390px phone without sideways scrolling', !bad.phone.length, JSON.stringify(bad.phone));
+    check('UI.P4 Arabic mode: page headings, card titles, column headers and buttons have no English left', !bad.english.length, bad.english.join(' || ').slice(0, 700));
+    check('UI.P5 no page error while visiting the pages', !errors.filter(e => /inv|Inventory|Cannot read|is not defined|is not a function/i.test(e)).length, errors.join(' || ').slice(0, 300));
+    await ctx.close();
   }
 
   // ================= D. module OFF ===============================================

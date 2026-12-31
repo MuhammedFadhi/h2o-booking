@@ -149,7 +149,7 @@
           <div class="ch"><h2>${t('In transit now', 'في الطريق الآن')}</h2><p>${t('Dispatched but not yet received', 'أُرسلت ولم تُستلم بعد')}</p></div>
           ${transit.length ? tableWrap(`<table><thead><tr><th>Document</th><th>From</th><th>To</th><th class="num">Quantity</th></tr></thead><tbody>${transit.slice(0, 8).map(d => `<tr><td><b class="b">${esc(d.doc_no)}</b></td><td>${esc(d.from_name || '—')}</td><td>${esc(d.to_name || '—')}</td><td class="num">${N(d.qty)}</td></tr>`).join('')}</tbody></table>`) : empty(t('Nothing is in transit.', 'لا شيء في الطريق.'))}
         </section>
-        <section class="card" id="inv-ov-ledger"><div class="ch"><h2>Stock ledger</h2><p>Every movement, newest first</p></div><div class="cb" style="padding:16px 20px;"><span class="muted">${t('Loading…', 'جارٍ التحميل…')}</span></div></section>
+        <section class="card" id="inv-ov-ledger"><div class="ch"><h2>Stock ledger</h2><p>Every movement, newest first</p><div class="x"><button type="button" class="btn sm q" data-go-ledger>${t('All movements', 'كل الحركات')}</button></div></div><div class="cb" style="padding:16px 20px;"><span class="muted">${t('Loading…', 'جارٍ التحميل…')}</span></div></section>
       </div>`;
 
     const go = p => { if (window.showPanel) window.showPanel(p, document.querySelector(`.nav-item[onclick*="'${p}'"]`)); };
@@ -176,7 +176,9 @@
     const ledgers = await pool(nodes.slice(0, 3), 3, n => rpc('inv_ledger', { p_warehouse_id: Number(n.w.id), p_item_id: null, p_limit: 6 }).then(r => ({ w: n.w, r })));
     const moves = ledgers.filter(Boolean).flatMap(l => ((l.r && l.r.data) || []).map(x => ({ ...x, wh: l.w.name }))).sort((x, y) => String(y.posted_at).localeCompare(String(x.posted_at))).slice(0, 5);
     const lb = el.querySelector('#inv-ov-ledger');
-    if (lb) { lb.innerHTML = '<div class="ch"><h2>Stock ledger</h2><p>Every movement, newest first</p></div>' + (moves.length ? tableWrap(`<table><thead><tr><th>When</th><th>Warehouse</th><th>${t('Item', 'الصنف')}</th><th class="num">Change</th></tr></thead><tbody>${moves.map(m => `<tr><td class="small muted">${esc(fmtDate(m.posted_at))}</td><td>${esc(m.wh)}</td><td>${esc(m.item)}<br><span class="small muted">${esc(m.doc_no)}</span></td><td class="num"><span class="b ${Number(m.qty_change) < 0 ? '' : 'green'}" dir="ltr">${Number(m.qty_change) > 0 ? '+' : ''}${esc(fmt(m.qty_change))}</span></td></tr>`).join('')}</tbody></table>`) : empty(t('No stock movements yet.', 'لا توجد حركات مخزون بعد.'))); UI.finish(lb); }
+    if (lb) { lb.innerHTML = `<div class="ch"><h2>Stock ledger</h2><p>Every movement, newest first</p><div class="x"><button type="button" class="btn sm q" data-go-ledger>${t('All movements', 'كل الحركات')}</button></div></div>` + (moves.length ? tableWrap(`<table><thead><tr><th>When</th><th>Warehouse</th><th>${t('Item', 'الصنف')}</th><th class="num">Change</th></tr></thead><tbody>${moves.map(m => `<tr><td class="small muted">${esc(fmtDate(m.posted_at))}</td><td>${esc(m.wh)}</td><td>${esc(m.item)}<br><span class="small muted">${esc(m.doc_no)}</span></td><td class="num"><span class="b ${Number(m.qty_change) < 0 ? '' : 'green'}" dir="ltr">${Number(m.qty_change) > 0 ? '+' : ''}${esc(fmt(m.qty_change))}</span></td></tr>`).join('')}</tbody></table>`) : empty(t('No stock movements yet.', 'لا توجد حركات مخزون بعد.'))); UI.finish(lb); }
+    const wireLedger = () => el.querySelectorAll('[data-go-ledger]').forEach(b => b.onclick = () => go('inv-ledger'));
+    wireLedger();
   }
 
   // Pipes (same geometry as the standalone Overview): from the right edge of one tank to the left edge of the next, with rounded elbows.
