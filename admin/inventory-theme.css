@@ -1,0 +1,114 @@
+/* Inventory screens: the SA'DA Inventory design (tokens and component rules taken from the standalone application's
+   stylesheet, frontend/src/sada.css), applied ONLY inside the Inventory panels and dialogs through the .inv-skin scope.
+   Nothing here touches the rest of the H2O dashboard, and no markup or behaviour is changed. */
+.inv-skin{
+  --ground:#F2F5F9; --surface:#FFFFFF; --sand:#D6DFEA; --sand-2:#EFF3F8; --line:#E8EDF3; --line-2:#D5DDE8;
+  --ink:#0C1726; --muted:#45536A; --faint:#637087; --night:#0B2347; --navy:#081B38;
+  --brand:#0A5DB8; --brand-deep:#084C98; --brand-50:#EBF3FC; --brand-100:#CFE3F8; --brand-500:#2277D6;
+  --grad:linear-gradient(180deg,#1B6FCF,#0A55AC);
+  --red:#B3263E; --red-50:#FCECEF; --amber:#8A5206; --amber-50:#FDF3E1; --green:#0B7050; --green-50:#E7F6F0; --sky:#084C98; --sky-50:#E4EFFB;
+  --r-s:8px; --r-m:10px; --r-l:16px;
+  --sh:0 0 0 1px rgba(12,32,64,.05),0 1px 2px rgba(12,32,64,.04),0 6px 16px -10px rgba(12,32,64,.12);
+  --sh-2:0 0 0 1px rgba(12,32,64,.07),0 4px 10px rgba(12,32,64,.05),0 22px 48px -20px rgba(12,32,64,.34);
+  color:var(--ink); font-size:13.5px; line-height:1.5; -webkit-font-smoothing:antialiased;
+}
+.inv-skin :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* cards */
+.inv-skin .card{background:var(--surface);box-shadow:var(--sh);border:0;border-radius:var(--r-l);overflow:hidden}
+.inv-skin .card+.card{margin-top:12px}
+.inv-skin .card-header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--surface)}
+.inv-skin .card-title{font-size:17px;font-weight:600;line-height:1.3;color:var(--ink);letter-spacing:-.01em}
+.inv-skin .card-header>div:last-child{margin-inline-start:auto}
+
+/* buttons */
+.inv-skin .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:35px;padding:6px 14px;border-radius:var(--r-m);border:1px solid var(--line-2);background:var(--surface);color:var(--ink);font-weight:500;font-size:12.5px;line-height:1.4;white-space:nowrap;text-decoration:none;box-shadow:none;transition:background .2s,border-color .2s,box-shadow .25s,color .2s,transform .15s}
+.inv-skin .btn:hover{border-color:var(--faint);background:var(--surface)}
+.inv-skin .btn:active{transform:scale(.96)}
+.inv-skin .btn-sm{min-height:30px;padding:3px 11px;font-size:12px;border-radius:var(--r-s)}
+.inv-skin .btn-primary{background:var(--grad);border-color:#0A55AC;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 6px 14px -6px rgba(10,85,172,.55)}
+.inv-skin .btn-primary:hover{background:var(--grad);border-color:#0A55AC;filter:brightness(1.07)}
+.inv-skin .btn-danger{background:var(--surface);color:var(--red);border-color:#E7C5CA}
+.inv-skin .btn-danger:hover{background:var(--red-50);border-color:#E7C5CA}
+.inv-skin .btn-success{background:var(--surface);color:var(--green);border-color:#BFE3D4}
+.inv-skin .btn-success:hover{background:var(--green-50);border-color:#BFE3D4}
+.inv-skin .btn-ghost{border-color:transparent;background:none;color:var(--brand-deep)}
+.inv-skin .btn-ghost:hover{background:var(--brand-50);border-color:transparent}
+.inv-skin .btn[disabled]{opacity:.5;cursor:not-allowed}
+
+/* tables */
+.inv-skin table{border-collapse:collapse;width:100%;font-size:13px}
+.inv-skin thead th{background:#F8FAFD}
+.inv-skin th{font-weight:500;font-size:12px;color:var(--faint);text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:bottom;text-transform:none;letter-spacing:0}
+.inv-skin td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle;color:var(--ink)}
+.inv-skin th:first-child,.inv-skin td:first-child{padding-inline-start:20px}
+.inv-skin tbody tr:hover td{background:#F8FAFD}
+
+/* status chips (the existing status-badge markup) */
+.inv-skin .status-badge{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:2px 9px 2px 8px;font-size:12px;font-weight:500;white-space:nowrap;background:var(--sand-2);color:var(--muted);line-height:1.55;border:0}
+.inv-skin .status-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.inv-skin .status-badge.status-completed{background:var(--green-50);color:var(--green)}
+.inv-skin .status-badge.status-cancelled{background:var(--red-50);color:var(--red)}
+.inv-skin .status-badge.status-pending{background:var(--amber-50);color:var(--amber)}
+.inv-skin .status-badge.status-installed{background:var(--sky-50);color:var(--sky)}
+
+/* notices (module state banner) */
+.inv-skin .inv-note{display:flex;gap:10px;padding:11px 14px;border-radius:var(--r-m);background:var(--sand-2);color:var(--muted);font-size:13px;line-height:1.5;margin-bottom:16px}
+.inv-skin .inv-note.green{background:var(--green-50);color:var(--green)}
+.inv-skin .inv-note.amber{background:var(--amber-50);color:var(--amber)}
+.inv-skin .inv-note.blue{background:var(--brand-50);color:var(--brand-deep)}
+
+/* form fields */
+.inv-skin .form-group{display:grid;gap:5px;margin-bottom:13px}
+.inv-skin .form-group>label{font-size:13px;color:var(--muted);font-weight:400;margin:0}
+.inv-skin .form-input,.inv-skin select.form-input,.inv-skin .filter-bar input,.inv-skin .filter-bar select{height:36px;font-size:13px;border:1px solid var(--line-2);border-radius:var(--r-m);background:var(--surface);padding:0 12px;max-width:100%;color:var(--ink);box-shadow:none}
+.inv-skin textarea.form-input{height:auto;padding:9px 12px;width:100%;resize:vertical}
+.inv-skin .form-input:focus,.inv-skin .filter-bar input:focus,.inv-skin .filter-bar select:focus{border-color:var(--brand-500);box-shadow:0 0 0 3px var(--brand-100);outline:none}
+.inv-skin .form-group .form-input{width:100%}
+.inv-skin .filter-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* empty state */
+.inv-skin .empty-state{color:var(--muted);text-align:center}
+
+/* dialogs */
+.modal-overlay.inv-skin{background:rgba(12,32,64,.36);backdrop-filter:none}
+.modal-overlay.inv-skin .modal{background:var(--surface);border-radius:var(--r-l);box-shadow:var(--sh-2);padding:18px 20px;max-height:calc(100vh - 32px);overflow:auto;animation:inv-dialog .3s cubic-bezier(.16,1,.3,1)}
+.modal-overlay.inv-skin .modal-title{font-family:inherit;font-size:17px;font-weight:600;color:var(--ink);margin-bottom:14px}
+.modal-overlay.inv-skin .modal-close{color:var(--muted);border-radius:50%}
+.modal-overlay.inv-skin .modal-close:hover{background:var(--ground);color:var(--ink)}
+.modal-overlay.inv-skin .modal-footer{border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
+@keyframes inv-dialog{from{opacity:0;transform:translateY(8px) scale(.97)}}
+@media (prefers-reduced-motion:reduce){.modal-overlay.inv-skin .modal{animation:none}.inv-skin .btn{transition:none}}
+
+/* Inventory dialog / drawer layer: the container fills the screen; the scrim, dialog and drawer inside it keep the standalone layout. */
+.inv-ov{position:fixed;inset:0;z-index:1000}
+.inv-ov .scrim{z-index:1}
+.inv-ov .dialog,.inv-ov .drawer{z-index:2}
+
+/* Overview: generic warehouse map (no mandatory hierarchy) - a responsive grid of compact warehouse tanks */
+.inv-skin .net.gen{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));column-gap:clamp(48px,5vw,84px);row-gap:16px;padding:18px 24px 22px}
+.inv-skin .net.gen>[hidden]{display:none}
+.inv-skin .net.gen .node{position:relative;z-index:1}
+@media (max-width:960px){.inv-skin .net.gen{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));column-gap:12px;row-gap:10px}}
+
+/* Sidebar: the Warehouse section uses the standalone application's line icons; Movement and Control are captions above the first item of each group */
+.inv-nav .inv-ni{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.inv-nav .nav-icon{display:inline-flex;align-items:center;justify-content:center}
+.inv-nav[data-grp]{position:relative;margin-top:24px;overflow:visible}
+.inv-nav[data-grp]::before{content:attr(data-grp);position:absolute;inset-inline-start:6px;top:-21px;font-size:12.5px;font-weight:500;color:rgba(255,255,255,.55);white-space:nowrap;pointer-events:none;z-index:1}
+html.sidebar-collapsed .inv-nav[data-grp]{margin-top:12px}
+html.sidebar-collapsed .inv-nav[data-grp]::before{display:none}
+
+/* Warehouse section items: the standalone sidebar's look (rounded pills, blue gradient for the open page) inside H2O's own sidebar */
+.sidebar .nav-item.inv-nav{height:42px;border-radius:12px;font-size:14px;font-weight:500;letter-spacing:0}
+.sidebar .nav-item.inv-nav .nav-label{font-weight:500}
+.sidebar .nav-item.inv-nav .nav-icon{font-size:18px;color:rgba(255,255,255,.78)}
+.sidebar .nav-item.inv-nav:hover{background:rgba(255,255,255,.08)}
+.sidebar .nav-item.inv-nav.active{background:linear-gradient(180deg,#2E82F0 0%,#1558C9 100%);color:#fff;box-shadow:0 10px 20px -12px rgba(21,88,201,.95),inset 0 1px 0 rgba(255,255,255,.18)}
+.sidebar .nav-item.inv-nav.active .nav-icon{color:#fff}
+/* Overview stock map: big tank, then the warehouses by distance along the configured connections (no required hierarchy) */
+.inv-skin .net.gen2{grid-template-columns:minmax(210px,1fr) minmax(240px,1.1fr) minmax(240px,1.1fr);column-gap:clamp(56px,7vw,110px);padding:6px 20px 24px}
+.inv-skin .net.gen2.two{grid-template-columns:minmax(210px,1fr) minmax(240px,1.3fr)}
+.inv-skin .net.gen2 .col{justify-content:center;gap:14px}
+.inv-skin .net.gen2 .col.w,.inv-skin .net.gen2 .col.v{padding-inline-start:0}
+@media (max-width:960px){.inv-skin .net.gen2,.inv-skin .net.gen2.two{grid-template-columns:1fr;row-gap:12px}}

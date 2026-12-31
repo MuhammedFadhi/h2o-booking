@@ -152,6 +152,45 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({ ok: true });
   }
 
+  // Adds the product basket to a booking the caller JUST created. This replaces the browser's direct insert into
+  // booking_items (v147 removes the browser's direct write access to that table). Same no-token trust boundary as booking-finalize
+  // (book.html has no login yet), but ONE batch only: the booking must be brand new (upcoming, unassigned, < 30 minutes old),
+  // must have no items yet, and every line is validated. If a customer token is sent (portal.html) it must verify and the
+  // booking must belong to that phone number.
+  if (action === 'booking-items-add') {
+    const { bookingId, items } = req.body || {};
+    if (!bookingId || typeof bookingId !== 'string') return res.status(400).json({ error: 'bookingId required' });
+    if (!Array.isArray(items) || items.length < 1 || items.length > 30) return res.status(400).json({ error: 'items must be a list of 1 to 30 lines' });
+    const clean = [];
+    for (const it of items) {
+      const model = it && typeof it.product_model === 'string' ? it.product_model.trim() : '';
+      const qty = it ? Number(it.qty) : NaN;
+      const price = it && it.unit_price != null && it.unit_price !== '' ? Number(it.unit_price) : null;
+      if (!model || model.length > 200) return res.status(400).json({ error: 'invalid product name' });
+      if (!Number.isInteger(qty) || qty < 1 || qty > 50) return res.status(400).json({ error: 'quantity must be a whole number from 1 to 50' });
+      if (price !== null && (!Number.isFinite(price) || price < 0 || price > 1000000)) return res.status(400).json({ error: 'invalid price' });
+      clean.push({ booking_id: bookingId, product_model: model, qty, unit_price: price, is_serialized: !!(it && it.is_serialized) });
+    }
+    if (token !== undefined && token !== null && token !== '') {
+      const tp = verifyToken(token);
+      if (!tp) return res.status(403).json({ error: 'Missing or invalid customer session' });
+      // bookings made through book.html store the phone as +9665XXXXXXXX while the session token carries 9665XXXXXXXX: compare the last 9 digits
+      const { data: own } = await admin.from('bookings').select('id, customer_phone').eq('id', bookingId).maybeSingle();
+      const last9 = v => String(v || '').replace(/\D/g, '').slice(-9);
+      if (!own || !last9(tp) || last9(own.customer_phone) !== last9(tp)) return res.status(403).json({ error: 'This booking does not belong to you' });
+    }
+    const { data: bk } = await admin.from('bookings').select('id, status, installer_id, created_at').eq('id', bookingId).maybeSingle();
+    if (!bk) return res.status(404).json({ error: 'Booking not found' });
+    if (bk.status !== 'upcoming' || bk.installer_id || (Date.now() - new Date(bk.created_at).getTime()) > 30 * 60 * 1000) {
+      return res.status(409).json({ error: 'This booking can no longer take a product list' });
+    }
+    const { count } = await admin.from('booking_items').select('id', { count: 'exact', head: true }).eq('booking_id', bookingId);
+    if (count) return res.status(409).json({ error: 'This booking already has its product list' });
+    const { error } = await admin.from('booking_items').insert(clean);
+    if (error) return res.status(500).json({ error: error.message });
+    return res.status(200).json({ ok: true, count: clean.length });
+  }
+
   // Whether a slot is still in use is not customer-identifying (count only,
   // no row data) — already fully public info via the booking UI itself.
   if (action === 'slot-booking-count') {
@@ -317,6 +356,37 @@ module.exports = async function handler(req, res) {
         (h || []).forEach((row) => { (historyByWarranty[row.warranty_id] = historyByWarranty[row.warranty_id] || []).push(row); });
       }
       return res.status(200).json({ customerId: cust.id, units: list, history: historyByWarranty });
+    }
+
+    // Inspection reports (PIRs). The customer portal lists, opens and prints a customer's own reports through these two actions
+    // instead of reading the table with the browser's database client.
+    // Ownership comes ONLY from the verified token's phone: the browser sends no phone and no customer id. Only SUBMITTED
+    // reports are returned (drafts stay installer-only). A report id that is missing, a draft, or another customer's gets the
+    // same 404, so ids cannot be probed.
+    if (action === 'reports-list') {
+      const { data, error } = await admin.from('inspection_reports')
+        .select('id, booking_id, installer_id, customer_name, customer_phone, city_name, visit_date, visit_type, status, submitted_at, created_at')
+        .eq('customer_phone', phone).eq('status', 'submitted').order('submitted_at', { ascending: false });
+      if (error) throw error;
+      return res.status(200).json({ data: data || [] });
+    }
+
+    if (action === 'report-get') {
+      const reportId = req.body && req.body.reportId;
+      if (!reportId) return res.status(400).json({ error: 'reportId required' });
+      // anything that is not a UUID string cannot be a report id: same answer as "not yours", never a database error
+      if (typeof reportId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reportId)) return res.status(404).json({ error: 'Report not found' });
+      const { data: report, error } = await admin.from('inspection_reports').select('*').eq('id', reportId).maybeSingle();
+      if (error) throw error;
+      if (!report || report.status !== 'submitted' || report.customer_phone !== phone) return res.status(404).json({ error: 'Report not found' });
+      let booking = null;
+      if (report.booking_id) {
+        const { data: b } = await admin.from('bookings')
+          .select('customer_name, customer_phone, latitude, longitude, location_address, proof_photo_url, proof_qr_url')
+          .eq('id', report.booking_id).eq('customer_phone', phone).maybeSingle();
+        booking = b || null;
+      }
+      return res.status(200).json({ report, booking });
     }
 
     // Mirrors warranty/claim.html's viewProfile() three-way Promise.all, done
