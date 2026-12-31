@@ -1,6 +1,6 @@
 # Browser test of the Inventory UI against the ISOLATED database only (see ui/ui-harness.mjs for what is and is not covered).
 # Needs Node and Playwright; it uses the Playwright install of the ORIGINAL H2O working tree (no install, no server, no network).
-param([string] $PlaywrightRoot = 'C:\Users\jithi\h2o-booking', [switch] $WithBaseline)
+param([string] $PlaywrightRoot = 'C:\Users\jithi\h2o-booking', [switch] $WithBaseline, [string] $Script = 'ui\ui-harness.mjs')
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\common.ps1"
 Test-IsolatedCluster
@@ -16,5 +16,5 @@ if ($WithBaseline) {
   git -C $script:Repo show 'HEAD:admin/dashboard.html' | Set-Content -Path $tmp -Encoding UTF8
   $env:BASELINE_HTML = $tmp
 }
-try { & node (Join-Path $PSScriptRoot 'ui\ui-harness.mjs') } finally { if ($tmp) { Remove-Item $tmp -ErrorAction SilentlyContinue } }
+try { & node (Join-Path $PSScriptRoot $Script) } finally { if ($tmp) { Remove-Item $tmp -ErrorAction SilentlyContinue } }
 exit $LASTEXITCODE

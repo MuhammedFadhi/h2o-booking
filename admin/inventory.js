@@ -80,6 +80,7 @@
   const UI = window.InvUI;
   function banner() {
     const st = moduleState();
+    if (st === 'on') return '';   // no notice while the module is working normally; OFF and READ-ONLY (and errors) are still shown
     const T = UI.t;
     const txt = st === 'off' ? T('The inventory module is <b>OFF</b>. You can configure warehouses, people and items; stock cannot be viewed or posted until it is switched on in Inventory Settings.', 'وحدة المخزون <b>متوقفة</b>. يمكنك إعداد المستودعات والأشخاص والأصناف، ولا يمكن عرض المخزون أو ترحيله حتى يُشغَّل من إعدادات المخزون.')
       : st === 'read_only' ? T('The inventory module is <b>READ-ONLY</b>: stock can be viewed, not posted.', 'وحدة المخزون <b>للقراءة فقط</b>: يمكن عرض المخزون ولا يمكن ترحيله.')

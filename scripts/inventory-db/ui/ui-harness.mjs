@@ -174,7 +174,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await gshot(page, 'overview-ar-1440', 1440);
     await arLeft(page, 'panel-inv-overview');
     { const ov = await page.locator('#panel-inv-overview').innerText();
-      check('UI.O6b Arabic Overview: every label, sentence and the module banner is in Arabic (only names, codes and units stay as entered)', /الأقل مخزوناً أولاً/.test(ov) && /مستوى الخزان/.test(ov) && /وحدة المخزون/.test(ov) && /نفد المخزون:/.test(ov) && !/Tank level|Lowest stock first|Transfers on the way|Need reconciliation|Where the stock is|Connections on|Nothing in transit|Stock ledger|The inventory module|Ranked by|Waiting for you|Out of stock/.test(ov), ov.slice(0, 200)); }
+      check('UI.O6b Arabic Overview: every label and sentence is in Arabic, and the green module notice is gone (only names, codes and units stay as entered)', /الأقل مخزوناً أولاً/.test(ov) && /مستوى الخزان/.test(ov) && !/وحدة المخزون تعمل/.test(ov) && /نفد المخزون:/.test(ov) && !/Tank level|Lowest stock first|Transfers on the way|Need reconciliation|Where the stock is|Connections on|Nothing in transit|Stock ledger|The inventory module|Ranked by|Waiting for you|Out of stock/.test(ov), ov.slice(0, 200)); }
     await page.evaluate(() => window.InvUI.setLang('en')); await page.waitForTimeout(1000);
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(600);
     check('UI.O7 Overview fits a phone screen without sideways scrolling', await page.evaluate(() => document.getElementById('panel-inv-overview').scrollWidth <= window.innerWidth + 2));
@@ -474,7 +474,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await gshot(mas.page, 'gin-ar-1440', 1440);
     await arLeft(mas.page, 'panel-inv-gin');
     { const gt = await mas.page.locator('#panel-inv-gin').innerText();
-      check('UI.G9b Arabic GIN page: header sentence, search box, banner and counts are in Arabic', /يخرج المخزون من المستودع بسند صرف/.test(gt) && /وحدة المخزون/.test(gt) && !/Stock leaves a warehouse|The inventory module|more are waiting|\d+ lines?\b|\d+ units?\b/.test(gt) && /الرقم أو المستلم أو إشعار التسليم/.test(await mas.page.locator('#inv-g-q').getAttribute('placeholder')), gt.slice(0, 200)); }
+      check('UI.G9b Arabic GIN page: header sentence, search box and counts are in Arabic, and there is no module banner', /يخرج المخزون من المستودع بسند صرف/.test(gt) && !/وحدة المخزون تعمل/.test(gt) && !/Stock leaves a warehouse|The inventory module|more are waiting|\d+ lines?\b|\d+ units?\b/.test(gt) && /الرقم أو المستلم أو إشعار التسليم/.test(await mas.page.locator('#inv-g-q').getAttribute('placeholder')), gt.slice(0, 200)); }
     await mas.page.setViewportSize({ width: 390, height: 844 }); await mas.page.waitForTimeout(700);
     await gshot(mas.page, 'gin-ar-390', 390);
     await mas.page.evaluate(() => window.InvUI.setLang('en')); await mas.page.waitForTimeout(1200);
