@@ -483,7 +483,7 @@
   const ginMatch = d => { const q = G.q.trim().toLowerCase(); return !q || [d.doc_no, d.recipient_name, d.from_name, d.delivery_note].join(' ').toLowerCase().includes(q); };
   const fmtDay = v => { const d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString(UI.lang() === 'ar' ? 'ar-u-nu-latn-ca-gregory' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); };
   const WAIT_MAX = 5;
-  const plural = (n, one, many, shown) => (shown == null ? n : shown) + ' ' + (n === 1 ? one : many);
+  const plural = (n, one, many, shown) => { const q = shown == null ? n : shown; return UI.t(q + ' ' + (n === 1 ? one : many), q + ' ' + ({ line: 'سطر', unit: 'وحدة' }[one] || one)); };
 
   function ginTable(el) {
     const R = G.rows.filter(d => ginIn(d, G.f) && ginMatch(d));
@@ -510,7 +510,7 @@
 
   async function showGin() {
     const el = panelEl('inv-gin');
-    el.innerHTML = '<div class="card"><div style="padding:24px;color:var(--muted);">Loading…</div></div>';
+    el.innerHTML = '<div class="card"><div style="padding:24px;color:var(--muted);">' + UI.t('Loading…', 'جارٍ التحميل…') + '</div></div>';
     let r;
     try { r = await rpc('inv_doc_list', { p_type: 'GIN', p_status: null, p_warehouse_id: null, p_limit: 200 }) || { data: [], users: {} }; }
     catch (e) { el.innerHTML = banner() + `<div class="card"><div style="padding:24px;">${esc(e.hint === 'module_off' || /off/i.test(e.message) ? 'Documents are not available while the inventory module is off. Switch it on in Inventory Settings (isolated test environments only).' : e.message)}</div></div>`; return; }
@@ -520,7 +520,7 @@
         acts: `<button type="button" class="btn p" id="inv-d-new">${UI.ic('plus', 's')}New goods issue</button>` }) + banner()
       + (active.length ? `<section class="card">${UI.ch('Waiting for a next step', '', 'Approve first, then issue. Stock goes down only when issued.')}${active.slice(0, WAIT_MAX).map(d => `<div class="li"><div class="g"><span class="b"><span class="n" dir="ltr">${esc(d.doc_no)}</span></span> <span class="small muted">${esc(d.from_name || '—')}, ${esc(d.recipient_name || '')}</span><br>
           <span class="small muted">${esc(plural(Number(d.lines), 'line', 'lines'))}, ${esc(plural(Number(d.qty), 'unit', 'units', num(d.qty)))}</span>
-          <div class="acts"><button type="button" class="btn sm" data-open="${esc(d.id)}">Review</button></div></div><span class="end">${ginChip(d)}</span></div>`).join('')}${active.length > WAIT_MAX ? `<div class="li"><div class="g small muted">${esc(active.length - WAIT_MAX)} more are waiting. Use the filters below to see them.</div></div>` : ''}</section>` : '')
+          <div class="acts"><button type="button" class="btn sm" data-open="${esc(d.id)}">Review</button></div></div><span class="end">${ginChip(d)}</span></div>`).join('')}${active.length > WAIT_MAX ? `<div class="li"><div class="g small muted">${esc(UI.t(`${active.length - WAIT_MAX} more are waiting. Use the filters below to see them.`, `${active.length - WAIT_MAX} أخرى بانتظارك. استخدم المرشحات أدناه لعرضها.`))}</div></div>` : ''}</section>` : '')
       + UI.pills(G.f, [['all', 'All issues', G.rows.length], ['waiting', 'Waiting for approval', ginCount('waiting')], ['ready', 'Ready to issue', ginCount('ready')], ['issued', 'Issued', ginCount('issued')], ['other', 'Rejected or cancelled', ginCount('other')]],
           `<label><span class="sr">Search</span><input class="inp" type="search" id="inv-g-q" value="${esc(G.q)}" placeholder="Number, issued to, delivery note" style="width:260px;max-width:100%;"></label>`)
       + '<section class="card" id="inv-g-table"></section>'

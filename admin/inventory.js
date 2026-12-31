@@ -65,9 +65,10 @@
   const UI = window.InvUI;
   function banner() {
     const st = moduleState();
-    const txt = st === 'off' ? 'The inventory module is <b>OFF</b>. You can configure warehouses, people and items; stock cannot be viewed or posted until it is switched on in Inventory Settings.'
-      : st === 'read_only' ? 'The inventory module is <b>READ-ONLY</b>: stock can be viewed, not posted.'
-      : 'The inventory module is <b>ON</b>.';
+    const T = UI.t;
+    const txt = st === 'off' ? T('The inventory module is <b>OFF</b>. You can configure warehouses, people and items; stock cannot be viewed or posted until it is switched on in Inventory Settings.', 'وحدة المخزون <b>متوقفة</b>. يمكنك إعداد المستودعات والأشخاص والأصناف، ولا يمكن عرض المخزون أو ترحيله حتى يُشغَّل من إعدادات المخزون.')
+      : st === 'read_only' ? T('The inventory module is <b>READ-ONLY</b>: stock can be viewed, not posted.', 'وحدة المخزون <b>للقراءة فقط</b>: يمكن عرض المخزون ولا يمكن ترحيله.')
+      : T('The inventory module is <b>ON</b>.', 'وحدة المخزون <b>تعمل</b>.');
     return `<div style="margin-bottom:14px">${UI.note(st === 'on' ? 'green' : 'amber', st === 'on' ? 'circle-check' : 'info', txt)}</div>`;
   }
   const badge = (text, cls) => UI.chip(/completed|posted|approved|received|success/.test(cls) ? 'green' : /cancel|reject|fail/.test(cls) ? 'red' : /pending|submitted|partial/.test(cls) ? 'amber' : /installed|progress|transit|dispatch/.test(cls) ? 'blue' : '', text);

@@ -83,6 +83,23 @@ async function submit(page, reason = 'ui test') {
 async function settle(page) { await page.waitForFunction(() => !document.querySelector('.inv-ov[data-inv]')); await page.waitForTimeout(500); }
 const goPanel = (page, name) => page.evaluate(n => showPanel(n), name);   // what restorePanelFromURL() and the topnav call, incl. the permission guard
 const row = (page, panel, name) => (panel === 'inv-warehouses' ? page.locator(`#panel-${panel} .card`).first().locator('tbody tr') : page.locator(`#panel-${panel} tbody tr`)).filter({ has: page.locator('td').first().locator(`:text-is("${name}")`) });
+// English wording left on a panel while it is in Arabic (data such as names, codes and numbers is ignored). Printed as ARLEFT lines for review.
+const arLeft = async (page, id) => {
+  const left = await page.evaluate((pid) => {
+    const root = document.getElementById(pid); const out = new Set(); if (!root) return ['(panel missing)'];
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(p.nodeName)) continue;
+      const v = n.nodeValue.trim(); if (!v || !/[A-Za-z]{3,}/.test(v)) continue;
+      if (/^[A-Z0-9][A-Z0-9._\/ -]*$/.test(v) && /[0-9-]/.test(v)) continue;   // codes such as GIN-0001 or UI-SN-3
+      out.add(v);
+    }
+    root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el => ['placeholder', 'title', 'aria-label'].forEach(k => { const v = el.getAttribute(k); if (v && /[A-Za-z]{3,}/.test(v)) out.add('[' + k + '] ' + v); }));
+    return [...out];
+  }, id);
+  left.forEach(x => console.log('ARLEFT|' + id + '|' + x.slice(0, 160)));
+  return left;
+};
 const gshot = async (page, name, w) => { await page.setViewportSize({ width: w, height: 1300 }); await page.waitForTimeout(500); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };   // top of the page, for side-by-side comparison
 const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: true });
 
@@ -155,6 +172,9 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await page.evaluate(() => window.InvUI.setLang('ar')); await page.waitForTimeout(1500);
     check('UI.O6 Overview switches to Arabic right-to-left', await page.evaluate(() => document.getElementById('panel-inv-overview').getAttribute('dir')) === 'rtl' && /نظرة عامة|المخزون المتاح/.test(await page.locator('#panel-inv-overview').innerText()));
     await gshot(page, 'overview-ar-1440', 1440);
+    await arLeft(page, 'panel-inv-overview');
+    { const ov = await page.locator('#panel-inv-overview').innerText();
+      check('UI.O6b Arabic Overview: every label, sentence and the module banner is in Arabic (only names, codes and units stay as entered)', /الأقل مخزوناً أولاً/.test(ov) && /مستوى الخزان/.test(ov) && /وحدة المخزون/.test(ov) && /نفد المخزون:/.test(ov) && !/Tank level|Lowest stock first|Transfers on the way|Need reconciliation|Where the stock is|Connections on|Nothing in transit|Stock ledger|The inventory module|Ranked by|Waiting for you|Out of stock/.test(ov), ov.slice(0, 200)); }
     await page.evaluate(() => window.InvUI.setLang('en')); await page.waitForTimeout(1000);
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(600);
     check('UI.O7 Overview fits a phone screen without sideways scrolling', await page.evaluate(() => document.getElementById('panel-inv-overview').scrollWidth <= window.innerWidth + 2));
@@ -260,6 +280,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     check('UI.L1 Arabic switches the Inventory screens to right-to-left and leaves the H2O shell as it was', await page.evaluate(() => document.getElementById('panel-inv-warehouses').getAttribute('dir') === 'rtl' && document.documentElement.dir !== 'rtl' && document.body.dir !== 'rtl'));
     check('UI.L2 Arabic: the headings and buttons use the standalone application\'s wording', /المستودعات/.test(await page.locator('#panel-inv-warehouses').innerText()) && /بحث|إضافة|تعديل|نشط/.test(await page.locator('#panel-inv-warehouses').innerText()), (await page.locator('#panel-inv-warehouses').innerText()).slice(0, 300));
     await shot(page, 'layout-warehouses-tree-ar');
+    await arLeft(page, 'panel-inv-warehouses');
     await page.evaluate(() => window.InvUI.setLang('en')); await page.waitForTimeout(1000);
     await page.locator('#panel-inv-warehouses [data-view="list"]').click(); await page.waitForTimeout(500);
     await openNav(page, 'Inventory Settings', 'inv-settings');
@@ -449,6 +470,9 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await mas.page.evaluate(() => window.InvUI.setLang('ar')); await mas.page.waitForTimeout(1500);
     check('UI.G9 Arabic: the GIN page is right-to-left and uses the standalone wording', await mas.page.evaluate(() => document.getElementById('panel-inv-gin').getAttribute('dir')) === 'rtl' && /صرف البضائع/.test(await gp.innerText()) && /بانتظار الخطوة التالية/.test(await gp.innerText()), (await gp.innerText()).slice(0, 160));
     await gshot(mas.page, 'gin-ar-1440', 1440);
+    await arLeft(mas.page, 'panel-inv-gin');
+    { const gt = await mas.page.locator('#panel-inv-gin').innerText();
+      check('UI.G9b Arabic GIN page: header sentence, search box, banner and counts are in Arabic', /يخرج المخزون من المستودع بسند صرف/.test(gt) && /وحدة المخزون/.test(gt) && !/Stock leaves a warehouse|The inventory module|more are waiting|\d+ lines?\b|\d+ units?\b/.test(gt) && /الرقم أو المستلم أو إشعار التسليم/.test(await mas.page.locator('#inv-g-q').getAttribute('placeholder')), gt.slice(0, 200)); }
     await mas.page.setViewportSize({ width: 390, height: 844 }); await mas.page.waitForTimeout(700);
     await gshot(mas.page, 'gin-ar-390', 390);
     await mas.page.evaluate(() => window.InvUI.setLang('en')); await mas.page.waitForTimeout(1200);

@@ -12,6 +12,7 @@
 (function () {
   if (!window.Inventory || !window.Inventory.kit || !window.InvUI) return;
   const UI = window.InvUI;
+  const t = UI.t;   // t(English, Arabic): the Arabic wording is the standalone application's where it has one
   const { esc, rpc, panelEl, isMaster, moduleState, fmtDate, empty, tableWrap, top } = window.Inventory.kit;
 
   const SHOW = 9, OV = { all: false };
@@ -30,7 +31,7 @@
   const heroAmt = a => { const k = keys(a); if (k.length <= 1) return N(k.length ? a[k[0]] : 0) + (k.length ? `<span style="font-size:.42em;font-weight:500;opacity:.85;margin-inline-start:6px">${esc(k[0])}</span>` : ''); return `<span style="display:inline-flex;flex-wrap:wrap;column-gap:18px;row-gap:2px">${k.map(u => `<span class="nowrap">${N(a[u])}<span style="font-size:.42em;font-weight:500;opacity:.85;margin-inline-start:5px">${esc(u)}</span></span>`).join('')}</span>`; };
 
   const tile = ({ l, v, s, i, k }) => `<div class="tile"><span class="l"><span class="ti ${k || ''}">${UI.ic(i, 's')}</span>${esc(l)}</span><span class="v">${v}</span><span class="s">${s}</span></div>`;
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const plural = (n, one, many) => t(`${n} ${n === 1 ? one : many}`, `${n} وحدة`);
 
   async function pool(list, n, fn) {
     const out = new Array(list.length); let i = 0;
@@ -40,10 +41,10 @@
 
   async function showOverview() {
     const el = panelEl('inv-overview');
-    el.innerHTML = '<div class="card"><div class="cb" style="padding:24px;"><span class="muted">Loading…</span></div></div>';
+    el.innerHTML = '<div class="card"><div class="cb" style="padding:24px;"><span class="muted">' + t('Loading…', 'جارٍ التحميل…') + '</span></div></div>';
     if (moduleState() === 'off') {
-      el.innerHTML = UI.pageHead({ h: 'Inventory is switched off', p: 'All data is kept. Nothing can be read or changed until the Master Admin switches it on.' }) +
-        UI.note('blue', 'power', isMaster() ? 'You are the Master Admin. Switch inventory on or to read only in Inventory Settings. Users and the audit history stay available.' : 'The inventory module is switched off. Ask the Master Admin to switch it on.');
+      el.innerHTML = UI.pageHead({ h: t('Inventory is switched off', 'المخزون متوقف'), p: t('All data is kept. Nothing can be read or changed until the Master Admin switches it on.', 'كل البيانات محفوظة. لا يمكن عرض أو تغيير أي شيء حتى يشغله المشرف العام.') }) +
+        UI.note('blue', 'power', isMaster() ? t('You are the Master Admin. Switch inventory on or to read only in Inventory Settings. Users and the audit history stay available.', 'أنت المشرف العام. شغّل المخزون أو اجعله للقراءة فقط من إعدادات المخزون. تبقى صفحة المستخدمين وسجل التدقيق متاحة.') : t('The inventory module is switched off. Ask the Master Admin to switch it on.', 'وحدة المخزون متوقفة. اطلب من المشرف العام تشغيلها.'));
       return;
     }
     let whs, items;
@@ -88,14 +89,15 @@
     const rest = nodes.slice(1), shownRest = OV.all ? rest : rest.slice(0, SHOW - 1), shown = new Set(shownRest.map(n => n.id));
     const col2 = shownRest.filter(n => dist[n.id] == null || dist[n.id] === 1), col3 = shownRest.filter(n => dist[n.id] >= 2);
     const pct = n => (nItems ? Math.min(100, Math.round(n.kinds / nItems * 100)) : 0);
-    const nodeHtml = n => `<div data-n="${esc(n.id)}"><button type="button" class="node" data-wh="${esc(n.id)}"><span class="cyl">${level('w' + n.id, pct(n))}</span><span class="nt"><span class="row"><span class="nm">${esc(n.w.name)}</span><span class="vl">${amtOne(n.a)}</span></span><span class="row sub"><span>${n.kinds} of ${nItems} items</span><span class="muted">${keys(n.m).length ? amt(n.m) + ' moving' : ''}</span></span></span></button></div>`;
-    const bigHtml = n => `<div data-n="${esc(n.id)}"><button type="button" class="node M" data-wh="${esc(n.id)}"><span><span class="nm">${esc(n.w.name)}</span><br><span class="sub">${esc(n.w.code && n.w.code !== n.w.name ? n.w.code : 'Holds the most items')}</span></span>
-        <span class="cyl">${level('w' + n.id, pct(n))}<span class="ct"><span class="vl"${keys(n.a).length > 1 ? ' style="font-size:15px"' : ''}>${amtOne(n.a)}</span><span class="sub">${n.kinds} of ${nItems} items</span></span></span>
-        <span class="sub">${keys(n.m).length ? amt(n.m) + ' in transit' : 'Nothing in transit'}</span></button></div>`;
+    const kinds = n => t(`${n.kinds} of ${nItems} items`, `${n.kinds} من ${nItems} صنف`);
+    const nodeHtml = n => `<div data-n="${esc(n.id)}"><button type="button" class="node" data-wh="${esc(n.id)}"><span class="cyl">${level('w' + n.id, pct(n))}</span><span class="nt"><span class="row"><span class="nm">${esc(n.w.name)}</span><span class="vl">${amtOne(n.a)}</span></span><span class="row sub"><span>${kinds(n)}</span><span class="muted">${keys(n.m).length ? amt(n.m) + ' ' + t('moving', 'في الطريق') : ''}</span></span></span></button></div>`;
+    const bigHtml = n => `<div data-n="${esc(n.id)}"><button type="button" class="node M" data-wh="${esc(n.id)}"><span><span class="nm">${esc(n.w.name)}</span><br><span class="sub">${esc(n.w.code && n.w.code !== n.w.name ? n.w.code : t('Holds the most items', 'الأكثر أصنافاً'))}</span></span>
+        <span class="cyl">${level('w' + n.id, pct(n))}<span class="ct"><span class="vl"${keys(n.a).length > 1 ? ' style="font-size:15px"' : ''}>${amtOne(n.a)}</span><span class="sub">${kinds(n)}</span></span></span>
+        <span class="sub">${keys(n.m).length ? amt(n.m) + ' ' + t('in transit', 'في الطريق') : t('Nothing in transit', 'لا شيء في الطريق')}</span></button></div>`;
 
     const scopeTag = isMaster() ? 'All locations' : 'Your warehouses';
     const waves = ['M0 60V30q60-22 120 0t120 0 120 0 120 0 120 0 120 0 120 0 120 0V60z', 'M0 60V26q80-18 160 0t160 0 160 0 160 0 160 0 160 0V60z'].map(d => `<svg viewBox="0 0 960 60" preserveAspectRatio="none"><path d="${d}"/></svg>`).join('');
-    const sub = `Out of stock: ${outItems.length}. Waiting for you: ${waiting.length + (reconN ? 1 : 0)}.`;
+    const sub = t(`Out of stock: ${outItems.length}. Waiting for you: ${waiting.length + (reconN ? 1 : 0)}.`, `نفد المخزون: ${outItems.length}. بانتظارك: ${waiting.length + (reconN ? 1 : 0)}.`);
 
     el.innerHTML = UI.pageHead({ h: 'Overview', p: sub, acts: `<button class="btn" type="button" id="inv-ov-stock">${UI.ic('chart-column', 's')}Warehouse stock</button><button class="btn p" type="button" id="inv-ov-docs">${UI.ic('arrow-left-right', 's')}Stock transfers</button>` }) +
       window.Inventory.kit.banner() +
@@ -103,40 +105,40 @@
         <div class="hero"><span class="sea" aria-hidden="true">${waves}</span>
           <div class="l"><span class="ti">${UI.ic('package', 's')}</span>Available stock<span class="tagx">${scopeTag}</span></div>
           <div class="v"${keys(avail).length > 1 ? ' style="font-size:clamp(24px,2.6vw,34px)"' : ''}>${heroAmt(avail)}</div>
-          <div class="s"><b>${keys(moving).length ? amt(moving) : N(0)}</b> in transit</div></div>
-        ${tile({ l: 'Out of stock', v: N(outItems.length), s: 'nothing on the shelf', i: 'package-open', k: 'red' })}
-        ${tile({ l: 'Transfers on the way', v: N(transit.length), s: transit.length ? 'dispatched, not yet received' : 'nothing in transit', i: 'truck', k: 'sky' })}
-        ${tile({ l: 'Waiting for approval', v: N(waiting.length), s: waiting.length ? 'documents submitted' : 'nothing waiting', i: 'inbox' })}
-        ${tile({ l: 'Need reconciliation', v: N(reconN), s: reconN ? 'installations to review' : 'all installations posted', i: 'triangle-alert', k: 'amber' })}
+          <div class="s"><b>${keys(moving).length ? amt(moving) : N(0)}</b> ${t('in transit', 'في الطريق')}</div></div>
+        ${tile({ l: t('Out of stock', 'نفد المخزون'), v: N(outItems.length), s: t('nothing on the shelf', 'لا شيء على الرف'), i: 'package-open', k: 'red' })}
+        ${tile({ l: t('Transfers on the way', 'تحويلات في الطريق'), v: N(transit.length), s: transit.length ? t('dispatched, not yet received', 'أُرسلت ولم تُستلم بعد') : t('nothing in transit', 'لا شيء في الطريق'), i: 'truck', k: 'sky' })}
+        ${tile({ l: t('Waiting for approval', 'بانتظار الموافقة'), v: N(waiting.length), s: waiting.length ? t('documents submitted', 'مستندات مُرسلة') : t('nothing waiting', 'لا شيء بانتظار الموافقة'), i: 'inbox' })}
+        ${tile({ l: t('Need reconciliation', 'تحتاج إلى تسوية'), v: N(reconN), s: reconN ? t('installations to review', 'تركيبات للمراجعة') : t('all installations posted', 'كل التركيبات مرحّلة'), i: 'triangle-alert', k: 'amber' })}
       </div>
       <section class="card">
-        <div class="ch"><h2>Where the stock is</h2><p>Tank level is how many of the stocked items each warehouse holds.</p><div class="x"><div class="key"><span><i></i>On hand</span><span><i class="p"></i>In transit</span></div></div></div>
+        <div class="ch"><h2>Where the stock is</h2><p>${t('Tank level is how many of the stocked items each warehouse holds.', 'مستوى الخزان هو عدد الأصناف المخزنة التي يحتفظ بها كل مستودع.')}</p><div class="x"><div class="key"><span><i></i>On hand</span><span><i class="p"></i>In transit</span></div></div></div>
         ${nodes.length ? `<div class="net gen2${col3.length ? '' : ' two'}" id="inv-net">
           <div class="col">${bigHtml(root)}</div>
           <div class="col w">${col2.map(nodeHtml).join('')}</div>
           ${col3.length ? `<div class="col v">${col3.map(nodeHtml).join('')}</div>` : ''}
           <svg class="pipes" aria-hidden="true"></svg></div>
-          ${rest.length > SHOW - 1 ? `<div style="padding:0 24px 16px"><button type="button" class="btn sm q" id="inv-ov-all">${OV.all ? 'Show fewer warehouses' : `Show all ${nodes.length} warehouses`}</button></div>` : ''}`
-        : `<div class="cb" style="padding:20px;">${UI.note('blue', 'warehouse', isMaster() ? 'No warehouse has stock handling switched on yet. Switch it on under Warehouses.' : 'You have no stock-enabled warehouse assigned.')}</div>`}
+          ${rest.length > SHOW - 1 ? `<div style="padding:0 24px 16px"><button type="button" class="btn sm q" id="inv-ov-all">${OV.all ? t('Show fewer warehouses', 'عرض عدد أقل من المستودعات') : t(`Show all ${nodes.length} warehouses`, `عرض كل ${nodes.length} مستودع`)}</button></div>` : ''}`
+        : `<div class="cb" style="padding:20px;">${UI.note('blue', 'warehouse', isMaster() ? t('No warehouse has stock handling switched on yet. Switch it on under Warehouses.', 'لم يُفعَّل التعامل مع المخزون في أي مستودع بعد. فعّله من صفحة المستودعات.') : t('You have no stock-enabled warehouse assigned.', 'لم يُخصَّص لك مستودع يتعامل مع المخزون.'))}</div>`}
         <dl class="strip">
           <div><dt>Items</dt><dd>${N(nItems)}</dd></div>
           <div><dt>Warehouses</dt><dd>${N(holders.length)} of ${N(whs.length)}</dd></div>
           <div><dt>On hand</dt><dd>${amtOne(avail)}</dd></div>
           <div><dt>Stock in transit</dt><dd>${amtOne(moving)}</dd></div>
-          <div><dt>Connections on</dt><dd>${N(enabledRoutes.length)}</dd></div>
+          <div><dt>${t('Connections on', 'مسارات مفعّلة')}</dt><dd>${N(enabledRoutes.length)}</dd></div>
         </dl>
       </section>
       <div class="grid g2" style="align-items:start">
         <section class="card">
-          <div class="ch"><h2>Lowest stock first</h2><p>Ranked by units on hand</p><div class="x"><button type="button" class="btn sm q" id="inv-ov-items">Items</button></div></div>
-          ${lowest.length ? tableWrap(`<table><thead><tr><th>Item</th><th class="num">On hand</th><th>Status</th></tr></thead><tbody>${lowest.map(i => `<tr><td><b class="b">${esc(i.name)}</b><br><span class="small muted">${esc(i.sku)}</span></td><td class="num">${N(i.on_hand)} <span class="muted small">${esc(i.unit || 'pcs')}</span></td><td>${Number(i.on_hand) <= 0 ? UI.chip('red', 'Out') : UI.chip('green', 'In stock')}</td></tr>`).join('')}</tbody></table>`) : empty(items.length ? 'No stock-enabled items yet.' : 'No items are configured yet.')}
+          <div class="ch"><h2>${t('Lowest stock first', 'الأقل مخزوناً أولاً')}</h2><p>${t('Ranked by units on hand', 'مرتبة حسب الوحدات المتوفرة')}</p><div class="x"><button type="button" class="btn sm q" id="inv-ov-items">Items</button></div></div>
+          ${lowest.length ? tableWrap(`<table><thead><tr><th>${t('Item', 'الصنف')}</th><th class="num">On hand</th><th>Status</th></tr></thead><tbody>${lowest.map(i => `<tr><td><b class="b">${esc(i.name)}</b><br><span class="small muted">${esc(i.sku)}</span></td><td class="num">${N(i.on_hand)} <span class="muted small">${esc(i.unit || 'pcs')}</span></td><td>${Number(i.on_hand) <= 0 ? UI.chip('red', 'Out') : UI.chip('green', 'In stock')}</td></tr>`).join('')}</tbody></table>`) : empty(items.length ? t('No stock-enabled items yet.', 'لا توجد أصناف مفعّلة للمخزون بعد.') : t('No items are configured yet.', 'لم تُضف أصناف بعد.'))}
         </section>
         <div class="stack">
           <section class="card">
             <div class="ch"><h2>Waiting for you</h2></div>
             <div role="region" tabindex="0" aria-label="Waiting for you" style="max-height:min(440px,62vh);overflow-y:auto;">
               ${waiting.slice(0, 12).map(d => `<div class="li"><div class="g"><span class="b">${esc(d.doc_no)}</span> ${UI.chip('amber', 'Waiting for approval')}<br><span class="small muted">${esc(d.from_name || '—')} → ${esc(d.to_name || d.recipient_name || '—')}, ${esc(plural(Number(d.qty), 'unit', 'units'))}</span><div class="acts"><button type="button" class="btn sm" data-review="${esc(d.doc_type)}">Review</button></div></div></div>`).join('')}
-              ${reconN ? `<div class="li"><div class="g"><span class="b">${N(reconN)} installation${reconN === 1 ? '' : 's'} need reconciliation</span><br><span class="small muted">Stock could not be deducted automatically.</span><div class="acts"><button type="button" class="btn sm" id="inv-ov-recon">Open</button></div></div></div>` : ''}
+              ${reconN ? `<div class="li"><div class="g"><span class="b">${N(reconN)} ${t(`installation${reconN === 1 ? '' : 's'} need reconciliation`, 'تركيبات تحتاج إلى تسوية')}</span><br><span class="small muted">${t('Stock could not be deducted automatically.', 'تعذّر خصم المخزون تلقائياً.')}</span><div class="acts"><button type="button" class="btn sm" id="inv-ov-recon">${t('Open', 'فتح')}</button></div></div></div>` : ''}
               ${waiting.length || reconN ? '' : '<div class="li muted">Nothing waiting. New requests appear here.</div>'}
             </div>
           </section>
@@ -144,10 +146,10 @@
       </div>
       <div class="grid g2e">
         <section class="card">
-          <div class="ch"><h2>In transit now</h2><p>Dispatched but not yet received</p></div>
-          ${transit.length ? tableWrap(`<table><thead><tr><th>Document</th><th>From</th><th>To</th><th class="num">Quantity</th></tr></thead><tbody>${transit.slice(0, 8).map(d => `<tr><td><b class="b">${esc(d.doc_no)}</b></td><td>${esc(d.from_name || '—')}</td><td>${esc(d.to_name || '—')}</td><td class="num">${N(d.qty)}</td></tr>`).join('')}</tbody></table>`) : empty('Nothing is in transit.')}
+          <div class="ch"><h2>${t('In transit now', 'في الطريق الآن')}</h2><p>${t('Dispatched but not yet received', 'أُرسلت ولم تُستلم بعد')}</p></div>
+          ${transit.length ? tableWrap(`<table><thead><tr><th>Document</th><th>From</th><th>To</th><th class="num">Quantity</th></tr></thead><tbody>${transit.slice(0, 8).map(d => `<tr><td><b class="b">${esc(d.doc_no)}</b></td><td>${esc(d.from_name || '—')}</td><td>${esc(d.to_name || '—')}</td><td class="num">${N(d.qty)}</td></tr>`).join('')}</tbody></table>`) : empty(t('Nothing is in transit.', 'لا شيء في الطريق.'))}
         </section>
-        <section class="card" id="inv-ov-ledger"><div class="ch"><h2>Stock ledger</h2><p>Every movement, newest first</p></div><div class="cb" style="padding:16px 20px;"><span class="muted">Loading…</span></div></section>
+        <section class="card" id="inv-ov-ledger"><div class="ch"><h2>Stock ledger</h2><p>Every movement, newest first</p></div><div class="cb" style="padding:16px 20px;"><span class="muted">${t('Loading…', 'جارٍ التحميل…')}</span></div></section>
       </div>`;
 
     const go = p => { if (window.showPanel) window.showPanel(p, document.querySelector(`.nav-item[onclick*="'${p}'"]`)); };
@@ -174,7 +176,7 @@
     const ledgers = await pool(nodes.slice(0, 3), 3, n => rpc('inv_ledger', { p_warehouse_id: Number(n.w.id), p_item_id: null, p_limit: 6 }).then(r => ({ w: n.w, r })));
     const moves = ledgers.filter(Boolean).flatMap(l => ((l.r && l.r.data) || []).map(x => ({ ...x, wh: l.w.name }))).sort((x, y) => String(y.posted_at).localeCompare(String(x.posted_at))).slice(0, 5);
     const lb = el.querySelector('#inv-ov-ledger');
-    if (lb) { lb.innerHTML = '<div class="ch"><h2>Stock ledger</h2><p>Every movement, newest first</p></div>' + (moves.length ? tableWrap(`<table><thead><tr><th>When</th><th>Warehouse</th><th>Item</th><th class="num">Change</th></tr></thead><tbody>${moves.map(m => `<tr><td class="small muted">${esc(fmtDate(m.posted_at))}</td><td>${esc(m.wh)}</td><td>${esc(m.item)}<br><span class="small muted">${esc(m.doc_no)}</span></td><td class="num"><span class="b ${Number(m.qty_change) < 0 ? '' : 'green'}" dir="ltr">${Number(m.qty_change) > 0 ? '+' : ''}${esc(fmt(m.qty_change))}</span></td></tr>`).join('')}</tbody></table>`) : empty('No stock movements yet.')); UI.finish(lb); }
+    if (lb) { lb.innerHTML = '<div class="ch"><h2>Stock ledger</h2><p>Every movement, newest first</p></div>' + (moves.length ? tableWrap(`<table><thead><tr><th>When</th><th>Warehouse</th><th>${t('Item', 'الصنف')}</th><th class="num">Change</th></tr></thead><tbody>${moves.map(m => `<tr><td class="small muted">${esc(fmtDate(m.posted_at))}</td><td>${esc(m.wh)}</td><td>${esc(m.item)}<br><span class="small muted">${esc(m.doc_no)}</span></td><td class="num"><span class="b ${Number(m.qty_change) < 0 ? '' : 'green'}" dir="ltr">${Number(m.qty_change) > 0 ? '+' : ''}${esc(fmt(m.qty_change))}</span></td></tr>`).join('')}</tbody></table>`) : empty(t('No stock movements yet.', 'لا توجد حركات مخزون بعد.'))); UI.finish(lb); }
   }
 
   // Pipes (same geometry as the standalone Overview): from the right edge of one tank to the left edge of the next, with rounded elbows.
@@ -197,7 +199,7 @@
     svg.innerHTML = ds.map(x => `<path class="w" pathLength="1" d="${x.d}"/>`).join('') + ds.map(x => `<path class="e" pathLength="1" d="${x.d}"/>`).join('')
       + ds.filter(x => x.q).map(x => `<path class="f" d="${x.d}"/>${calm() ? '' : [0, 1, 2, 3].map(i => `<circle r="2.3"><animateMotion dur="2.8s" begin="-${i * .7}s" repeatCount="indefinite" path="${x.d}"${x.l.bk && !x.l.fw ? ' keyPoints="1;0" keyTimes="0;1" calcMode="linear"' : ''}/></circle>`).join('')}`).join('');
     ds.filter(x => x.q).forEach(x => {
-      const s = document.createElement('span'); s.className = 'tag'; s.innerHTML = UI.ic('truck', 's') + esc(fmt(x.q)); s.title = 'Units in transit';
+      const s = document.createElement('span'); s.className = 'tag'; s.innerHTML = UI.ic('truck', 's') + esc(fmt(x.q)); s.title = t('Units in transit', 'وحدات في الطريق');
       s.style.left = X(((R[x.l.f].z + R[x.l.g].a) / 2 + R[x.l.g].a) / 2 + 2 * d) + 'px'; s.style.top = R[x.l.g].y + 'px'; net.appendChild(s);
     });
   }
