@@ -68,6 +68,23 @@ SADA.InspectionReport = (function () {
     { value: 'other',         label: 'Other' },
   ];
 
+  // A new report's Visit Type dropdown used to always fall back to whichever
+  // <option> is listed first ("Installation"), regardless of what the booking
+  // actually was — nothing pre-selected it from the booking's own type, so an
+  // installer who didn't think to change it left every filter-change/service/
+  // repair visit mislabeled as an installation. Map the booking's real type so
+  // the dropdown opens on the right value; the installer can still override it.
+  const BOOKING_TYPE_TO_VISIT_TYPE = {
+    installation: 'installation',
+    repair: 'service',
+    quarterly_service: 'filter_change',
+    maintenance: 'filter_change',
+    annual_service: 'service',
+    general_service: 'service',
+    relocation: 'other',
+    inspection: 'other',
+  };
+
   const LOGO_CANDIDATES = ['/assets/SADA_h2o_logo.png', '../assets/SADA_h2o_logo.png', 'assets/SADA_h2o_logo.png'];
 
   // Iconify (tabler) icons — inline SVG, not emoji.
@@ -351,6 +368,12 @@ SADA.InspectionReport = (function () {
   function tplForm(booking, existing, ctx) {
     const b = booking || {};
     const r = existing || {};
+    // Only seed a default for a brand-new report — a continued/existing
+    // draft's own saved visit_type (even if it's falsy some other way) must
+    // never be second-guessed here.
+    if (!existing) {
+      r.visit_type = BOOKING_TYPE_TO_VISIT_TYPE[b.booking_type] || 'installation';
+    }
     // Default every row to "Good" — the common case — so the installer only
     // has to tap the rows that actually need Normal/Poor. A continued draft's
     // real saved selections (including a deliberate "Good") still win.
