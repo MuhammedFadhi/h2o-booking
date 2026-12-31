@@ -11,6 +11,7 @@
  *       saves the report, uploads the completion/QR photos, records GPS,
  *       flips the booking to 'installed', and creates pending warranties.
  *   openView(reportId, { canPrint })
+ *   openViewData(report, booking, { canPrint })  — same screen from data already fetched (customer portal, via /api/customer-self)
  *   exportPDF(reportId)
  *   list({ from, to, status, installerId })
  *   listByInstaller(id) / listByBooking(id) / listByCustomerPhone(phone)
@@ -67,6 +68,23 @@ SADA.InspectionReport = (function () {
     { value: 'filter_change', label: 'Filter Change' },
     { value: 'other',         label: 'Other' },
   ];
+
+  // A new report's Visit Type dropdown used to always fall back to whichever
+  // <option> is listed first ("Installation"), regardless of what the booking
+  // actually was — nothing pre-selected it from the booking's own type, so an
+  // installer who didn't think to change it left every filter-change/service/
+  // repair visit mislabeled as an installation. Map the booking's real type so
+  // the dropdown opens on the right value; the installer can still override it.
+  const BOOKING_TYPE_TO_VISIT_TYPE = {
+    installation: 'installation',
+    repair: 'service',
+    quarterly_service: 'filter_change',
+    maintenance: 'filter_change',
+    annual_service: 'service',
+    general_service: 'service',
+    relocation: 'other',
+    inspection: 'other',
+  };
 
   const LOGO_CANDIDATES = ['/assets/SADA_h2o_logo.png', '../assets/SADA_h2o_logo.png', 'assets/SADA_h2o_logo.png'];
 
@@ -185,6 +203,7 @@ SADA.InspectionReport = (function () {
     if (error) throw error;
     return data || [];
   }
+  // NOT used by the customer portal any more (it calls /api/customer-self 'reports-list'); needs a signed-in Admin / staff session.
   async function listByCustomerPhone(phone) {
     const { data, error } = await window.db.from(TABLE).select(LIST_COLUMNS)
       .eq('customer_phone', phone).eq('status', 'submitted')
@@ -351,6 +370,12 @@ SADA.InspectionReport = (function () {
   function tplForm(booking, existing, ctx) {
     const b = booking || {};
     const r = existing || {};
+    // Only seed a default for a brand-new report — a continued/existing
+    // draft's own saved visit_type (even if it's falsy some other way) must
+    // never be second-guessed here.
+    if (!existing) {
+      r.visit_type = BOOKING_TYPE_TO_VISIT_TYPE[b.booking_type] || 'installation';
+    }
     // Default every row to "Good" — the common case — so the installer only
     // has to tap the rows that actually need Normal/Poor. A continued draft's
     // real saved selections (including a deliberate "Good") still win.
@@ -1293,6 +1318,18 @@ SADA.InspectionReport = (function () {
               else await renewOrCreateWarrantyOnServiceVisit(ctx.bookingId, jt, ctx.installerName);
             } catch (werr) { console.warn('[IR] warranty tracking update failed', werr); }
 
+            // Inventory: ask the server to record the installation stock usage.
+            // Never blocks or fails the PIR. While the inventory module / install
+            // gate is off (the default) the server answers {reason:'disabled'} and
+            // writes nothing; any failure is turned into a reconciliation record
+            // server-side, so a thrown error here is only logged.
+            if (isInstall) {
+              try {
+                const inv = await window.db.rpc('inv_installation_complete', { p_booking_id: ctx.bookingId });
+                if (inv && inv.error) console.warn('[IR] inventory hook:', inv.error.message || inv.error);
+              } catch (ierr) { console.warn('[IR] inventory hook failed', ierr); }
+            }
+
             // Fire-and-forget SMS (server checks sms_settings.inspection_report toggle)
             fetch('/api/notify-report', {
               method: 'POST',
@@ -1374,11 +1411,22 @@ SADA.InspectionReport = (function () {
   async function openView(reportId, opts = {}) {
     const r = await loadReport(reportId);
     if (!r) { alert('Report not found'); return; }
+    const booking = r.booking_id ? await loadBooking(r.booking_id) : null;
+    return renderView(r, booking, opts);
+  }
+
+  // Customer portal: the report and its booking summary come from /api/customer-self ('report-get', verified customer token),
+  // not from the browser's database client, so the same view/print screen is shown without any table read in the browser.
+  function openViewData(report, booking, opts = {}) {
+    if (!report) { alert('Report not found'); return; }
+    return renderView({ ...report, components: report.components ? { ...report.components } : report.components }, booking || null, opts);
+  }
+
+  function renderView(r, booking, opts) {
     if (r?.components?.__remarks) {
       r.component_remarks = r.components.__remarks;
       delete r.components.__remarks;
     }
-    const booking = r.booking_id ? await loadBooking(r.booking_id) : null;
     const root = openModal(tplView(booking, r));
     root.addEventListener('click', (e) => {
       const a = e.target?.dataset?.action;
@@ -1408,7 +1456,7 @@ SADA.InspectionReport = (function () {
 
   return {
     CHECKLIST, VISIT_TYPES,
-    openForm, openView, exportPDF,
+    openForm, openView, openViewData, exportPDF,
     list, listByInstaller, listByBooking, listByCustomerPhone,
     rowHTML, close: closeModal,
     // utilities

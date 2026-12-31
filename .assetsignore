@@ -20,3 +20,12 @@ scripts/
 wrangler.jsonc
 package.json
 package-lock.json
+docs/
+DEVELOPMENT_CHECKPOINT.md
+*.md
+*.sql
+SYSTEM_DOCUMENTATION.html
+netlify.toml
+netlify/
+vercel.json
+wrangler.dev.jsonc

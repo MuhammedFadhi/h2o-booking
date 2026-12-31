@@ -186,7 +186,9 @@ check('every non-null PANEL_PERM value is one of the six real permission keys, o
   // key — it deliberately hides money-bearing panels from every non-owner
   // admin regardless of their permission flags. See PANEL_PERM's own comment
   // in admin/dashboard.html.
-  const bad = Object.entries(PANEL_PERM).filter(([, v]) => v != null && v !== '__owner_only__' && !ALL_PERMS.includes(v));
+  // '__inv__' and '__inv_master__' (Inventory module, admin/inventory.js) are likewise not admin_emails.permissions keys: the
+  // Inventory menu follows the server-side inventory role (public.inv_my_access), and the database enforces every action itself.
+  const bad = Object.entries(PANEL_PERM).filter(([, v]) => v != null && v !== '__owner_only__' && v !== '__inv__' && v !== '__inv_master__' && !ALL_PERMS.includes(v));
   if (bad.length) throw new Error(`invalid permission key(s): ${JSON.stringify(bad)}`);
 });
 

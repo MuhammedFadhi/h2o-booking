@@ -15,7 +15,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="../css/inspection-report.css">
-  <script defer src="../js/inspection-report.js?v=7"></script>
+  <script defer src="../js/inspection-report.js?v=8"></script>
   <script defer src="../js/warranty.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1141,8 +1141,9 @@ async function loadMyBookings() {
   window._sadaReportsByBooking = {};
   try {
     if (window.SADA?.InspectionReport) {
-      const reports = await window.SADA.InspectionReport.listByCustomerPhone(customer.phone);
-      reports.forEach(r => { window._sadaReportsByBooking[r.booking_id] = r; });
+      // Verified customer token, not a phone sent from the browser: the server lists only this customer's submitted reports.
+      const { data: reports } = await customerSelf('reports-list');
+      (reports || []).forEach(r => { window._sadaReportsByBooking[r.booking_id] = r; });
     }
   } catch (_) { /* non-fatal */ }
   list.innerHTML = data.map(b => renderBookingCard(b)).join('');
@@ -1230,9 +1231,11 @@ function renderBookingCard(b) {
     </div>`;
 }
 
-function viewInspectionReport(reportId) {
+async function viewInspectionReport(reportId) {
   if (!window.SADA?.InspectionReport) { showToast('Report module still loading...'); return; }
-  window.SADA.InspectionReport.openView(reportId, { canPrint: true });
+  const res = await customerSelf('report-get', { reportId });
+  if (!res || !res.report) { showToast('Report not available'); return; }
+  window.SADA.InspectionReport.openViewData(res.report, res.booking, { canPrint: true });
 }
 
 // Only frees a slot if no OTHER active (non-cancelled) booking still uses it
@@ -1694,17 +1697,19 @@ async function submitNewBooking() {
     if (!flRes.ok) console.warn('Floor/flat not saved:', flRes.error);
   }
   if (lines.length) {
-    await db.from('booking_items').insert(lines.map(l => ({
-      booking_id: booking.id, product_model: nameWithColor(l), qty: l.qty,
-      unit_price: l.price, is_serialized: l.is_serialized
-    })));
+    // Server-side insert (api/customer-self.js, one batch for a brand-new booking); the browser no longer writes booking_items directly.
+    const itemsRes = await customerSelf('booking-items-add', { bookingId: booking.id, items: lines.map(l => ({
+      product_model: nameWithColor(l), qty: l.qty, unit_price: l.price, is_serialized: l.is_serialized
+    })) });
+    if (!itemsRes.ok) console.error('booking items not saved (the booking summary still holds the product):', itemsRes.error);
     // Promo usage is counted when the admin marks the job completed, not here.
   } else if (selectedUnit) {
     // Keeps the Bookings table / Sales Report's existing booking_items-first
     // display logic working the same way it already does for Installation.
-    await db.from('booking_items').insert([{
-      booking_id: booking.id, product_model: selectedUnit.product_type, qty: 1, is_serialized: true
-    }]);
+    const itemsRes2 = await customerSelf('booking-items-add', { bookingId: booking.id, items: [{
+      product_model: selectedUnit.product_type, qty: 1, is_serialized: true
+    }] });
+    if (!itemsRes2.ok) console.error('booking item not saved:', itemsRes2.error);
   }
   // Persist region so next Book Again pre-fills.
   customer.regionId = bookRegionId; customer.city = cityName;

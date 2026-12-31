@@ -232,11 +232,16 @@
     }
     if (!r) return;
     if (action === 'edit') {
-      return dialog('Edit ' + r.name, field('staff-name', 'Full name', 'type="text"', r.name) + field('staff-phone', 'Phone (optional)', 'type="tel"', r.phone) +
-        `<p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Email: <b>${escB(r.email)}</b> (cannot be changed)</p>` + sectionBoxes(r.sections), 'Save changes', async () => {
+      dialog('Edit ' + r.name, field('staff-name', 'Full name', 'type="text"', r.name) + field('staff-phone', 'Phone (optional)', 'type="tel"', r.phone) +
+        `<p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Email: <b>${escB(r.email)}</b> (cannot be changed)</p>` + sectionBoxes(r.sections) + ((window.Inventory && window.Inventory.access) ? window.Inventory.access.html() : ''), 'Save changes', async () => {
         await call({ action: 'update-staff', userId: id, name: value('staff-name'), phone: value('staff-phone'), sections: ticked() });
-        return 'Saved. The change applies the next time they load a page.';
+        let wh = '';
+        try { if (window.Inventory && window.Inventory.access && await window.Inventory.access.apply()) wh = ' Warehouse access changed.'; }
+        catch (e) { throw new Error('Saved, but warehouse access was not changed: ' + (e && e.message || e)); }
+        return 'Saved.' + wh + ' The change applies the next time they load a page.';
       });
+      if (window.Inventory && window.Inventory.access) window.Inventory.access.hydrate({ userId: id, email: r.email });
+      return;
     }
     if (action === 'password') {
       return dialog('Reset password for ' + r.name, passwordField('staff-password', 'New password') + passwordField('staff-password2', 'Confirm new password'), 'Set new password', async () => {
