@@ -165,6 +165,7 @@
           <td><input class="inp" data-f="note" value="${esc(l.note)}" maxlength="200" style="min-width:120px;padding:8px 10px;"></td>
           <td><button type="button" class="btn q sm" data-rm="${i}" aria-label="Remove line">✕</button></td></tr>`;
       }).join('')}</tbody></table>`;
+      UI.translate(linesEl);   // the lines are drawn after the dialog opened, so they are translated here (Arabic mode)
       linesEl.querySelectorAll('tr[data-i]').forEach(tr => {
         const i = parseInt(tr.dataset.i, 10);
         tr.querySelectorAll('[data-f]').forEach(inp => {

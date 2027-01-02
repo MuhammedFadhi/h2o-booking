@@ -52,7 +52,7 @@
     document.dispatchEvent(new CustomEvent('inv-lang', { detail: L }));
   }
   function langSeg() {
-    return `<div class="seg sm" role="group" aria-label="Language"><button type="button" data-inv-lang="en" aria-pressed="${L === 'en'}">EN</button><button type="button" data-inv-lang="ar" aria-pressed="${L === 'ar'}">العربية</button></div>`;
+    return `<div class="seg sm" role="group" aria-label="${t('Language', 'اللغة')}"><button type="button" data-inv-lang="en" aria-pressed="${L === 'en'}">EN</button><button type="button" data-inv-lang="ar" aria-pressed="${L === 'ar'}">العربية</button></div>`;
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-inv-lang]'); if (b) setLang(b.dataset.invLang); });
 

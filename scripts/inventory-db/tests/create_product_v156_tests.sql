@@ -119,6 +119,36 @@ BEGIN
   PERFORM itest.su();
 END $t$;
 
+-- ---- editing and deleting products is the Master Admin's alone, even for admins holding "settings" (gap closed in v156) ----------
+DO $t$
+DECLARE n int;
+BEGIN
+  PERFORM itest.as3('AP');   -- settings + create_product
+  UPDATE public.product_models SET description = 'hacked by AP' WHERE model_name = 'P2 Serial RO';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM itest.res('P3.12 an admin with "settings" AND create_product cannot edit a product (0 rows changed)', n = 0, 'rows=' || n);
+  DELETE FROM public.product_models WHERE model_name = 'P2 Plain';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM itest.res('P3.13 ... nor delete one', n = 0, 'rows=' || n);
+  PERFORM itest.as3('AN');   -- settings only (the old way in)
+  UPDATE public.product_models SET price_sar = 1 WHERE model_name = 'P2 Serial RO';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM itest.res('P3.14 an admin with only "settings" cannot edit or re-price a product any more (it used to pass by API)', n = 0, 'rows=' || n);
+  DELETE FROM public.product_models WHERE model_name = 'P2 Plain';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM itest.res('P3.15 ... nor delete one', n = 0, 'rows=' || n);
+  PERFORM itest.eq('P3.16 admins can still READ the product list', $$SELECT (count(*) > 0)::text FROM public.product_models$$, 'true');
+  PERFORM itest.as3('M');
+  UPDATE public.product_models SET description = 'edited by the Master Admin' WHERE model_name = 'P2 Serial RO';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM itest.res('P3.17 the Master Admin can still edit a product', n = 1, 'rows=' || n);
+  INSERT INTO public.product_models (model_name) VALUES ('P3 Disposable');
+  DELETE FROM public.product_models WHERE model_name = 'P3 Disposable';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM itest.res('P3.18 ... and delete one (an unused product)', n = 1, 'rows=' || n);
+  PERFORM itest.su();
+END $t$;
+
 -- =============================================================================
 -- P4. everyone else is refused, on the server
 -- =============================================================================

@@ -267,23 +267,46 @@
   // the markup and is unhidden for owners by dashboard.html's auth-check —
   // this list only needs to know the section-container ids.
   const UM_SECTIONS = ['owners', 'admins', 'wm', 'installers', 'sales', 'staff'];
+  // ---- role tabs, in order (Master Admins, Administrators, Warehouse Managers, then the rest), English or Arabic ----------------------------------
+  // The language is the Inventory one (window.InvUI, stored as "sada-inv-lang"); the rest of this dashboard is English, so only these labels and the new
+  // Warehouse Managers list change with it. Arabic wording is written for this integration and is to be reviewed by a native Arabic speaker.
+  const UM_LABEL = {
+    owners: ['Master Admins', 'المشرفون العامون'], admins: ['Administrators', 'المشرفون'], wm: ['Warehouse Managers', 'مديرو المستودعات'],
+    installers: ['Installers', 'الفنيون'], sales: ['Sales Team', 'فريق المبيعات'], staff: ['Staff', 'الموظفون']
+  };
+  const umAr = () => !!(window.InvUI && window.InvUI.lang() === 'ar');
+  const tt = (en, ar) => (umAr() ? ar : en);
+  function applyUmLang() {
+    const bar = document.getElementById('um-tabs'); if (!bar) return;
+    bar.setAttribute('dir', umAr() ? 'rtl' : 'ltr');
+    Object.keys(UM_LABEL).forEach((k) => { const b = document.getElementById('um-tab-' + k); if (b) b.textContent = UM_LABEL[k][umAr() ? 1 : 0]; });
+    const wm = document.getElementById('um-wm'); if (wm && !wm.hidden) loadWarehouseManagers();
+  }
   // Warehouse Managers (read-only list; the role itself is given and ended under Inventory > Warehouse Managers). Master Admin only.
   async function loadWarehouseManagers() {
-    const box = document.getElementById('wm-table'); if (!box) return;
-    box.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+    const box = document.getElementById('um-wm'); if (!box) return;
+    const head = '<div class="card"><div class="card-header"><span class="card-title">' + tt('Warehouse Managers', 'مديرو المستودعات') + '</span>'
+      + '<span style="display:flex;gap:8px;align-items:center;">' + (window.InvUI ? window.InvUI.langSeg() : '')
+      + '<button class="btn btn-primary" type="button" onclick="showPanel(\'inv-managers\')">' + tt('Manage roles', 'إدارة الأدوار') + '</button></span></div>';
+    box.setAttribute('dir', umAr() ? 'rtl' : 'ltr');
+    box.innerHTML = head + '<div id="wm-table"><div class="loading"><div class="spinner"></div></div></div></div>';
+    const tbl = document.getElementById('wm-table');
     try {
       const { data, error } = await dbAdmin.rpc('inv_list_assignments');
       if (error) throw new Error(error.message);
       const roles = ((data && data.roles) || []).filter((r) => !r.ended_at && r.role === 'warehouse_manager');
       const whs = ((data && data.warehouses) || []).filter((a) => !a.ended_at);
-      box.innerHTML = roles.length
-        ? '<table><thead><tr><th>Name</th><th>Email</th><th>Warehouses</th></tr></thead><tbody>' + roles.map((r) => {
+      tbl.innerHTML = roles.length
+        ? '<table><thead><tr><th>' + tt('Name', 'الاسم') + '</th><th>' + tt('Email', 'البريد الإلكتروني') + '</th><th>' + tt('Warehouses', 'المستودعات') + '</th></tr></thead><tbody>' + roles.map((r) => {
           const mine = whs.filter((a) => String(a.user_id) === String(r.user_id)).map((a) => escB(a.warehouse_name));
-          return '<tr><td>' + escB((r.user && (r.user.name || r.user.email)) || r.user_id) + '</td><td dir="ltr">' + escB((r.user && r.user.email) || '') + '</td><td>' + (mine.length ? mine.join(', ') : '<span class="muted">None assigned</span>') + '</td></tr>';
+          return '<tr><td>' + escB((r.user && (r.user.name || r.user.email)) || r.user_id) + '</td><td dir="ltr">' + escB((r.user && r.user.email) || '') + '</td><td>'
+            + (mine.length ? mine.join(umAr() ? '، ' : ', ') : '<span class="muted">' + tt('None assigned', 'لا يوجد مستودع مخصص') + '</span>') + '</td></tr>';
         }).join('') + '</tbody></table>'
-        : '<div style="padding:20px;color:var(--muted);">No Warehouse Managers yet. Give the role under Manage roles.</div>';
-    } catch (e) { box.innerHTML = '<div style="padding:20px;color:var(--muted);">' + escB(e.message || 'Could not load') + '</div>'; }
+        : '<div style="padding:20px;color:var(--muted);">' + tt('No Warehouse Managers yet. Give the role under Manage roles.', 'لا يوجد مديرو مستودعات بعد. امنح الدور من «إدارة الأدوار».') + '</div>';
+    } catch (e) { tbl.innerHTML = '<div style="padding:20px;color:var(--muted);">' + escB(e.message || tt('Could not load', 'تعذّر التحميل')) + '</div>'; }
   }
+  document.addEventListener('inv-lang', applyUmLang);
+  window.addEventListener('load', applyUmLang);
   function showTab(name) {
     UM_SECTIONS.forEach((n) => { const el = document.getElementById('um-' + n); if (el) el.hidden = n !== name; });
     document.querySelectorAll('[data-um-tab]').forEach((b) => {

@@ -55,6 +55,19 @@ CREATE POLICY product_models_admin_write ON public.product_models
     OR (public.has_admin_perm('create_product') AND price_sar IS NULL AND is_catalogue = false)
   );
 
+-- Editing and deleting products is the Master Admin's alone (the Products screen already says so; "settings" never included Products, see the label in
+-- Manage Access). Before v156 the database still let ANY admin holding "settings" update or delete a product through a direct API call; that gap is closed
+-- here too. The dashboard's only writers of product_models are the Products screen's save and delete, which are Master-Admin-only.
+DROP POLICY IF EXISTS product_models_admin_update ON public.product_models;
+CREATE POLICY product_models_admin_update ON public.product_models
+  FOR UPDATE TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.owner_emails o WHERE o.email = auth.jwt() ->> 'email'))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.owner_emails o WHERE o.email = auth.jwt() ->> 'email'));
+DROP POLICY IF EXISTS product_models_admin_delete ON public.product_models;
+CREATE POLICY product_models_admin_delete ON public.product_models
+  FOR DELETE TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.owner_emails o WHERE o.email = auth.jwt() ->> 'email'));
+
 -- ---- 3. internal: create the inventory item (no permission check: only the public wrapper below may call it) ----
 SET LOCAL ROLE inventory_owner;
 

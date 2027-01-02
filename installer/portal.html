@@ -467,7 +467,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   buildLocationFilter();
   Wallet.load().then(showWalletDue).catch(() => {});
   // Warehouse section (v157): shown only to an active installer while the inventory module is on; every call is checked again on the server
-  InstallerWarehouse.probe().then(ok => { if (ok) document.getElementById('tab-warehouse').style.display = ''; }).catch(() => {});
+  InstallerWarehouse.probe().then(ok => { if (ok) { const b = document.getElementById('tab-warehouse'); b.style.display = ''; InstallerWarehouse.syncTab(); } }).catch(() => {});
   notifyUpcomingToday();
 });
 

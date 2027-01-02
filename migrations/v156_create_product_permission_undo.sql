@@ -20,6 +20,13 @@ DROP POLICY IF EXISTS product_models_admin_write ON public.product_models;
 CREATE POLICY product_models_admin_write ON public.product_models
   FOR INSERT TO authenticated WITH CHECK (public.has_admin_perm('settings'));
 
+DROP POLICY IF EXISTS product_models_admin_update ON public.product_models;
+CREATE POLICY product_models_admin_update ON public.product_models
+  FOR UPDATE TO authenticated USING (public.has_admin_perm('settings')) WITH CHECK (public.has_admin_perm('settings'));
+DROP POLICY IF EXISTS product_models_admin_delete ON public.product_models;
+CREATE POLICY product_models_admin_delete ON public.product_models
+  FOR DELETE TO authenticated USING (public.has_admin_perm('settings'));
+
 ALTER TABLE public.admin_emails DROP CONSTRAINT IF EXISTS admin_emails_permissions_chk;
 ALTER TABLE public.admin_emails ADD CONSTRAINT admin_emails_permissions_chk
   CHECK (permissions <@ ARRAY['analytics','reports','team','settings','finance','integrations']::text[]);

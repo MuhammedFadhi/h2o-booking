@@ -186,3 +186,72 @@ BEGIN
   PERFORM public.inv_set_state('on', NULL, 'on');
   PERFORM itest.su();
 END $t$;
+
+-- =============================================================================
+-- S7. Admins: no Warehouse module access = no stock; the module access switch (the Warehouse Manager role) = read-only stock everywhere
+--     until warehouses are assigned
+-- =============================================================================
+DO $t$
+BEGIN
+  PERFORM itest.as('A');
+  PERFORM itest.eq('S7.01 an Admin without Warehouse access has no inventory role', $$SELECT coalesce(public.inv_my_access() ->> 'role', 'none')$$, 'none');
+  PERFORM itest.eq('S7.02 ... and cannot view stock (the sidebar and every read are closed)', $$SELECT coalesce(public.inv_my_access() ->> 'can_view_stock', 'false')$$, 'false');
+  PERFORM itest.err('S7.03 ... a direct call is refused', 'SELECT public.inv_stock(1)', 'forbidden');
+  PERFORM itest.as('M');
+  PERFORM public.inv_assign_role(itest.v('A')::uuid, 'warehouse_manager', 'Warehouse access granted from Manage Access');
+  PERFORM itest.as('A');
+  PERFORM itest.eq('S7.04 once the Master Admin grants Warehouse access, the Admin views the stock of EVERY warehouse', $$SELECT (public.inv_stock(2) -> 0 ->> 'item_id') IS NOT NULL$$, 'true');
+  PERFORM itest.eq('S7.05 ... and lists every stock warehouse', $$SELECT (jsonb_array_length(public.inv_list_warehouses()) >= 3)::text$$, 'true');
+  PERFORM itest.err('S7.06 ... but with no warehouse assigned manages nothing (a GRN draft is refused)',
+    $$SELECT public.inv_doc_save('s7-grn', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 2), jsonb_build_array(itest.line('i', 1)))$$, 'forbidden');
+  PERFORM itest.as('M');
+  PERFORM public.inv_assign_warehouse(itest.v('A')::uuid, 1, 'assigned');
+  PERFORM itest.as('A');
+  PERFORM itest.ok('S7.07 assigned to warehouse 1, the Admin can work in warehouse 1', $$SELECT public.inv_doc_save('s7-grn1', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 1), jsonb_build_array(itest.line('i', 1)))$$);
+  PERFORM itest.err('S7.08 ... and still not in warehouse 2', $$SELECT public.inv_doc_save('s7-grn2', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 2), jsonb_build_array(itest.line('i', 1)))$$, 'forbidden');
+  PERFORM itest.as('M');
+  PERFORM public.inv_end_role(itest.v('A')::uuid, 'warehouse_manager', 'Warehouse access revoked from Manage Access');
+  PERFORM itest.as('A');
+  PERFORM itest.err('S7.09 revoking Warehouse access closes stock viewing again at once', 'SELECT public.inv_stock(2)', 'forbidden');
+  PERFORM itest.su();
+END $t$;
+
+-- =============================================================================
+-- S8. What an installer may and may not do (supported: view all stock, request stock for an ASSIGNED warehouse, receive stock arriving there;
+--     everything else refused). Approval rules and the automatic installation deduction are untouched.
+-- =============================================================================
+DO $t$
+DECLARE d jsonb; sr uuid; ln uuid;
+BEGIN
+  PERFORM itest.as('I1');
+  PERFORM itest.err('S8.01 an installer cannot create a GRN, even at their own van', $$SELECT public.inv_doc_save('s8-grn', NULL, 'GRN', jsonb_build_object('to_warehouse_id', 7), jsonb_build_array(itest.line('i', 1)))$$, 'forbidden');
+  PERFORM itest.err('S8.02 ... nor a GIN from their van', $$SELECT public.inv_doc_save('s8-gin', NULL, 'GIN', jsonb_build_object('from_warehouse_id', 7, 'recipient_name', 'x'), jsonb_build_array(itest.line('i', 1)))$$, 'forbidden');
+  PERFORM itest.err('S8.03 ... nor prepare a transfer out of it', $$SELECT public.inv_doc_save('s8-st', NULL, 'ST', jsonb_build_object('from_warehouse_id', 7, 'to_warehouse_id', 1), jsonb_build_array(itest.line('i', 1)))$$, 'forbidden');
+  PERFORM itest.err('S8.04 ... nor request stock FOR a warehouse that is not theirs', $$SELECT public.inv_doc_save('s8-sr-other', NULL, 'SR', jsonb_build_object('from_warehouse_id', 2, 'to_warehouse_id', 1), jsonb_build_array(itest.line('i', 1)))$$, 'forbidden');
+  d := public.inv_doc_save('s8-sr', NULL, 'SR', jsonb_build_object('from_warehouse_id', 2, 'to_warehouse_id', 7), jsonb_build_array(itest.line('i', 3)));
+  sr := (d ->> 'id')::uuid;
+  PERFORM itest.res('S8.05 they CAN request stock for their own van', sr IS NOT NULL, d::text);
+  PERFORM itest.ok('S8.06 ... and submit it', format($$SELECT public.inv_doc_submit(%L)$$, sr));
+  PERFORM itest.err('S8.07 ... but cannot approve it (the Master Admin approves stock requests)', format($$SELECT public.inv_doc_decide(%L, 'approved', 'x', NULL)$$, sr), 'master_only');
+  ln := ((public.inv_doc_get(sr) -> 'data' -> 'lines' -> 0) ->> 'id')::uuid;
+  PERFORM itest.err('S8.08 ... nor dispatch it', format($$SELECT public.inv_transfer_dispatch(%L, jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('line_id', %L, 'qty', 3))))$$, sr, ln), 'forbidden');
+  PERFORM itest.as_user(itest.v('M2')::uuid, 'master2@test.local');
+  PERFORM itest.ok('S8.09 another Master Admin approves it', format($$SELECT public.inv_doc_decide(%L, 'approved', 'ok', NULL)$$, sr));
+  PERFORM itest.as('S2');
+  PERFORM itest.ok('S8.10 the manager of the supplying warehouse dispatches it', format($$SELECT public.inv_transfer_dispatch(%L, jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('line_id', %L, 'qty', 3))))$$, sr, ln));
+  PERFORM itest.as('I1');
+  PERFORM itest.ok('S8.11 the installer RECEIVES the stock into their van', format($$SELECT public.inv_transfer_receive(%L, 's8-rcpt-1', jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('line_id', %L, 'qty', 3))))$$, sr, ln));
+  PERFORM itest.su();
+  PERFORM itest.eq('S8.12 the van now holds 3 units and the supplier lost them', $$SELECT (SELECT sum(on_hand) FROM inventory.balance WHERE warehouse_id = 7 AND bucket = 'available')::text || '/' || (SELECT sum(on_hand) FROM inventory.balance WHERE warehouse_id = 2 AND bucket = 'available')::text$$, '3.000/7.000');
+  PERFORM itest.as('I2');
+  PERFORM itest.err('S8.13 an inactive installer can do none of it', format($$SELECT public.inv_transfer_receive(%L, 's8-rcpt-2', jsonb_build_object('lines', '[]'::jsonb))$$, sr), 'forbidden');
+  PERFORM itest.as('I1');
+  PERFORM itest.err('S8.14 an installer cannot create or edit a warehouse', $$SELECT public.inv_create_warehouse('S8 Depot', NULL, NULL, 'S8', true, 'x')$$, 'forbidden');
+  PERFORM itest.err('S8.15 ... nor assign people', $$SELECT public.inv_assign_warehouse(itest.v('S1')::uuid, 7, 'x')$$, 'forbidden');
+  PERFORM itest.err('S8.16 ... nor configure items', $$SELECT public.inv_save_item(NULL, 'consumable', 'S8-X', 'S8 X', 'pcs', 'none', false, 'x')$$, 'forbidden');
+  PERFORM itest.err('S8.17 ... nor change a permission rule', $$SELECT public.inv_set_permission_rule('stock.view', 'warehouse_manager', 'none', 'x')$$, 'forbidden');
+  PERFORM itest.err('S8.18 ... nor read the audit log or the ledger of another warehouse', 'SELECT public.inv_ledger(2, NULL, 5)', 'forbidden');
+  PERFORM itest.err('S8.19 ... nor list the pending reconciliations', $$SELECT public.inv_recon_list('open', 5)$$, 'forbidden');
+  PERFORM itest.su();
+  PERFORM itest.res('S8.20 the automatic installation switch is still closed by these tests (install_enabled is not opened by anyone here)', NOT inventory.install_enabled(), 'install_enabled=' || inventory.install_enabled()::text);
+END $t$;

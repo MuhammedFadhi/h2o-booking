@@ -45,7 +45,7 @@
   // the English wording, or the Arabic one while the Inventory screens are in Arabic (read when used, so a language switch is picked up)
   const bilingual = (en, ar) => new Proxy(en, { get: (t, k) => (typeof k === 'string' && window.InvUI && window.InvUI.lang() === 'ar' && ar[k] ? ar[k] : t[k]) });
   const ACTION_LABEL = bilingual(ACTION_EN, ACTION_AR), SCOPE_LABEL = bilingual(SCOPE_EN, SCOPE_AR);
-  const fmtDate = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  const fmtDate = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString(window.InvUI && window.InvUI.lang() === 'ar' ? 'ar-u-nu-latn-ca-gregory' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
   const num = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 3 });
 
   const S = { acc: null, loaded: false, lastPanel: null };
@@ -316,7 +316,7 @@
           const newId = await rpc('inv_create_warehouse', { p_name: val(root, 'inv-f-name'), p_kind: null, p_parent_id: null, p_code: val(root, 'inv-f-code'), p_stock_enabled: !!root.querySelector('#inv-f-stock').checked, p_reason: reason });
           if (P && root.querySelector('#inv-ppl [data-p]:checked')) { const r = await applyPeople(root, newId, P, new Set(), val(root, 'inv-f-name')); showToast(T('Warehouse created', 'أُنشئ المستودع') + ' · ' + T(r.added + ' people assigned', 'عُيّن ' + r.added + ' أشخاص') + (r.noRole ? ' · ' + T(r.noRole + ' without the Warehouse Manager role can view but not manage it', r.noRole + ' بلا دور مدير مستودع: يمكنهم العرض لا الإدارة') : ''), 'success'); await showWarehouses(); return; }
         }
-        showToast(editing ? 'Warehouse updated' : 'Warehouse created', 'success');
+        showToast(editing ? T('Warehouse updated', 'تم تحديث المستودع') : T('Warehouse created', 'أُنشئ المستودع'), 'success');
         await showWarehouses();
       }
     });
