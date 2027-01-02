@@ -6,7 +6,7 @@
 --   * product_models INSERT policy: Master Admin, or an admin holding create_product who creates a product WITHOUT a price and NOT
 --     published to the customer catalogue (the Master Admin sets those afterwards). The old rule (any admin with "settings") is gone, so a
 --     direct REST call by anyone else is refused by the database, not just hidden in the screen.
---     UPDATE and DELETE policies are unchanged.
+--     UPDATE and DELETE policies (Decision B): Master Admin only, so Create Product and the older "settings" permission grant no edit or delete.
 --   * public.create_product_with_stock(): the single creation RPC used by Units & Sales > Products > Add Product. In ONE transaction it creates
 --     the H2O product and, when "manage stock" is ticked, its inventory item (SKU, unit, serial tracking, automatic deduction). It can also
 --     create an inventory-only item (spare part / filter / consumable) that is not a customer product.
