@@ -12,7 +12,7 @@ $guard$;
 
 DROP FUNCTION IF EXISTS public.create_product_with_stock(boolean, text, text, text, integer, boolean, boolean, integer, integer, integer,
   numeric, boolean, boolean, text, text, text, text, boolean);
-DROP FUNCTION IF EXISTS inventory.create_item_with_product(uuid, text, uuid, text, text, text, text, text, boolean);
+DROP FUNCTION IF EXISTS inventory.api_create_item_with_product(uuid, text, uuid, text, text, text, text, text, boolean);
 
 DROP POLICY IF EXISTS product_models_admin_write ON public.product_models;
 CREATE POLICY product_models_admin_write ON public.product_models

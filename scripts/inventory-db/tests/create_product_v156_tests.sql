@@ -140,7 +140,7 @@ BEGIN
   PERFORM itest.err('P4.07 ... nor insert directly (refused by row-level security: anon has no insert policy)', $$INSERT INTO public.product_models (model_name) VALUES ('P4 Anon Direct')$$, 'row-level security');
   PERFORM itest.as_user('00000000-0000-0000-0000-0000000000a5', 'p@test.local');
   PERFORM itest.err('P4.08 the internal item function is not callable from the browser roles',
-    $$SELECT inventory.create_item_with_product(NULL, NULL, NULL, 'consumable', 'X', 'X', 'pcs', 'none', false)$$, 'permission denied');
+    $$SELECT inventory.api_create_item_with_product(NULL, NULL, NULL, 'consumable', 'X', 'X', 'pcs', 'none', false)$$, 'permission denied');
   PERFORM itest.su();
   PERFORM itest.res('P4.09 none of the refused attempts left anything behind',
     NOT EXISTS (SELECT 1 FROM public.product_models WHERE model_name LIKE 'P4 %') AND NOT EXISTS (SELECT 1 FROM inventory.item WHERE sku LIKE 'P4-%'), '');

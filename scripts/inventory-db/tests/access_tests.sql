@@ -199,7 +199,7 @@ BEGIN
   PERFORM itest.as('M');
   PERFORM itest.ok('G3.22 the Master Admin (not the creator or submitter) can approve it', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, v ->> 'id'));
   PERFORM itest.su();
-  PERFORM itest.eq('G3.23 v153: the four approval rules are fixed: managers none, Master all', $$SELECT string_agg(role || '=' || scope || ',' || configurable::text, ' ' ORDER BY role) FROM (SELECT DISTINCT role, scope, configurable FROM inventory.permission_rule WHERE action IN ('grn.approve', 'gin.approve', 'request.approve', 'transfer.approve')) q$$, 'master_admin=all,false warehouse_manager=none,false');
+  PERFORM itest.eq('G3.23 v153: the four approval rules are fixed: managers none, Master all', $$SELECT string_agg(role || '=' || scope || ',' || configurable::text, ' ' ORDER BY role) FROM (SELECT DISTINCT role, scope, configurable FROM inventory.permission_rule WHERE role IN ('master_admin', 'warehouse_manager') AND action IN ('grn.approve', 'gin.approve', 'request.approve', 'transfer.approve')) q$$, 'master_admin=all,false warehouse_manager=none,false');
   PERFORM itest.as('M');
 
   -- rules of the override itself

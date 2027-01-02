@@ -34,7 +34,8 @@ BEGIN
   PERFORM itest.eq('W1.06 inventory_owner got only column-level INSERT on warehouses (no table-level INSERT, no DELETE)',
     $$SELECT (has_any_column_privilege('inventory_owner', 'public.warehouses', 'INSERT') AND NOT has_table_privilege('inventory_owner', 'public.warehouses', 'INSERT')
               AND NOT has_table_privilege('inventory_owner', 'public.warehouses', 'DELETE'))::text$$, 'true');
-  PERFORM itest.eq('W1.07 the permission matrix has the new actions', $$SELECT count(*)::text FROM inventory.permission_rule WHERE action IN ('warehouse.view', 'audit.view', 'permission.manage')$$, '6');
+  PERFORM itest.eq('W1.07 the permission matrix has the new actions', $$SELECT count(*)::text FROM inventory.permission_rule WHERE role IN ('master_admin', 'warehouse_manager') AND action IN ('warehouse.view', 'audit.view', 'permission.manage')$$, '6');
+  PERFORM itest.eq('W1.07b v157: the installer role has its own rows for them, all fixed at none', $$SELECT string_agg(action || '=' || scope || ',' || configurable::text, ' ' ORDER BY action) FROM inventory.permission_rule WHERE role = 'installer' AND action IN ('warehouse.view', 'audit.view', 'permission.manage')$$, 'audit.view=none,false permission.manage=none,false warehouse.view=none,false');
 END $t$;
 
 -- =============================================================================
@@ -80,6 +81,9 @@ BEGIN
   PERFORM public.inv_assign_role(itest.v('S1')::uuid, 'warehouse_manager', 'test');
   PERFORM public.inv_assign_warehouse(itest.v('S1')::uuid, 1, 'test');
   PERFORM public.inv_assign_warehouse(itest.v('S1')::uuid, 7, 'test');
+  -- v157: managers may by default look at the stock of EVERY warehouse (stock.view, read-only; see stock_visibility_v157_tests.sql).
+  -- These tests are about the 'assigned warehouses only' mode, which the Master Admin can still choose by switching that action off.
+  PERFORM public.inv_set_permission_rule('stock.view', 'warehouse_manager', 'none', 'assigned-only mode for these tests');
   PERFORM itest.su();
   PERFORM itest.as_user(itest.v('S1')::uuid, 's1@test.local');
   PERFORM itest.eq('W2.06 a manager lists only the warehouses assigned to them', $$SELECT string_agg(w ->> 'id', ',' ORDER BY (w ->> 'id')::int) FROM jsonb_array_elements(public.inv_list_warehouses()) w$$, '1,7');

@@ -58,7 +58,7 @@ CREATE POLICY product_models_admin_write ON public.product_models
 -- ---- 3. internal: create the inventory item (no permission check: only the public wrapper below may call it) ----
 SET LOCAL ROLE inventory_owner;
 
-CREATE OR REPLACE FUNCTION inventory.create_item_with_product(p_actor uuid, p_email text, p_product_model_id uuid, p_kind text,
+CREATE OR REPLACE FUNCTION inventory.api_create_item_with_product(p_actor uuid, p_email text, p_product_model_id uuid, p_kind text,
   p_sku text, p_name text, p_unit text, p_tracking text, p_auto boolean) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE v_id uuid;
@@ -70,9 +70,9 @@ BEGIN
   RETURN v_id;
 END $$;
 
-REVOKE ALL ON FUNCTION inventory.create_item_with_product(uuid, text, uuid, text, text, text, text, text, boolean)
+REVOKE ALL ON FUNCTION inventory.api_create_item_with_product(uuid, text, uuid, text, text, text, text, text, boolean)
   FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION inventory.create_item_with_product(uuid, text, uuid, text, text, text, text, text, boolean) TO postgres;
+GRANT EXECUTE ON FUNCTION inventory.api_create_item_with_product(uuid, text, uuid, text, text, text, text, text, boolean) TO postgres;
 
 RESET ROLE;
 
@@ -120,7 +120,7 @@ BEGIN
             coalesce(p_warranty_days, 730), p_price_sar, coalesce(p_is_catalogue, false))
     RETURNING id INTO v_pid;
     IF coalesce(p_manage_stock, false) THEN
-      v_item := inventory.create_item_with_product(v_uid, v_email, v_pid, v_kind, v_sku, v_name, p_unit, v_track, v_auto);
+      v_item := inventory.api_create_item_with_product(v_uid, v_email, v_pid, v_kind, v_sku, v_name, p_unit, v_track, v_auto);
     END IF;
   ELSE
     -- Inventory-only item (not sold to customers, no warranty): spare part, filter or consumable.
@@ -130,7 +130,7 @@ BEGIN
     END IF;
     IF v_sku = '' THEN RAISE EXCEPTION 'Enter a SKU.' USING ERRCODE = '22023'; END IF;
     v_track := CASE WHEN p_tracking = 'serial' THEN 'serial' ELSE 'none' END;
-    v_item := inventory.create_item_with_product(v_uid, v_email, NULL, v_kind, v_sku, v_name, p_unit, v_track, false);
+    v_item := inventory.api_create_item_with_product(v_uid, v_email, NULL, v_kind, v_sku, v_name, p_unit, v_track, false);
   END IF;
 
   RETURN jsonb_build_object('product_id', v_pid, 'item_id', v_item);

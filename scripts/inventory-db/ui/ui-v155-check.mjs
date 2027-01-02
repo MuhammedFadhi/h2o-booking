@@ -79,7 +79,7 @@ const I1 = '00000000-0000-0000-0000-0000000000b1';
   await page.waitForSelector('.nav-item[aria-label="Inventory Overview"]', { state: 'visible', timeout: 20000 });
   const go = async (p) => { await page.evaluate(n => showPanel(n), p); await page.waitForTimeout(2200); };
   const dlg = () => page.locator('.inv-ov').last();
-  const reasonOk = async (label) => { await dlg().locator('#inv-m-reason').fill('v155 ui test'); await dlg().locator('button:has-text("' + label + '")').last().click(); await page.waitForTimeout(2200); };
+  const reasonOk = async (label) => { const rr = dlg().locator('#inv-m-reason'); if (await rr.count()) await rr.fill('v155 ui test'); await dlg().locator('button:has-text("' + label + '")').last().click(); await page.waitForTimeout(2200); };
   const clearDlg = () => page.evaluate(() => document.querySelectorAll('.inv-ov').forEach(e => e.remove()));
 
   // ---- Items page ----

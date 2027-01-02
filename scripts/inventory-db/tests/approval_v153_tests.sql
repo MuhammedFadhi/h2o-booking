@@ -55,7 +55,7 @@ BEGIN
   PERFORM itest.res('V0.01 setup complete (2 Master Admins, an Admin, 3 managers, 4 stock warehouses, 3 items)', true, '');
   PERFORM itest.eq('V0.02 the four approval rules are fixed: manager none, Master all, none configurable',
     $$SELECT string_agg(r.action || ':' || r.role || '=' || r.scope || r.configurable::text, ',' ORDER BY r.action, r.role) FROM inventory.permission_rule r
-       WHERE r.action IN ('grn.approve','gin.approve','request.approve','transfer.approve')$$,
+       WHERE r.role IN ('master_admin','warehouse_manager') AND r.action IN ('grn.approve','gin.approve','request.approve','transfer.approve')$$,
     'gin.approve:master_admin=allfalse,gin.approve:warehouse_manager=nonefalse,grn.approve:master_admin=allfalse,grn.approve:warehouse_manager=nonefalse,request.approve:master_admin=allfalse,request.approve:warehouse_manager=nonefalse,transfer.approve:master_admin=allfalse,transfer.approve:warehouse_manager=nonefalse');
   PERFORM itest.eq('V0.03 the backup of the previous rules exists (8 rows: 4 actions x 2 roles)', $$SELECT count(*)::text FROM inventory.v153_rule_backup$$, '8');
 END $t$;
@@ -269,7 +269,7 @@ BEGIN
   PERFORM itest.as('S2'); PERFORM itest.err('V6.06 after all the attempts the manager still cannot approve', format($$SELECT public.inv_doc_decide(%L, 'approved', NULL, NULL)$$, d), 'master_only');
   PERFORM itest.su();
   PERFORM itest.eq('V6.07 no override row exists for any approve action', $$SELECT count(*)::text FROM inventory.user_permission WHERE action IN ('grn.approve','gin.approve','request.approve','transfer.approve')$$, '0');
-  PERFORM itest.eq('V6.08 the four rules are unchanged', $$SELECT string_agg(r.role || '=' || r.scope, ',' ORDER BY r.action, r.role) FROM inventory.permission_rule r WHERE r.action IN ('grn.approve','gin.approve','request.approve','transfer.approve')$$,
+  PERFORM itest.eq('V6.08 the four rules are unchanged', $$SELECT string_agg(r.role || '=' || r.scope, ',' ORDER BY r.action, r.role) FROM inventory.permission_rule r WHERE r.role IN ('master_admin','warehouse_manager') AND r.action IN ('grn.approve','gin.approve','request.approve','transfer.approve')$$,
     'master_admin=all,warehouse_manager=none,master_admin=all,warehouse_manager=none,master_admin=all,warehouse_manager=none,master_admin=all,warehouse_manager=none');
   PERFORM itest.kv('d_ovr', d::text);
 END $t$;

@@ -215,7 +215,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     check('UI.B7a the Transfer connections card is shown', await page.locator('#inv-routes-card').isVisible());
     await page.locator('#inv-rt-new').click();
     await dlg(page).locator('#inv-r-from').selectOption({ label: 'UI Sub Depot' }); await dlg(page).locator('#inv-r-to').selectOption({ label: 'Faheem Van' });
-    await dlg(page).locator('#inv-m-reason').fill('ui connection'); await dlg(page).locator('[data-ok]').click();
+    { const rr = dlg(page).locator('#inv-m-reason'); if (await rr.count()) await rr.fill('ui connection'); } await dlg(page).locator('[data-ok]').click();
     await waitToast(page, /connection created|switched/i); await settle(page);
     const rtRow = page.locator('#inv-routes-card tbody tr:has-text("UI Sub Depot"):has-text("Faheem Van")');
     check('UI.B7b a one-way connection can be created between two warehouses', (await rtRow.count()) >= 1 && /On/.test(await rtRow.first().innerText()));
@@ -581,7 +581,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await O(mas.page).locator('[data-ok]').click(); await mas.page.waitForTimeout(500);
     const t = await toastText(mas.page);
     check('UI.F4 saving a source warehouse needs a reason (nothing is saved without one)', /reason/i.test(t), t);
-    await mas.page.locator('#inv-m-reason').fill('van has the units'); await O(mas.page).locator('[data-ok]').click();
+    { const rr = mas.page.locator('#inv-m-reason'); if (await rr.count()) await rr.fill('van has the units'); } await O(mas.page).locator('[data-ok]').click();
     await waitToast(mas.page, /Source warehouse saved/i);
     await mas.page.evaluate(id => window.Inventory.openBookingStock(id), F); await mas.page.waitForSelector('.inv-ov[data-inv]');
     check('UI.F5 the chosen source warehouse is remembered', (await mas.page.locator('#inv-bs-wh').inputValue()) !== '' && /\(selected\)/.test(await O(mas.page).innerText()));

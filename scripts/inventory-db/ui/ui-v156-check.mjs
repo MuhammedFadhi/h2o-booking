@@ -133,6 +133,24 @@ const SETUP = UNITS.slice(0, UNITS.indexOf('-- V1. Historical'));
   check('V156UI.22 the GRN form has no "Add missing item" control, only a pointer to Units & Sales', (await page.locator('#inv-d-additem').count()) === 0 && /Units\s*&\s*Sales/.test(gt), gt.slice(0, 120));
   await page.evaluate(() => document.querySelectorAll('.inv-ov').forEach(e => e.remove()));
 
+  // Reasons: routine actions no longer ask for typed text; sensitive ones still do
+  await page.evaluate(() => showPanel('inv-products')); await page.waitForTimeout(2200);
+  const vA = (await items()).find(i => i.sku === 'V-A');
+  await page.locator('[data-auto="' + vA.id + '"]').click(); await page.waitForTimeout(800);
+  const dl = () => page.locator('.inv-ov').last();
+  check('V156UI.50 the automatic-deduction dialog has no reason box', (await dl().locator('#inv-m-reason').count()) === 0);
+  await dl().locator('[data-ok]').click(); await page.waitForTimeout(1800);
+  check('V156UI.51 ... and confirming still changes the setting (recorded with a system-generated description)', (await items()).find(i => i.sku === 'V-A').auto_install_deduct === false);
+  await page.evaluate(() => document.querySelectorAll('.inv-ov').forEach(e => e.remove()));
+  await page.evaluate(() => showPanel('inv-access')); await page.waitForTimeout(2200);
+  await page.locator('#panel-inv-access select[data-rule="inventory.view"]').selectOption('none'); await page.waitForTimeout(800);
+  check('V156UI.52 a permission-rule change still requires a reason', (await page.locator('.inv-ov').last().locator('#inv-m-reason').count()) === 1);
+  await page.evaluate(() => document.querySelectorAll('.inv-ov').forEach(e => e.remove()));
+  await page.evaluate(() => showPanel('inv-warehouses')); await page.waitForTimeout(2200);
+  await page.locator('#panel-inv-warehouses [data-act="stock"]').first().click(); await page.waitForTimeout(600);
+  check('V156UI.53 a warehouse stock-handling dialog opens and has no reason box', await page.locator('.inv-ov').last().isVisible() && (await page.locator('.inv-ov').last().locator('#inv-m-reason').count()) === 0);
+  await page.evaluate(() => document.querySelectorAll('.inv-ov').forEach(e => e.remove()));
+
   // Existing product without an item: set up stock from the same dialog (Master Admin only)
   await page.evaluate(() => { allProducts = [{ id: '00000000-0000-0000-0000-00000000c0c0', model_name: 'UI156 Legacy', price_sar: 5, in_stock: true, is_catalogue: true, is_serialized: false, sort_order: 1 }]; window.__invItemByProduct = new Map(); renderProductsTable(); openProductModal('00000000-0000-0000-0000-00000000c0c0'); });
   await page.waitForTimeout(500);

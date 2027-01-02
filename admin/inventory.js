@@ -178,8 +178,8 @@
     el.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => {
       const r = W.routes.find(x => String(x.id) === b.dataset.rt); if (!r) return; const to = !r.enabled;
       dialog({ title: T(`${to ? 'Switch on' : 'Switch off'}: ${r.from_name} → ${r.to_name}`, `${to ? 'تشغيل' : 'إيقاف'}: ${r.from_name} ← ${r.to_name}`), okLabel: to ? 'Switch on' : 'Switch off',
-        body: `<p style="font-size:14px;margin-bottom:14px;">${to ? 'Transfers and requests can run along this connection again.' : 'New transfers and requests along this connection are refused, and approved ones cannot be dispatched until it is switched on again. Stock already in transit can still be received.'}</p>` + reasonField(),
-        onOk: async (root) => { await rpc('inv_set_route', { p_from: r.from_warehouse_id, p_to: r.to_warehouse_id, p_enabled: to, p_reason: needReason(root) }); showToast('Connection ' + (to ? 'switched on' : 'switched off'), 'success'); await showWarehouses(); } });
+        body: `<p style="font-size:14px;margin-bottom:14px;">${to ? 'Transfers and requests can run along this connection again.' : 'New transfers and requests along this connection are refused, and approved ones cannot be dispatched until it is switched on again. Stock already in transit can still be received.'}</p>`,
+        onOk: async (root) => { await rpc('inv_set_route', { p_from: r.from_warehouse_id, p_to: r.to_warehouse_id, p_enabled: to, p_reason: 'Connection ' + (to ? 'switched on' : 'switched off') + ' from Warehouses' }); showToast('Connection ' + (to ? 'switched on' : 'switched off'), 'success'); await showWarehouses(); } });
     });
     wireActs(el);
     el.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { W.view = b.dataset.view; try { sessionStorage.setItem('inv-wh-view', W.view); } catch (e) { /* private mode */ } renderWarehouses(); });
@@ -235,9 +235,8 @@
     dialog({ title: 'New transfer connection', okLabel: 'Switch on',
       body: (act.length < 2 ? `<div style="font-size:13px;color:#9A3412;margin-bottom:12px;">${T('At least two active, stock-enabled warehouses are needed.', 'يلزم مستودعان نشطان على الأقل يتعاملان مع المخزون.')}</div>` : '')
         + field('From (sends the stock)', `<select class="sel" id="inv-r-from">${opts(act, '')}</select>`)
-        + field('To (receives the stock)', `<select class="sel" id="inv-r-to">${opts(act, act[1] ? act[1].v : '')}</select>`, 'One direction only. Create the opposite connection separately if stock may also move back.')
-        + reasonField(),
-      onOk: async (root) => { await rpc('inv_set_route', { p_from: parseInt(val(root, 'inv-r-from'), 10), p_to: parseInt(val(root, 'inv-r-to'), 10), p_enabled: true, p_reason: needReason(root) }); showToast('Connection created', 'success'); await showWarehouses(); } });
+        + field('To (receives the stock)', `<select class="sel" id="inv-r-to">${opts(act, act[1] ? act[1].v : '')}</select>`, 'One direction only. Create the opposite connection separately if stock may also move back.'),
+      onOk: async (root) => { await rpc('inv_set_route', { p_from: parseInt(val(root, 'inv-r-from'), 10), p_to: parseInt(val(root, 'inv-r-to'), 10), p_enabled: true, p_reason: 'Connection created from Warehouses' }); showToast('Connection created', 'success'); await showWarehouses(); } });
   }
   function warehouseForm(w) {
     const editing = !!w;
@@ -245,10 +244,9 @@
       title: editing ? T(`Edit warehouse — ${w.name}`, `تعديل المستودع — ${w.name}`) : 'New warehouse', okLabel: editing ? 'Save changes' : 'Create warehouse',
       body: field('Name', `<input class="inp" id="inv-f-name" maxlength="60" value="${esc(w ? w.name : '')}">`, 'The name is also what the invoice warehouse list shows. Old invoices keep the name they were saved with.')
         + field('Code (optional)', `<input class="inp" id="inv-f-code" maxlength="20" value="${esc(w ? (w.code || '') : '')}">`)
-        + (editing ? '' : field('Stock handling', `<label style="text-transform:none;font-weight:500;"><input type="checkbox" id="inv-f-stock"> ${T('Enable stock handling', 'تفعيل التعامل مع المخزون')}</label>`))
-        + reasonField(),
+        + (editing ? '' : field('Stock handling', `<label style="text-transform:none;font-weight:500;"><input type="checkbox" id="inv-f-stock"> ${T('Enable stock handling', 'تفعيل التعامل مع المخزون')}</label>`)),
       onOk: async (root) => {
-        const reason = needReason(root);
+        const reason = editing ? 'Warehouse details changed from Warehouses' : 'Warehouse created from Warehouses';
         if (editing) await rpc('inv_edit_warehouse', { p_id: w.id, p_name: val(root, 'inv-f-name'), p_kind: null, p_parent_id: null, p_code: val(root, 'inv-f-code'), p_reason: reason });
         else await rpc('inv_create_warehouse', { p_name: val(root, 'inv-f-name'), p_kind: null, p_parent_id: null, p_code: val(root, 'inv-f-code'), p_stock_enabled: !!root.querySelector('#inv-f-stock').checked, p_reason: reason });
         showToast(editing ? 'Warehouse updated' : 'Warehouse created', 'success');
@@ -260,16 +258,16 @@
     const to = !w.is_active;
     dialog({
       title: T(`${to ? 'Activate' : 'Deactivate'} ${w.name}`, `${to ? 'تفعيل' : 'إيقاف'} ${w.name}`), okLabel: to ? 'Activate' : 'Deactivate',
-      body: `<p style="font-size:14px;margin-bottom:14px;">${to ? 'The warehouse becomes usable again.' : 'Deactivating also switches stock handling off. A warehouse that still holds stock (or units in transit), or has open documents, cannot be deactivated. Nothing is deleted and history is kept.'}</p>` + reasonField(),
-      onOk: async (root) => { await rpc('inv_set_warehouse_active', { p_id: w.id, p_active: to, p_reason: needReason(root) }); showToast('Warehouse ' + (to ? 'activated' : 'deactivated'), 'success'); await showWarehouses(); }
+      body: `<p style="font-size:14px;margin-bottom:14px;">${to ? 'The warehouse becomes usable again.' : 'Deactivating also switches stock handling off. A warehouse that still holds stock (or units in transit), or has open documents, cannot be deactivated. Nothing is deleted and history is kept.'}</p>`,
+      onOk: async (root) => { await rpc('inv_set_warehouse_active', { p_id: w.id, p_active: to, p_reason: to ? 'Warehouse activated from Warehouses' : 'Warehouse deactivated from Warehouses' }); showToast('Warehouse ' + (to ? 'activated' : 'deactivated'), 'success'); await showWarehouses(); }
     });
   }
   function toggleStock(w) {
     const to = !w.stock_enabled;
     dialog({
       title: T(`Stock handling — ${w.name}`, `التعامل مع المخزون — ${w.name}`), okLabel: to ? 'Enable' : 'Disable',
-      body: `<p style="font-size:14px;margin-bottom:14px;">${to ? 'Enable stock handling for this warehouse. It must be active.' : 'Disable stock handling. Not possible while the warehouse holds stock.'}</p>` + reasonField(),
-      onOk: async (root) => { await rpc('inv_set_warehouse_stock', { p_id: w.id, p_enabled: to, p_reason: needReason(root) }); showToast('Stock handling ' + (to ? 'enabled' : 'disabled'), 'success'); await showWarehouses(); }
+      body: `<p style="font-size:14px;margin-bottom:14px;">${to ? 'Enable stock handling for this warehouse. It must be active.' : 'Disable stock handling. Not possible while the warehouse holds stock.'}</p>`,
+      onOk: async (root) => { await rpc('inv_set_warehouse_stock', { p_id: w.id, p_enabled: to, p_reason: to ? 'Stock handling enabled from Warehouses' : 'Stock handling disabled from Warehouses' }); showToast('Stock handling ' + (to ? 'enabled' : 'disabled'), 'success'); await showWarehouses(); }
     });
   }
   async function warehouseDetail(id) {
@@ -301,8 +299,8 @@
     const to = !i.auto_install_deduct;
     dialog({ title: T((to ? 'Turn on' : 'Turn off') + ' automatic deduction for ' + i.sku, (to ? 'تفعيل' : 'إيقاف') + ' الخصم التلقائي للصنف ' + i.sku), okLabel: to ? T('Turn on', 'تفعيل') : T('Turn off', 'إيقاف'),
       body: `<p class="small muted" style="margin:0 0 12px;">${esc(to ? T('When an installer submits an installation report for a booking that includes this product, one stock issue is created and approved automatically from the booking\'s source warehouse, using the serial numbers the installer entered.', 'عند إرسال الفني تقرير تركيب لحجز يتضمن هذا المنتج، يُنشأ إذن صرف واحد ويُعتمد تلقائياً من مستودع المصدر للحجز بالأرقام التسلسلية التي أدخلها الفني.')
-        : T('Installations of this product will no longer deduct stock automatically and will not appear as problems. You can still issue stock by hand.', 'لن تخصم تركيبات هذا المنتج المخزون تلقائياً ولن تظهر كمشكلات. يمكنك صرف المخزون يدوياً.'))}</p>${reasonField()}`,
-      onOk: async (root) => { await rpc('inv_set_item_auto_deduct', { p_item_id: i.id, p_enabled: to, p_reason: needReason(root) }); showToast(to ? T('Automatic deduction is on', 'الخصم التلقائي مفعّل') : T('Automatic deduction is off', 'الخصم التلقائي متوقف'), 'success'); await showProducts(); } });
+        : T('Installations of this product will no longer deduct stock automatically and will not appear as problems. You can still issue stock by hand.', 'لن تخصم تركيبات هذا المنتج المخزون تلقائياً ولن تظهر كمشكلات. يمكنك صرف المخزون يدوياً.'))}</p>`,
+      onOk: async (root) => { await rpc('inv_set_item_auto_deduct', { p_item_id: i.id, p_enabled: to, p_reason: to ? 'Automatic deduction turned on from Items' : 'Automatic deduction turned off from Items' }); showToast(to ? T('Automatic deduction is on', 'الخصم التلقائي مفعّل') : T('Automatic deduction is off', 'الخصم التلقائي متوقف'), 'success'); await showProducts(); } });
   }
   function renderItems() {
     const el = panelEl('inv-products'), master = isMaster(), items = IT.items;
@@ -342,10 +340,9 @@
         + field('SKU / inventory code', `<input class="inp" id="inv-i-sku" maxlength="40" value="${esc(i.sku)}"${lock}>`)
         + field('Unit', `<input class="inp" id="inv-i-unit" maxlength="20" value="${esc(i.unit)}"${lock}>`)
         + field('Serial tracking', `<select class="sel" id="inv-i-track"${lock}>${opts([{ v: 'none', t: 'No serial numbers' }, { v: 'serial', t: 'Every unit has a serial number' }], i.tracking)}</select>`)
-        + field('Stock handling', `<select class="sel" id="inv-i-stock">${opts([{ v: 'true', t: 'Enabled' }, { v: 'false', t: 'Off (cannot be posted)' }], String(i.stock_enabled))}</select>`, 'Cannot be switched off while the item has stock.')
-        + reasonField(),
+        + field('Stock handling', `<select class="sel" id="inv-i-stock">${opts([{ v: 'true', t: 'Enabled' }, { v: 'false', t: 'Off (cannot be posted)' }], String(i.stock_enabled))}</select>`, 'Cannot be switched off while the item has stock.'),
       onOk: async (root) => {
-        const reason = needReason(root);
+        const reason = 'Item details changed from Items';
         const diff = (id, old) => { const v = val(root, id); return v !== String(old) ? v : null; };
         await rpc('inv_update_item', { p_item_id: i.id, p_name: diff('inv-i-name', i.name), p_unit: i.has_history ? null : diff('inv-i-unit', i.unit), p_sku: i.has_history ? null : diff('inv-i-sku', i.sku),
           p_tracking: i.has_history ? null : diff('inv-i-track', i.tracking), p_stock_enabled: (val(root, 'inv-i-stock') === 'true') !== i.stock_enabled ? val(root, 'inv-i-stock') === 'true' : null, p_reason: reason });
@@ -355,8 +352,8 @@
   }
   function itemActive(i) {
     const to = !i.is_active;
-    dialog({ title: T(`${to ? 'Activate' : 'Deactivate'} ${i.sku}`, `${to ? 'تفعيل' : 'إيقاف'} ${i.sku}`), okLabel: to ? 'Activate' : 'Deactivate', body: reasonField(),
-      onOk: async (root) => { await rpc('inv_set_item_active', { p_item_id: i.id, p_active: to, p_reason: needReason(root) }); showToast('Item ' + (to ? 'activated' : 'deactivated'), 'success'); await showProducts(); } });
+    dialog({ title: T(`${to ? 'Activate' : 'Deactivate'} ${i.sku}`, `${to ? 'تفعيل' : 'إيقاف'} ${i.sku}`), okLabel: to ? 'Activate' : 'Deactivate', body: `<p style="font-size:14px;margin-bottom:14px;">${to ? 'The item can be used on new documents again.' : 'The item can no longer be used on new documents. Its history is kept.'}</p>`,
+      onOk: async (root) => { await rpc('inv_set_item_active', { p_item_id: i.id, p_active: to, p_reason: to ? 'Item activated from Items' : 'Item deactivated from Items' }); showToast('Item ' + (to ? 'activated' : 'deactivated'), 'success'); await showProducts(); } });
   }
 
   // ---------- 3. Warehouse managers ---------------------------------------------
@@ -434,8 +431,8 @@
     const add = el.querySelector('#inv-ac-add');
     if (add) add.onclick = () => dialog({ title: 'Assign a warehouse', okLabel: 'Assign',
       body: field('Warehouse Manager', `<select class="sel" id="inv-a-user">${opts(managers.map(m => ({ v: m.user_id, t: m.user ? (m.user.name || m.user.email) : m.user_id })), '')}</select>`)
-        + field('Warehouse', `<select class="sel" id="inv-a-wh">${opts(whs.filter(w => w.is_active).map(w => ({ v: w.id, t: w.name })), '')}</select>`) + reasonField(),
-      onOk: async (root) => { await rpc('inv_assign_warehouse', { p_user: val(root, 'inv-a-user'), p_warehouse_id: parseInt(val(root, 'inv-a-wh'), 10), p_reason: needReason(root) }); showToast('Warehouse assigned', 'success'); await showAccess(); } });
+        + field('Warehouse', `<select class="sel" id="inv-a-wh">${opts(whs.filter(w => w.is_active).map(w => ({ v: w.id, t: w.name })), '')}</select>`),
+      onOk: async (root) => { await rpc('inv_assign_warehouse', { p_user: val(root, 'inv-a-user'), p_warehouse_id: parseInt(val(root, 'inv-a-wh'), 10), p_reason: 'Warehouse assigned from Warehouse access' }); showToast('Warehouse assigned', 'success'); await showAccess(); } });
     const ovAdd = el.querySelector('#inv-ov-add');
     if (ovAdd) ovAdd.onclick = () => dialog({ title: 'Permission for one person at one warehouse', okLabel: 'Save',
       body: field('Warehouse Manager', `<select class="sel" id="inv-o-user">${opts(managers.map(m => ({ v: m.user_id, t: m.user ? (m.user.name || m.user.email) : m.user_id })), '')}</select>`)
@@ -448,8 +445,8 @@
       dialog({ title: 'Back to the default', okLabel: 'Restore default', body: `<p style="font-size:14px;margin-bottom:14px;">${T(`${o.user ? (o.user.name || o.user.email) : ''} · ${o.warehouse_name} · ${ACTION_LABEL[o.action] || o.action} follows the default again.`, `${o.user ? (o.user.name || o.user.email) : ''} · ${o.warehouse_name} · ${ACTION_AR[o.action] || o.action} يتبع الإعداد الافتراضي من جديد.`)}</p>` + reasonField(),
         onOk: async (root) => { await rpc('inv_set_user_permission', { p_user: o.user_id, p_warehouse: o.warehouse_id, p_action: o.action, p_effect: 'clear', p_reason: needReason(root) }); showToast('Default restored', 'success'); await showAccess(); } });
     });
-    el.querySelectorAll('[data-revoke]').forEach(b => b.onclick = () => dialog({ title: 'Revoke warehouse access', okLabel: 'Revoke', body: reasonField(),
-      onOk: async (root) => { await rpc('inv_end_warehouse_assignment', { p_user: b.dataset.revoke, p_warehouse_id: parseInt(b.dataset.wh, 10), p_reason: needReason(root) }); showToast('Access revoked', 'success'); await showAccess(); } }));
+    el.querySelectorAll('[data-revoke]').forEach(b => b.onclick = () => dialog({ title: 'Revoke warehouse access', okLabel: 'Revoke', body: `<p style="font-size:14px;margin-bottom:14px;">${T('They will no longer be able to manage stock in this warehouse. The assignment stays in the history.', 'لن يتمكن من إدارة المخزون في هذا المستودع. يبقى التخصيص في السجل.')}</p>`,
+      onOk: async (root) => { await rpc('inv_end_warehouse_assignment', { p_user: b.dataset.revoke, p_warehouse_id: parseInt(b.dataset.wh, 10), p_reason: 'Warehouse access removed from Warehouse access' }); showToast('Access revoked', 'success'); await showAccess(); } }));
     el.querySelectorAll('[data-rule]').forEach(sel => sel.onchange = () => {
       const old = sel.dataset.old, to = sel.value;
       dialog({ title: T(`Change “${ACTION_LABEL[sel.dataset.rule] || sel.dataset.rule}”`, `تغيير «${ACTION_AR[sel.dataset.rule] || sel.dataset.rule}»`), okLabel: 'Change',
@@ -607,7 +604,7 @@
         return `<tr><td>${esc(l.item_name || l.model)}${l.serial_tracked ? ' <span style="font-size:11px;color:var(--muted);">' + esc(T('(serial tracked)', '(بأرقام تسلسلية)')) + '</span>' : ''}</td><td>${num(l.required)}</td><td>${whs}</td><td>${cls(l)}${short}${hint}</td></tr>`;
       }).join('')}</tbody></table>`) : empty(T('This booking has no product to check.', 'لا يوجد منتج للتحقق منه في هذا الحجز.'))}
       ${d && d.can_select ? field(T('Source warehouse for this booking', 'مستودع المصدر لهذا الحجز'), `<select class="sel" id="inv-bs-wh"><option value="">${esc(T('— none selected —', '— لم يُحدد —'))}</option>${opts([...whMap.entries()].map(([v, t]) => ({ v, t })), sel || preset)}</select>`,
-        T('Used by the automatic stock issue when the installer submits the installation report. A shortage does not stop you assigning the installer.', 'يستخدمه صرف المخزون التلقائي عند إرسال الفني تقرير التركيب. العجز لا يمنع تعيين الفني.')) + reasonField() : ''}`;
+        T('Used by the automatic stock issue when the installer submits the installation report. A shortage does not stop you assigning the installer.', 'يستخدمه صرف المخزون التلقائي عند إرسال الفني تقرير التركيب. العجز لا يمنع تعيين الفني.')) : ''}`;
     dialog({
       title: T('Stock for booking ', 'المخزون للحجز ') + ((d && d.booking && d.booking.reference) || ''), wide: true, body,
       okLabel: d && d.can_select ? T('Save source warehouse', 'حفظ مستودع المصدر') : T('Close', 'إغلاق'), noFooter: false,
@@ -615,7 +612,7 @@
         if (!(d && d.can_select)) return;
         const v = val(root, 'inv-bs-wh');
         if (String(v || '') === String(sel || '')) return;
-        const reason = needReason(root);
+        const reason = 'Source warehouse chosen from the booking';
         await rpc('inv_set_booking_source', { p_booking: bookingId, p_warehouse: v ? Number(v) : null, p_reason: reason });
         showToast(T('Source warehouse saved', 'تم حفظ مستودع المصدر'), 'success');
       }

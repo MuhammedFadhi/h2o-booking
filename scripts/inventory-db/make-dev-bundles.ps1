@@ -18,6 +18,7 @@ $plan = @(
   @{ n = '75_v153_inventory_master_approval';      f = 'v153_inventory_master_approval.sql' },
   @{ n = '76_v155_inventory_pir_units';            f = 'v155_inventory_pir_units.sql' },
   @{ n = '77_v156_create_product_permission';      f = 'v156_create_product_permission.sql' },
+  @{ n = '78_v157_inventory_stock_visibility';      f = 'v157_inventory_stock_visibility.sql' },
   @{ n = '80_v147_hardening_AFTER_API_AND_PAGES';  f = 'v147_inventory_booking_hardening.sql'; gate = "SET inventory.v147_reviewed_and_approved = 'YES';" },
   @{ n = '90_v147_UNDO_only_if_needed';            f = 'v147_inventory_booking_hardening_undo.sql'; gate = "SET inventory.v147_undo_approved = 'YES';" }
 )
@@ -33,6 +34,7 @@ foreach ($p in $plan) {
 $rb = Join-Path $Out 'rollback'
 New-Item -ItemType Directory -Force $rb | Out-Null
 $undo = @(
+  @{ n = '000_undo_v157_stock_visibility';         f = 'v157_inventory_stock_visibility_undo.sql' },
   @{ n = '000_undo_v156_create_product';          f = 'v156_create_product_permission_undo.sql' },
   @{ n = '00_undo_v155_pir_units';               f = 'v155_inventory_pir_units_undo.sql' },
   @{ n = '01_undo_v153_master_approval';         f = 'v153_inventory_master_approval_undo.sql' },
