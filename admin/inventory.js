@@ -571,7 +571,7 @@
 
   // ---------- 6. Settings ---------------------------------------------------------
   // Standalone Settings layout: the module card with the On / Read only / Off switch, then the rest. Changing the state still goes through
-  // the same dialog (reason required) and the same RPC. Automatic installation GIN is shown OFF and locked, with no control at all.
+  // the same dialog (reason required) and the same RPC. Automatic installation GIN shows the real database setting (ON or OFF), read only, with no control at all.
   const STATE_NAME = { off: ['OFF', 'متوقف'], read_only: ['READ-ONLY', 'للقراءة فقط'], on: ['ON', 'يعمل'] };
   const STATE_CHIP = { on: ['green', 'On'], read_only: ['amber', 'Read only'], off: ['', 'Off'] };
   async function showSettings() {
@@ -580,6 +580,7 @@
     let s, log;
     try { [s, log] = await Promise.all([rpc('inv_get_settings'), rpc('inv_audit_log', { p_limit: 50, p_table: null })]); } catch (e) { el.innerHTML = `<div class="card"><div style="padding:24px;">${esc(e.message)}</div></div>`; return; }
     const c = s.counts || {};
+    const ag = typeof s.install_auto_gin === 'boolean' ? s.install_auto_gin : null;   // the real database setting, shown read-only
     const sn = STATE_NAME[s.state] || [s.state, s.state], sc = STATE_CHIP[s.state] || ['', s.state];
     const fig = (l, v) => `<div><dt>${esc(l)}</dt><dd><b>${v}</b></dd></div>`;
     const stateBtn = (k, ic, label) => `<button type="button" data-st="${k}" aria-pressed="${s.state === k}">${ic ? UI.ic(ic, 's') + ' ' : ''}${label}</button>`;
@@ -592,9 +593,13 @@
       </div>
       <dl class="strip"><div><dt>Warehouses</dt><dd><b>${esc(c.warehouses == null ? 0 : c.warehouses)}</b> <span class="small muted">${T(`(${c.stock_enabled || 0} stock-enabled)`, `(${c.stock_enabled || 0} تتعامل مع المخزون)`)}</span></dd></div>${fig('Items', esc(c.items == null ? 0 : c.items))}${fig('Active managers', esc(c.managers == null ? 0 : c.managers))}${fig('Warehouse assignments', esc(c.assignments == null ? 0 : c.assignments))}</dl>
     </section>
-    <section class="card"><div class="ch"><h2>Automatic installation GIN</h2><p>${T('Locked off', 'مقفل ومتوقف')}</p><div class="x">${UI.ic('lock')}</div></div>
-      <div class="cb"><b style="font-size:16px;">${T('OFF', 'متوقف')}</b>
-        <p class="small muted" style="margin-top:6px;">${T('Locked. It stays off until the booking security hardening is applied, tested and verified, and management approves it. It cannot be switched on from this page.', 'مقفل. يبقى متوقفاً حتى يُطبَّق تحصين أمان الحجوزات ويُختبر ويُتحقق منه وتوافق عليه الإدارة. لا يمكن تشغيله من هذه الصفحة.')}</p></div>
+    <section class="card" id="inv-se-autogin"><div class="ch"><h2>${T('Automatic installation GIN', 'إذن الصرف التلقائي للتركيب')}</h2><p>${T('Read only', 'للعرض فقط')}</p><div class="x">${UI.ic('lock')}</div></div>
+      <div class="cb"><b style="font-size:16px;" id="inv-se-autogin-state" data-autogin="${ag === true ? 'on' : ag === false ? 'off' : 'unknown'}">${ag === true ? T('ON', 'يعمل') : ag === false ? T('OFF', 'متوقف') : T('Unavailable', 'غير متاح')}</b>
+        <p class="small muted" style="margin-top:6px;">${ag === true
+          ? T('When an installer submits the inspection report, the goods issue for the installed products is created, approved and posted automatically from the booking\'s source warehouse. Anything that cannot be posted goes to Pending Reconciliation.', 'عند تسليم الفني لتقرير الفحص، يُنشأ إذن صرف المنتجات المركّبة ويُعتمد ويُرحَّل تلقائياً من مستودع المصدر للحجز. وأي حالة لا يمكن ترحيلها تنتقل إلى «التسوية المعلقة».')
+          : ag === false ? T('Goods issues for installations are not created automatically.', 'لا يُنشأ إذن صرف التركيب تلقائياً.')
+          : T('The setting could not be read.', 'تعذّرت قراءة الإعداد.')}
+          ${T('This page only shows the setting; it cannot be changed here.', 'هذه الصفحة تعرض الإعداد فقط ولا يمكن تغييره منها.')}</p></div>
     </section>
     <section class="card">${UI.ch(T('Audit history', 'سجل التدقيق'), '', T('Recent changes, with who made them and why', 'آخر التغييرات، ومن أجراها ولماذا'))}
       ${(log || []).length ? tableWrap(`<table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Reason</th></tr></thead><tbody>${log.map(a => `<tr><td class="small" style="white-space:nowrap;">${esc(fmtDate(a.at))}</td><td>${esc(a.actor_user ? (a.actor_user.name || a.actor_user.email) : (a.actor_email || ''))}</td><td><span class="n" dir="ltr">${esc(a.action)} · ${esc(a.table_name)}</span></td><td class="small">${esc(a.reason || '')}</td></tr>`).join('')}</tbody></table>`) : empty(T('No changes recorded yet.', 'لم تُسجَّل تغييرات بعد.'))}

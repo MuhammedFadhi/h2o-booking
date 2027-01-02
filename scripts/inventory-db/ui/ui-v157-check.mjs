@@ -117,6 +117,21 @@ async function waitToast(page, re) {
   await page.locator('#um-tab-wm').click(); await page.waitForTimeout(900);
   const wmText = await page.locator('#wm-table').innerText();
   check('V157UI.21 the Warehouse Managers tab lists the role holders and their warehouses', /Staff One|s1@test\.local/.test(wmText) && /Staff Two|s2@test\.local/.test(wmText), wmText.replace(/\s+/g, ' ').slice(0, 160));
+  // Warehouse > Settings: the automatic installation GIN status is the real database setting, read only, English and Arabic
+  const openSettings = async () => { await M.page.locator('.nav-item[aria-label="Inventory Settings"]').click(); await M.page.waitForSelector('#inv-se-autogin-state', { timeout: 15000 }); await M.page.waitForTimeout(600); return M.page.evaluate(() => ({ s: document.getElementById('inv-se-autogin-state').dataset.autogin, t: document.getElementById('inv-se-autogin').innerText.replace(/\s+/g, ' '), controls: document.querySelectorAll('#inv-se-autogin button, #inv-se-autogin input, #inv-se-autogin select').length })); };
+  // the database refuses ON until the booking hardening is marked verified (as on DEV), so this rolled-back test session marks it the way pir_tests.sql does
+  let agOn = {}; try { await pg.exec("UPDATE inventory.setting SET state = 'on', install_auto_gin = true, booking_hardening_verified_at = coalesce(booking_hardening_verified_at, now()) WHERE id = 1;"); } catch (e) { agOn = { error: { message: String(e.message).slice(0, 200) } }; }
+  const sON = await openSettings();
+  check('V157UI.24 with automatic GIN ON in the database, Settings shows ON, explains it, and has no control', !agOn.error && sON.s === 'on' && /ON/.test(sON.t) && /posted automatically/.test(sON.t) && /cannot be changed here/.test(sON.t) && sON.controls === 0, JSON.stringify({ e: agOn.error, sON }));
+  const viewed = await R('inv_get_settings', {});
+  check('V157UI.25 viewing the page did not change the database setting (still ON)', viewed.data && viewed.data.install_auto_gin === true, JSON.stringify(viewed.data && viewed.data.install_auto_gin));
+  await M.page.evaluate(() => window.InvUI.setLang('ar')); await M.page.waitForTimeout(1200);
+  const sAR = await openSettings();
+  check('V157UI.26 Arabic: ON is shown as يعمل, read only, in Arabic, right-to-left, with no English text left in the card', sAR.s === 'on' && /يعمل/.test(sAR.t) && /للعرض فقط/.test(sAR.t) && /لا يمكن تغييره/.test(sAR.t) && !/[A-Za-z]{3,}/.test(sAR.t) && (await M.page.evaluate(() => document.getElementById('panel-inv-settings').closest('[dir]').dir)) === 'rtl', sAR.t.slice(0, 200));
+  await M.page.evaluate(() => window.InvUI.setLang('en')); await M.page.waitForTimeout(800);
+  const agOff = await R('inv_set_state', { p_state: 'on', p_install_auto_gin: false, p_reason: 'settings status test off' });
+  const sOFF = await openSettings();
+  check('V157UI.27 with automatic GIN OFF in the database, Settings shows OFF and no control', !agOff.error && sOFF.s === 'off' && /OFF/.test(sOFF.t) && /not created automatically/.test(sOFF.t) && sOFF.controls === 0, JSON.stringify({ e: agOff.error, sOFF }));
   const mErr = M.errors.filter(e => /Cannot read|is not defined|is not a function|SyntaxError/i.test(e));
   check('V157UI.22 no script errors (Master Admin)', mErr.length === 0, M.errors.slice(0, 3).join(' | '));
   await M.ctx.close();

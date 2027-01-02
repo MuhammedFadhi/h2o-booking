@@ -286,7 +286,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await page.evaluate(() => window.InvUI.setLang('en')); await page.waitForTimeout(1000);
     await page.locator('#panel-inv-warehouses [data-view="list"]').click(); await page.waitForTimeout(500);
     await openNav(page, 'Inventory Settings', 'inv-settings');
-    check('UI.B17 settings show auto installation GIN OFF and locked', /Automatic installation GIN[\s\S]*OFF[\s\S]*Locked/.test(await page.locator('#panel-inv-settings').innerText()));
+    check('UI.B17 settings show the automatic installation GIN setting as it is in the database (OFF on this database), read only', /Automatic installation GIN[\s\S]*OFF[\s\S]*cannot be changed here/.test(await page.locator('#panel-inv-settings').innerText()) && (await page.locator('#inv-se-autogin button, #inv-se-autogin input, #inv-se-autogin select').count()) === 0);
     check('UI.B18 the audit log shows the changes just made', (await page.locator('#panel-inv-settings tbody tr').count()) >= 8);
     await shot(page, 'master-settings');
     check('UI.B19 no page error mentions inventory for the Master Admin', errors.filter(e => /inv|Inventory/i.test(e)).length === 0, errors.join(' || ').slice(0, 300));
