@@ -16,6 +16,7 @@ $plan = @(
   @{ n = '60_v151_inventory_generic_warehouses';   f = 'v151_inventory_generic_warehouses.sql' },
   @{ n = '70_v152_inventory_booking_stock_reversal'; f = 'v152_inventory_booking_stock_reversal.sql' },
   @{ n = '75_v153_inventory_master_approval';      f = 'v153_inventory_master_approval.sql' },
+  @{ n = '76_v155_inventory_pir_units';            f = 'v155_inventory_pir_units.sql' },
   @{ n = '80_v147_hardening_AFTER_API_AND_PAGES';  f = 'v147_inventory_booking_hardening.sql'; gate = "SET inventory.v147_reviewed_and_approved = 'YES';" },
   @{ n = '90_v147_UNDO_only_if_needed';            f = 'v147_inventory_booking_hardening_undo.sql'; gate = "SET inventory.v147_undo_approved = 'YES';" }
 )
@@ -31,18 +32,19 @@ foreach ($p in $plan) {
 $rb = Join-Path $Out 'rollback'
 New-Item -ItemType Directory -Force $rb | Out-Null
 $undo = @(
-  @{ n = '00_undo_v153_master_approval';         f = 'v153_inventory_master_approval_undo.sql' },
-  @{ n = '01_undo_v152_booking_stock_reversal';  f = 'v152_inventory_booking_stock_reversal_undo.sql' },
-  @{ n = '02_undo_v151_generic_warehouses';      f = 'v151_inventory_generic_warehouses_undo.sql' },
-  @{ n = '03_undo_v150_pir_reconciliation';      f = 'v150_inventory_pir_reconciliation_undo.sql' },
-  @{ n = '04_undo_v149_documents';               f = 'v149_inventory_documents_undo.sql' },
-  @{ n = '05_undo_v148_warehouse_management';    f = 'v148_inventory_warehouse_management_undo.sql' },
-  @{ n = '06_undo_v146_stock_engine';            f = 'v146_inventory_stock_engine_undo.sql' },
-  @{ n = '07_undo_v145_foundation';              f = 'v145_inventory_foundation_undo.sql' }
+  @{ n = '00_undo_v155_pir_units';               f = 'v155_inventory_pir_units_undo.sql' },
+  @{ n = '01_undo_v153_master_approval';         f = 'v153_inventory_master_approval_undo.sql' },
+  @{ n = '02_undo_v152_booking_stock_reversal';  f = 'v152_inventory_booking_stock_reversal_undo.sql' },
+  @{ n = '03_undo_v151_generic_warehouses';      f = 'v151_inventory_generic_warehouses_undo.sql' },
+  @{ n = '04_undo_v150_pir_reconciliation';      f = 'v150_inventory_pir_reconciliation_undo.sql' },
+  @{ n = '05_undo_v149_documents';               f = 'v149_inventory_documents_undo.sql' },
+  @{ n = '06_undo_v148_warehouse_management';    f = 'v148_inventory_warehouse_management_undo.sql' },
+  @{ n = '07_undo_v146_stock_engine';            f = 'v146_inventory_stock_engine_undo.sql' },
+  @{ n = '08_undo_v145_foundation';              f = 'v145_inventory_foundation_undo.sql' }
 )
 foreach ($p in $undo) {
   $body = (Get-Content (Join-Path $repo "migrations\$($p.f)") -Raw) -replace "`r`n", "`n"
-  $text = "-- UNDO of $($p.f): run only to roll back, in file-number order (v153 first, v145 last). Refuses while inventory data exists.`nBEGIN;`n$body`nCOMMIT;`n"
+  $text = "-- UNDO of $($p.f): run only to roll back, in file-number order (v155 first, v145 last). Refuses while inventory data exists.`nBEGIN;`n$body`nCOMMIT;`n"
   [IO.File]::WriteAllText((Join-Path $rb "$($p.n).sql"), $text, (New-Object Text.UTF8Encoding($false)))
   "rollback\{0,-40} {1,8} bytes" -f "$($p.n).sql", $text.Length
 }

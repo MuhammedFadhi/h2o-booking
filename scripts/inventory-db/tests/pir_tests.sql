@@ -201,13 +201,13 @@ BEGIN
   b := itest.mkbooking(itest.v('I1')::uuid); PERFORM itest.su(); UPDATE public.bookings SET extra_services = ARRAY['x'] WHERE id = b;
   PERFORM itest.asx('I1'); r := public.inv_installation_complete(b);
   PERFORM itest.res('E3.11 extra_services without a submitted installation PIR does nothing', r ->> 'reason' = 'no_submitted_pir', r::text);
-  -- a model that inventory does not manage
+  -- a PIR whose model is not the booking's product (v155: visible, never silently skipped)
   b := itest.mkbooking(itest.v('I1')::uuid); PERFORM itest.su();
   INSERT INTO public.inspection_reports (booking_id, installer_id, visit_type, ro_model, serial_no, status, submitted_at) VALUES (b, itest.v('I1')::uuid, 'installation', 'Some Unmapped Model', 'X-1', 'submitted', now());
   PERFORM itest.asx('I1'); r := public.inv_installation_complete(b);
-  PERFORM itest.res('E3.12 a model that is not stock-managed is "not_applicable" and records nothing', r ->> 'reason' = 'not_applicable', r::text);
+  PERFORM itest.res('E3.12 (v155) a PIR that lists no unit of the booking''s stock-managed product is NOT skipped silently: a pending event with the reason units_missing', r ->> 'reason' = 'units_missing' AND r ->> 'status' = 'pending', r::text);
   PERFORM itest.su();
-  PERFORM itest.eq('E3.13 still only the E2 event exists', $$SELECT count(*)::text FROM inventory.usage_event$$, '1');
+  PERFORM itest.eq('E3.13 the E2 event and the unmapped-product event exist', $$SELECT count(*)::text FROM inventory.usage_event$$, '2');
   PERFORM itest.eq('E3.14 no balance became negative; ledger agrees', $$SELECT (SELECT count(*) FROM inventory.balance WHERE on_hand < 0)::text || ',' || (SELECT count(*) FROM inventory.ledger_differences())::text$$, '0,0');
 END $t$;
 
@@ -252,7 +252,7 @@ BEGIN
   PERFORM itest.res('E4.09 a valid installation posts one GIN with one line', r ->> 'status' = 'posted' AND (r ->> 'units')::int = 1, r::text);
   PERFORM itest.su();
   PERFORM itest.eq('E4.10 van stock 5 - 1 = 4; RO-1005 issued, RO-1006 untouched', $$SELECT itest.bal('RO-A', 7)::text || ',' || itest.sstate('RO-1005') || ',' || itest.sstate('RO-1006')$$, '4,issued@-,in_stock@7');
-  PERFORM itest.eq('E4.11 pending items stay pending: 7 events pending, none counted as posted stock', $$SELECT count(*)::text FROM inventory.usage_event WHERE status = 'pending'$$, '7');
+  PERFORM itest.eq('E4.11 pending items stay pending: 8 events pending, none counted as posted stock', $$SELECT count(*)::text FROM inventory.usage_event WHERE status = 'pending'$$, '8');
   PERFORM itest.eq('E4.12 balances never went negative; ledger agrees', $$SELECT (SELECT count(*) FROM inventory.balance WHERE on_hand < 0)::text || ',' || (SELECT count(*) FROM inventory.ledger_differences())::text$$, '0,0');
 END $t$;
 

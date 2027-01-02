@@ -655,7 +655,7 @@
   // ============================================================ Stock ledger page
   // Every movement of one warehouse, newest first (inv_ledger, read only). The ledger returns no warehouse name per line, so the page
   // shows one warehouse at a time; the filters are warehouse, item and how many lines.
-  const LG = { wh: '', item: '', limit: 100 };
+  const LG = { wh: '', item: '', limit: 100, chosen: false };
   async function showLedger() {
     const el = panelEl('inv-ledger'), t = UI.t;
     el.innerHTML = '<div class="card"><div style="padding:24px;color:var(--muted);">' + t('Loading…', 'جارٍ التحميل…') + '</div></div>';
@@ -665,7 +665,16 @@
     try { [whs, items] = await Promise.all([rpc('inv_list_warehouses'), rpc('inv_list_items')]); } catch (e) { el.innerHTML = head1 + banner() + `<div class="card"><div style="padding:24px;">${esc(e.message)}</div></div>`; return; }
     whs = (whs || []).filter(w => w.is_active && w.stock_enabled); items = (items || []).filter(i => i.is_active && i.stock_enabled).sort((a, b) => String(a.name).localeCompare(String(b.name)));
     if (!whs.length) { el.innerHTML = head1 + banner() + `<div class="card"><div class="cb" style="padding:20px;">${UI.note('blue', 'warehouse', t('No warehouse with stock handling is available to you.', 'لا يوجد مستودع يتعامل مع المخزون متاح لك.'))}</div></div>`; return; }
-    if (!whs.some(w => String(w.id) === String(LG.wh))) LG.wh = String(whs[0].id);
+    if (!whs.some(w => String(w.id) === String(LG.wh))) { LG.wh = String(whs[0].id); LG.chosen = false; }
+    // Until the user picks a warehouse, open the one that moved most recently (the first warehouse alone can be empty).
+    if (!LG.chosen) {
+      try {
+        const latest = await Promise.all(whs.slice(0, 40).map(async w => { try { const x = await rpc('inv_ledger', { p_warehouse_id: Number(w.id), p_item_id: null, p_limit: 1 }); const row = x && x.data && x.data[0]; return row ? { id: String(w.id), at: String(row.posted_at || ''), n: Number(row.id || 0) } : null; } catch (_) { return null; } }));
+        const best = latest.filter(Boolean).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : b.n - a.n))[0];
+        if (best) LG.wh = best.id;
+      } catch (_) { /* keep the first warehouse */ }
+      LG.chosen = true;
+    }
     if (LG.item && !items.some(i => String(i.id) === String(LG.item))) LG.item = '';
     let r;
     try { r = await rpc('inv_ledger', { p_warehouse_id: Number(LG.wh), p_item_id: LG.item || null, p_limit: LG.limit }) || { data: [], users: {} }; }
@@ -688,7 +697,7 @@
         : `<div class="cb" style="padding:18px 20px;"><span class="muted">${esc(LG.item ? t('No movement matches these filters.', 'لا توجد حركة تطابق هذه المرشحات.') : t('No stock has moved yet.', 'لم تتحرك أي كمية بعد.'))}</span></div>`}
       ${rows.length >= LG.limit ? `<div class="cb" style="padding:8px 20px 14px;"><span class="small muted">${esc(t('The latest ' + LG.limit + ' movements are shown. Raise the limit to see more.', 'تُعرض آخر ' + LG.limit + ' حركة. ارفع الحد لعرض المزيد.'))}</span></div>` : ''}</section>`;
     UI.finish(el);
-    el.querySelector('#inv-lg-wh').onchange = e => { LG.wh = e.target.value; showLedger(); };
+    el.querySelector('#inv-lg-wh').onchange = e => { LG.wh = e.target.value; LG.chosen = true; showLedger(); };
     el.querySelector('#inv-lg-item').onchange = e => { LG.item = e.target.value; showLedger(); };
     el.querySelector('#inv-lg-limit').onchange = e => { LG.limit = Number(e.target.value); showLedger(); };
   }
@@ -735,8 +744,25 @@
     warehouse_not_stock: 'The chosen warehouse does not have stock handling enabled.',
     serial_unknown: 'This serial number is not known to inventory.',
     serial_not_available: 'This serial number is not in stock in the warehouse.',
-    changed_after_posting: 'The installation report was changed after stock was posted. Stock was not changed again; review it manually.'
+    changed_after_posting: 'The installation report was changed after stock was posted. Stock was not changed again; review it manually.',
+    product_not_mapped: 'A product on this booking is not set up as an inventory item. Add it on the Items page (or switch its automatic deduction off), then retry.',
+    units_missing: 'The installation report does not list every unit of the booking. Nothing was deducted; the installer or an admin can complete the report, then retry.',
+    unit_not_on_booking: 'The installation report lists a unit that is not on this booking. Nothing was deducted.'
   };
+  const RECON_AR = {
+    serial_missing: 'لا يوجد رقم تسلسلي للوحدة المركّبة في تقرير التركيب.',
+    serial_duplicate: 'يتكرر الرقم التسلسلي نفسه أكثر من مرة.',
+    units_incomplete: 'الحجز يشمل وحدات أكثر من الأرقام التسلسلية المؤكدة.',
+    warehouse_unresolved: 'لا يوجد مستودع مخزون واحد معيّن للفني، لذا مستودع المصدر غير معروف. اخترْه أدناه.',
+    warehouse_not_stock: 'المستودع المختار غير مفعّل لإدارة المخزون.',
+    serial_unknown: 'هذا الرقم التسلسلي غير معروف في المخزون.',
+    serial_not_available: 'هذا الرقم التسلسلي غير متوفر في المستودع.',
+    changed_after_posting: 'تغيّر تقرير التركيب بعد ترحيل المخزون. لم يتغير المخزون مرة أخرى؛ راجعه يدوياً.',
+    product_not_mapped: 'أحد منتجات هذا الحجز غير معرّف كصنف في المخزون. أضفه في صفحة الأصناف (أو أوقف خصمه التلقائي) ثم أعد المحاولة.',
+    units_missing: 'تقرير التركيب لا يذكر كل وحدات الحجز. لم يُخصم شيء؛ يمكن للفني أو المدير استكمال التقرير ثم إعادة المحاولة.',
+    unit_not_on_booking: 'يذكر تقرير التركيب وحدة ليست ضمن هذا الحجز. لم يُخصم شيء.'
+  };
+  const reconText = code => RECON_TEXT[code] ? UI.t(RECON_TEXT[code], RECON_AR[code] || RECON_TEXT[code]) : code;
   const R = { status: 'open' };
   async function showRecon() {
     const el = panelEl('inv-recon');
@@ -745,7 +771,12 @@
     try { rows = (await rpc('inv_recon_list', { p_status: R.status || null, p_limit: 100 })) || []; }
     catch (e) { el.innerHTML = banner() + `<div class="card"><div style="padding:24px;">${esc(e.message)}</div></div>`; return; }
     const master = isMaster();
-    el.innerHTML = top('inv-recon') + `<div class="card">${head('Pending reconciliation')}
+    let waiting = [];
+    try { waiting = (await rpc('inv_installations_unprocessed', { p_limit: 50 })) || []; } catch (_) { waiting = []; }
+    const waitingHtml = waiting.length ? `<section class="card" style="margin-bottom:14px;"><div class="ch"><h2>${esc(UI.t('Installations waiting for processing', 'تركيبات بانتظار المعالجة'))}</h2></div>
+      <div style="padding:6px 24px 0;" class="small muted">${esc(UI.t('Installed bookings with a submitted installation report whose stock has not been processed yet. Processing creates one approved stock issue, or a record below if something is missing. Older installations are never processed automatically.', 'حجوزات مركّبة لها تقرير تركيب مُرسل ولم يُعالج مخزونها بعد. تنشئ المعالجة إذن صرف واحداً معتمداً أو سجلاً أدناه إن نقص شيء. التركيبات القديمة لا تُعالج تلقائياً.'))}</div>
+      ${tableWrap(`<table><thead><tr><th>${esc(UI.t('Installed', 'تاريخ التركيب'))}</th><th>${esc(UI.t('Booking', 'الحجز'))}</th><th>${esc(UI.t('Installer', 'الفني'))}</th><th>${esc(UI.t('Products', 'المنتجات'))}</th><th></th></tr></thead><tbody>${waiting.map(w => `<tr><td style="white-space:nowrap;">${esc(fmtDate(w.installed_at))}</td><td><b>${esc(w.booking_reference || '')}</b></td><td>${esc(w.installer_name || '')}</td><td style="font-size:12px;">${esc(w.products || '')}</td><td style="text-align:end;"><button class="btn p sm" data-process="${esc(w.booking_id)}">${esc(UI.t('Process now', 'عالج الآن'))}</button></td></tr>`).join('')}</tbody></table>`)}</section>` : '';
+    el.innerHTML = top('inv-recon') + waitingHtml + `<div class="card">${head('Pending reconciliation')}
       <div style="padding:14px 24px 0;">
         ${note('When an installation is completed but its stock cannot be deducted (for example no serial number, unknown warehouse or not in stock), the installation itself is never blocked. A record appears here instead, and stock is deducted only after you fix the cause and retry. Stock never goes below zero.')}
         <div class="filter-bar" style="margin-bottom:10px;"><select id="inv-r-status" aria-label="Filter by status">${opts([{ v: 'open', t: 'Open' }, { v: 'resolved', t: 'Resolved' }, { v: 'dismissed', t: 'Dismissed' }, { v: '', t: 'All' }], R.status)}</select></div>
@@ -753,20 +784,21 @@
       ${rows.length ? tableWrap(`<table><thead><tr><th>Opened</th><th>Booking</th><th>Installer</th><th>Warehouse</th><th>Units</th><th>Problem</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r => `<tr>
         <td style="white-space:nowrap;">${esc(fmtDate(r.opened_at))}</td><td><b>${esc(r.booking_reference || '')}</b></td><td>${esc(r.installer_name || '')}</td><td>${esc(r.warehouse_name || '—')}</td>
         <td style="font-size:12px;">${(r.units || []).map(u => esc((u.model || '') + (u.serial_no ? ' · ' + u.serial_no : ''))).join('<br>') || '—'}</td>
-        <td style="font-size:12px;max-width:320px;">${esc(RECON_TEXT[r.reason_code] || r.reason_code)}${r.detail ? `<div style="color:var(--muted);">${esc(r.detail)}</div>` : ''}<div style="color:var(--muted);">Attempts: ${esc(r.attempts)}</div></td>
+        <td style="font-size:12px;max-width:320px;">${esc(reconText(r.reason_code))}${r.detail ? `<div style="color:var(--muted);">${esc(r.detail)}</div>` : ''}<div style="color:var(--muted);">Attempts: ${esc(r.attempts)}</div></td>
         <td>${r.status === 'open' ? badge('Open', 'status-in_progress') : r.status === 'resolved' ? badge('Resolved', 'status-completed') : badge('Dismissed', 'status-cancelled')}${r.resolution ? `<div style="font-size:11px;color:var(--muted);">${esc(r.resolution)}</div>` : ''}</td>
         <td style="white-space:nowrap;text-align:right;">${r.status === 'open' ? `<button class="btn p sm" data-retry="${esc(r.id)}">Retry</button>${master ? ` <button class="btn q sm" data-dismiss="${esc(r.id)}">Dismiss</button>` : ''}` : ''}</td></tr>`).join('')}</tbody></table>`)
         : empty(R.status === 'open' ? 'Nothing is waiting. Every installation has been posted or nothing has been recorded.' : 'No records.')}</div>`;
     el.querySelector('#inv-r-status').onchange = e => { R.status = e.target.value; showRecon(); };
     const byId = id => rows.find(r => r.id === id);
     el.querySelectorAll('[data-retry]').forEach(b => b.onclick = () => retryDialog(byId(b.dataset.retry)).catch(toastErr));
+    el.querySelectorAll('[data-process]').forEach(b => b.onclick = () => processDialog(waiting.find(w => String(w.booking_id) === b.dataset.process)).catch(toastErr));
     el.querySelectorAll('[data-dismiss]').forEach(b => b.onclick = () => dismissDialog(byId(b.dataset.dismiss)));
   }
   async function retryDialog(r) {
     const whs = await stockWarehouses(true);
     dialog({
       title: `Retry installation stock — ${r.booking_reference || ''}`, okLabel: 'Retry posting',
-      body: note(esc(RECON_TEXT[r.reason_code] || r.reason_code)) + note('Fix the cause first (receive the stock, correct the serial number, assign the warehouse), then retry. The same posting reference is used, so a retry can never deduct stock twice.')
+      body: note(esc(reconText(r.reason_code))) + note('Fix the cause first (receive the stock, correct the serial number, assign the warehouse), then retry. The same posting reference is used, so a retry can never deduct stock twice.')
         + field('Source warehouse', `<select class="sel" id="inv-r-wh">${opts([{ v: '', t: '— use the installer’s assigned warehouse —' }, ...whs.map(w => ({ v: w.id, t: whLabel(w) }))], r.warehouse_id == null ? '' : r.warehouse_id)}</select>`)
         + (r.reason_code === 'units_incomplete' ? '<label style="text-transform:none;font-weight:500;display:block;margin-top:8px;"><input type="checkbox" id="inv-r-partial"> Post only the units whose serial numbers are confirmed (I confirm the smaller quantity)</label>' : ''),
       onOk: async (root) => {
@@ -774,7 +806,23 @@
         const part = root.querySelector('#inv-r-partial');
         const res = await rpc('inv_recon_retry', { p_recon_id: r.id, p_warehouse_id: wh ? parseInt(wh, 10) : null, p_accept_partial: !!(part && part.checked) });
         if (res && res.status === 'posted') showToast(`Posted${res.gin_doc_no ? ' (' + res.gin_doc_no + ')' : ''}`, 'success');
-        else showToast('Still pending: ' + ((res && (RECON_TEXT[res.reason] || res.reason)) || 'see the record'), 'error');
+        else showToast('Still pending: ' + ((res && (reconText(res.reason))) || 'see the record'), 'error');
+        await showRecon(); window.Inventory.refreshBadge();
+      }
+    });
+  }
+  async function processDialog(w) {
+    if (!w) return;
+    const whs = await stockWarehouses(true);
+    dialog({
+      title: UI.t('Process installation stock — ', 'معالجة مخزون التركيب — ') + (w.booking_reference || ''), okLabel: UI.t('Process', 'معالجة'),
+      body: note(UI.t('This looks at the submitted installation report and the booking, then deducts the installed units from the source warehouse in one approved stock issue. If a product, serial number, warehouse or stock is missing, a record is opened instead and nothing is deducted. It can never deduct twice.', 'يفحص هذا تقرير التركيب المُرسل والحجز ثم يخصم الوحدات المركّبة من مستودع المصدر في إذن صرف معتمد واحد. إن نقص منتج أو رقم تسلسلي أو مستودع أو مخزون يُفتح سجل ولا يُخصم شيء. لا يمكن أن يخصم مرتين.'))
+        + field(UI.t('Source warehouse', 'مستودع المصدر'), `<select class="sel" id="inv-p-wh">${opts([{ v: '', t: UI.t('— the booking\'s source or the installer\'s warehouse —', '— مصدر الحجز أو مستودع الفني —') }, ...whs.map(x => ({ v: x.id, t: whLabel(x) }))], w.source_warehouse_id == null ? '' : w.source_warehouse_id)}</select>`),
+      onOk: async (root) => {
+        const wh = val(root, 'inv-p-wh');
+        const res = await rpc('inv_installation_process', { p_booking: w.booking_id, p_warehouse: wh ? parseInt(wh, 10) : null });
+        if (res && res.status === 'posted') showToast(UI.t('Posted', 'تم الترحيل') + (res.gin_doc_no ? ' (' + res.gin_doc_no + ')' : ''), 'success');
+        else showToast(UI.t('Not posted: ', 'لم يُرحَّل: ') + ((res && reconText(res.reason)) || UI.t('see the reconciliation record', 'راجع سجل التسوية')), 'error');
         await showRecon(); window.Inventory.refreshBadge();
       }
     });

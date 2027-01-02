@@ -294,6 +294,16 @@
     try { IT.items = await rpc('inv_list_items') || []; } catch (e) { el.innerHTML = `<div class="card"><div style="padding:24px;">${esc(e.message)}</div></div>`; return; }
     renderItems();
   }
+  // Automatic deduction applies only to H2O products that are serial-tracked (the engine's own rule); the Master Admin switches it.
+  const canAuto = i => i.kind === 'product' && i.tracking === 'serial' && i.is_active && i.stock_enabled;
+  const autoCell = i => i.kind !== 'product' || i.tracking !== 'serial' ? '<span class="muted">—</span>' : (i.auto_install_deduct ? UI.chip('green', T('On', 'مفعّل')) : UI.chip('', T('Off', 'متوقف')));
+  function itemAuto(i) {
+    const to = !i.auto_install_deduct;
+    dialog({ title: T((to ? 'Turn on' : 'Turn off') + ' automatic deduction for ' + i.sku, (to ? 'تفعيل' : 'إيقاف') + ' الخصم التلقائي للصنف ' + i.sku), okLabel: to ? T('Turn on', 'تفعيل') : T('Turn off', 'إيقاف'),
+      body: `<p class="small muted" style="margin:0 0 12px;">${esc(to ? T('When an installer submits an installation report for a booking that includes this product, one stock issue is created and approved automatically from the booking\'s source warehouse, using the serial numbers the installer entered.', 'عند إرسال الفني تقرير تركيب لحجز يتضمن هذا المنتج، يُنشأ إذن صرف واحد ويُعتمد تلقائياً من مستودع المصدر للحجز بالأرقام التسلسلية التي أدخلها الفني.')
+        : T('Installations of this product will no longer deduct stock automatically and will not appear as problems. You can still issue stock by hand.', 'لن تخصم تركيبات هذا المنتج المخزون تلقائياً ولن تظهر كمشكلات. يمكنك صرف المخزون يدوياً.'))}</p>${reasonField()}`,
+      onOk: async (root) => { await rpc('inv_set_item_auto_deduct', { p_item_id: i.id, p_enabled: to, p_reason: needReason(root) }); showToast(to ? T('Automatic deduction is on', 'الخصم التلقائي مفعّل') : T('Automatic deduction is off', 'الخصم التلقائي متوقف'), 'success'); await showProducts(); } });
+  }
   function renderItems() {
     const el = panelEl('inv-products'), master = isMaster(), items = IT.items;
     const q = IT.q.trim().toLowerCase();
@@ -305,15 +315,16 @@
     el.innerHTML = top('inv-products', null, acts)
       + `<p class="small muted" style="margin:0 0 4px;">${T('Items reuse the existing H2O product list. Prices, warranty and invoicing stay on the Products page and are not copied here.', 'تعيد الأصناف استخدام قائمة منتجات H2O الحالية. تبقى الأسعار والضمان والفوترة في صفحة المنتجات ولا تُنسخ هنا.')}</p>`
       + UI.pills(IT.f, [['all', T('All', 'الكل'), cnt.all], ['in', T('In stock', 'في المخزون'), cnt.in], ['out', T('Out of stock', 'نفد المخزون'), cnt.out], ['off', T('Inactive', 'غير نشط'), cnt.off]], searchBox('inv-it-q', IT.q, T('Name, SKU or H2O product', 'الاسم أو الرمز أو منتج H2O')))
-      + `<section class="card">${rows.length ? tableWrap(`<table><thead><tr><th>Item</th><th>H2O product</th><th>Kind</th><th>Serial tracking</th><th>Stock handling</th><th class="num">On hand</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(i => `<tr>
+      + `<section class="card">${rows.length ? tableWrap(`<table><thead><tr><th>Item</th><th>H2O product</th><th>Kind</th><th>Serial tracking</th><th>${T('Auto deduction', 'الخصم التلقائي')}</th><th>Stock handling</th><th class="num">On hand</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(i => `<tr>
         <td><span class="prod"><span class="ph" aria-hidden="true">${UI.ic('package')}</span><span><b>${esc(i.name)}</b><small class="n" dir="ltr">${esc(i.sku)}</small></span></span></td>
         <td>${i.product_name ? esc(i.product_name) : '<span class="muted">—</span>'}</td><td>${esc(ITEM_KIND[i.kind] || i.kind)}</td>
-        <td>${i.tracking === 'serial' ? 'Serial' : '<span class="muted">None</span>'}</td><td>${i.stock_enabled ? UI.chip('blue', 'Enabled') : UI.chip('', 'Off')}</td>
+        <td>${i.tracking === 'serial' ? 'Serial' : '<span class="muted">None</span>'}</td><td>${autoCell(i)}</td><td>${i.stock_enabled ? UI.chip('blue', 'Enabled') : UI.chip('', 'Off')}</td>
         <td class="num"><span class="n" dir="ltr">${esc(num(i.on_hand))}</span> <span class="muted small">${esc(i.unit)}</span></td><td>${i.is_active ? UI.chip('green', 'Active') : UI.chip('', 'Inactive')}</td>
-        <td style="white-space:nowrap;text-align:end;">${master ? `<button class="btn q sm" data-edit="${esc(i.id)}">Edit</button>
+        <td style="white-space:nowrap;text-align:end;">${master ? `${canAuto(i) ? `<button class="btn q sm" data-auto="${esc(i.id)}">${i.auto_install_deduct ? T('Turn auto deduction off', 'إيقاف الخصم التلقائي') : T('Turn auto deduction on', 'تفعيل الخصم التلقائي')}</button> ` : ''}<button class="btn q sm" data-edit="${esc(i.id)}">Edit</button>
           <button class="btn ${i.is_active ? 'd' : ''} sm" data-active="${esc(i.id)}">${i.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}</td></tr>`).join('')}</tbody></table>`) : empty(items.length ? T('No item matches.', 'لا يوجد صنف مطابق.') : T('No items are configured yet.', 'لم تُضف أصناف بعد.') + (master ? T(' Use “Add product” to add one.', ' استخدم «إضافة منتج» لإضافة صنف.') : ''))}</section>`;
     const byId = id => items.find(i => i.id === id);
     el.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => itemEdit(byId(b.dataset.edit)));
+    el.querySelectorAll('[data-auto]').forEach(b => b.onclick = () => itemAuto(byId(b.dataset.auto)));
     el.querySelectorAll('[data-active]').forEach(b => b.onclick = () => itemActive(byId(b.dataset.active)));
     el.querySelectorAll('[data-pill]').forEach(b => b.onclick = () => { IT.f = b.dataset.pill; renderItems(); });
     el.querySelector('#inv-it-q').oninput = e => { IT.q = e.target.value; const pos = e.target.selectionStart; renderItems(); const i = el.querySelector('#inv-it-q'); i.focus(); i.setSelectionRange(pos, pos); };
@@ -342,7 +353,8 @@
         <div id="inv-ap-own">${field('Kind', `<select class="sel" id="inv-i-kind">${opts([{ v: 'spare_part', t: T('Spare part', 'قطعة غيار') }, { v: 'filter', t: T('Filter', 'فلتر') }, { v: 'consumable', t: T('Consumable', 'مستهلكات') }], 'spare_part')}</select>`)}</div>
         ${field('SKU / inventory code', '<input class="inp" id="inv-i-sku" maxlength="40">')}
         ${field('Name', `<input class="inp" id="inv-i-name" maxlength="120" value="${esc(mode0 === 'h2o' ? list[0].name : '')}">`)}
-        ${unitField('pcs')}${trackField(mode0 === 'h2o' && list[0].is_serialized ? 'serial' : 'none')}${reasonField()}`,
+        ${unitField('pcs')}${trackField(mode0 === 'h2o' && list[0].is_serialized ? 'serial' : 'none')}
+        <div id="inv-ap-auto" style="margin:4px 0 12px;"><label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;"><input type="checkbox" id="inv-i-auto" checked style="margin-top:3px;"><span><b>${esc(T('Deduct stock automatically when installed', 'خصم المخزون تلقائياً عند التركيب'))}</b><br><span class="muted small">${esc(T('Serial-tracked H2O products only. The Master Admin can change this later.', 'للمنتجات المتسلسلة من H2O فقط. يمكن للمشرف العام تغييره لاحقاً.'))}</span></span></label></div>${reasonField()}`,
       onOk: async (root) => {
         const mode = root.querySelector('[data-ap-mode][aria-pressed="true"]').dataset.apMode;
         const sku = val(root, 'inv-i-sku').trim(), name = val(root, 'inv-i-name').trim(), unit = val(root, 'inv-i-unit').trim() || 'pcs', tracking = val(root, 'inv-i-track');
@@ -354,7 +366,7 @@
         const byName = have.find(i => String(i.name).trim().toLowerCase() === name.toLowerCase());
         if (byName) throw new Error(T(`An item called “${name}” already exists (${byName.sku}). Use it, or give this one a different name.`, `يوجد صنف باسم «${name}» (${byName.sku}). استخدمه أو أعطِ هذا اسماً مختلفاً.`));
         const kind = mode === 'h2o' ? 'product' : val(root, 'inv-i-kind');
-        const id = await rpc('inv_save_item', { p_product_model_id: mode === 'h2o' ? val(root, 'inv-i-prod') : null, p_kind: kind, p_sku: sku, p_name: name, p_unit: unit, p_tracking: tracking, p_auto_install_deduct: null, p_reason: reason });
+        const id = await rpc('inv_save_item', { p_product_model_id: mode === 'h2o' ? val(root, 'inv-i-prod') : null, p_kind: kind, p_sku: sku, p_name: name, p_unit: unit, p_tracking: tracking, p_auto_install_deduct: (mode === 'h2o' && tracking === 'serial') ? !!root.querySelector('#inv-i-auto').checked : null, p_reason: reason });
         showToast(mode === 'h2o' ? T('Product mapped', 'تم ربط المنتج') : T('Item added', 'تمت إضافة الصنف'), 'success');
         const item = { id, sku, name, unit, tracking, kind, mode };
         if (o.onDone) setTimeout(() => o.onDone(item), 0);   // after this dialog has closed
@@ -368,6 +380,8 @@
         : T('An item that exists only in inventory, such as a spare part or filter. It is not added to the H2O product catalogue.', 'صنف موجود في المخزون فقط، مثل قطعة غيار أو فلتر. لا يُضاف إلى كتالوج منتجات H2O.');
       if (mode === 'h2o' && prod) { const p = list.find(x => x.id === prod.value); if (p) { root.querySelector('#inv-i-name').value = p.name; root.querySelector('#inv-i-track').value = p.is_serialized ? 'serial' : 'none'; } }
       if (mode === 'own') { const nm = root.querySelector('#inv-i-name'); if (list.some(x => x.name === nm.value)) nm.value = ''; root.querySelector('#inv-i-track').value = 'none'; }
+      const showAuto = () => { root.querySelector('#inv-ap-auto').style.display = (mode === 'h2o' && root.querySelector('#inv-i-track').value === 'serial') ? '' : 'none'; };
+      showAuto(); root.querySelector('#inv-i-track').onchange = showAuto;
     };
     root.querySelectorAll('[data-ap-mode]').forEach(b => b.onclick = () => { if (!b.disabled) paint(b.dataset.apMode); });
     if (prod) prod.onchange = () => paint('h2o');
@@ -633,34 +647,44 @@
 
   // ---------- Booking stock check + source warehouse (used from the Bookings table) ----------
   // Information only: nothing is reserved and nothing here blocks a booking or an installer assignment.
-  async function openBookingStock(bookingId) {
+  // mode.auto = true: opened right after an installer was assigned. Then it only appears when there is something to decide (the person may pick a source
+  // warehouse and at least one product is tracked or unmapped), it never blocks, and "Skip" just closes it.
+  async function openBookingStock(bookingId, mode) {
+    mode = mode || {};
     if (!(window.INV_ACCESS && window.INV_ACCESS.visible)) return;
     let d;
-    try { d = await rpc('inv_booking_stock', { p_booking: bookingId }); } catch (e) { toastErr(e); return; }
+    try { d = await rpc('inv_booking_stock', { p_booking: bookingId }); } catch (e) { if (!mode.auto) toastErr(e); return; }
     const lines = (d && d.lines) || [];
-    const sel = d && d.selected_warehouse_id;
+    const relevant = lines.filter(l => l.class !== 'ignore');
+    if (mode.auto && !((d && d.can_select) && relevant.some(l => l.tracked || l.class === 'unmapped'))) return;
     const whMap = new Map();
     lines.forEach(l => (l.warehouses || []).forEach(w => whMap.set(w.warehouse_id, w.name)));
-    const body = `<div style="font-size:13px;margin-bottom:10px;color:var(--muted);">${esc((d && d.note) || '')}</div>
-      ${lines.length ? tableWrap(`<table><thead><tr><th>Product</th><th>Needed</th><th>In stock (your warehouses)</th><th>Status</th></tr></thead><tbody>${lines.map(l => {
-        const whs = (l.warehouses || []).map(w => `${esc(w.name)}: <b>${num(w.available)}</b>${w.selected ? ' (selected)' : ''}`).join('<br>') || '—';
-        const st = !l.tracked ? badge('Not tracked in inventory', 'status-pending')
-          : Number(l.shortage) > 0 ? badge('Short by ' + num(l.shortage), 'status-cancelled')
-          : badge('Enough in stock', 'status-completed');
-        return `<tr><td>${esc(l.item_name || l.model)}${l.serial_tracked ? ' <span style="font-size:11px;color:var(--muted);">(serial tracked)</span>' : ''}</td><td>${num(l.required)}</td><td>${whs}</td><td>${st}</td></tr>`;
-      }).join('')}</tbody></table>`) : empty('This booking has no product to check.')}
-      ${d && d.can_select ? field('Source warehouse for this booking', `<select class="sel" id="inv-bs-wh"><option value="">— none selected —</option>${opts([...whMap.entries()].map(([v, t]) => ({ v, t })), sel)}</select>`,
-        'Used by the installation stock record when the PIR is submitted. A shortage does not stop you assigning the installer.') + reasonField() : ''}`;
+    const mine = ((d && d.installer_warehouse_ids) || []).filter(id => whMap.has(id));
+    let sel = d && d.selected_warehouse_id;
+    const preset = (!sel && mine.length === 1) ? mine[0] : null;   // the installer's own van, suggested only; nothing is saved until OK
+    const cls = l => l.class === 'eligible' ? badge(T('Deducts automatically', 'يخصم تلقائياً'), 'status-completed')
+      : l.class === 'off' ? badge(T('Automatic deduction off', 'الخصم التلقائي متوقف'), 'status-pending')
+      : l.class === 'unmapped' ? badge(T('Not set up in inventory', 'غير مُعدّ في المخزون'), 'status-cancelled')
+      : badge(T('Not tracked', 'غير متتبع'), 'status-pending');
+    const body = `<div style="font-size:13px;margin-bottom:10px;color:var(--muted);">${esc(T('Information only. Nothing is reserved and nothing here blocks the booking or the installer assignment.', 'للاطلاع فقط. لا يُحجز شيء ولا يمنع هذا الحجز أو تعيين الفني.'))}</div>
+      ${lines.length ? tableWrap(`<table><thead><tr><th>${esc(T('Product', 'المنتج'))}</th><th>${esc(T('Needed', 'المطلوب'))}</th><th>${esc(T('In stock (your warehouses)', 'المتوفر (مستودعاتك)'))}</th><th>${esc(T('Status', 'الحالة'))}</th></tr></thead><tbody>${lines.map(l => {
+        const whs = (l.warehouses || []).map(w => `${esc(w.name)}: <b>${num(w.available)}</b>${(sel ? w.selected : Number(w.warehouse_id) === Number(preset)) ? ' ' + esc(T('(selected)', '(المحدد)')) : ''}`).join('<br>') || '—';
+        const short = l.tracked && Number(l.shortage) > 0 ? '<div class="small" style="margin-top:4px;color:#b91c1c;">' + esc(T('Short by ' + num(l.shortage) + ' in the warehouses you can see', 'العجز ' + num(l.shortage) + ' في المستودعات التي تراها')) + '</div>' : '';
+        const hint = l.class === 'unmapped' ? '<div class="small muted" style="margin-top:4px;">' + esc(T('Add this product on the Items page, or the installation will be flagged for follow-up.', 'أضف هذا المنتج في صفحة الأصناف، وإلا سيُسجَّل التركيب للمتابعة.')) + '</div>' : '';
+        return `<tr><td>${esc(l.item_name || l.model)}${l.serial_tracked ? ' <span style="font-size:11px;color:var(--muted);">' + esc(T('(serial tracked)', '(بأرقام تسلسلية)')) + '</span>' : ''}</td><td>${num(l.required)}</td><td>${whs}</td><td>${cls(l)}${short}${hint}</td></tr>`;
+      }).join('')}</tbody></table>`) : empty(T('This booking has no product to check.', 'لا يوجد منتج للتحقق منه في هذا الحجز.'))}
+      ${d && d.can_select ? field(T('Source warehouse for this booking', 'مستودع المصدر لهذا الحجز'), `<select class="sel" id="inv-bs-wh"><option value="">${esc(T('— none selected —', '— لم يُحدد —'))}</option>${opts([...whMap.entries()].map(([v, t]) => ({ v, t })), sel || preset)}</select>`,
+        T('Used by the automatic stock issue when the installer submits the installation report. A shortage does not stop you assigning the installer.', 'يستخدمه صرف المخزون التلقائي عند إرسال الفني تقرير التركيب. العجز لا يمنع تعيين الفني.')) + reasonField() : ''}`;
     dialog({
-      title: 'Stock for booking ' + ((d && d.booking && d.booking.reference) || ''), wide: true, body,
-      okLabel: d && d.can_select ? 'Save source warehouse' : 'Close', noFooter: false,
+      title: T('Stock for booking ', 'المخزون للحجز ') + ((d && d.booking && d.booking.reference) || ''), wide: true, body,
+      okLabel: d && d.can_select ? T('Save source warehouse', 'حفظ مستودع المصدر') : T('Close', 'إغلاق'), noFooter: false,
       onOk: async root => {
         if (!(d && d.can_select)) return;
         const v = val(root, 'inv-bs-wh');
         if (String(v || '') === String(sel || '')) return;
         const reason = needReason(root);
         await rpc('inv_set_booking_source', { p_booking: bookingId, p_warehouse: v ? Number(v) : null, p_reason: reason });
-        showToast('Source warehouse saved', 'success');
+        showToast(T('Source warehouse saved', 'تم حفظ مستودع المصدر'), 'success');
       }
     });
   }

@@ -1,5 +1,5 @@
 # Builds the SCRATCH database (h2o_inventory_scratch) on the SAME isolated cluster (127.0.0.1:54329) and applies, in order:
-#   bootstrap -> baseline v22..v144 (migration_order.txt) -> v145 -> v146 -> v148 -> v149 -> v150 -> v151 -> v152 -> v153.
+#   bootstrap -> baseline v22..v144 (migration_order.txt) -> v145 -> v146 -> v148 -> v149 -> v150 -> v151 -> v152 -> v153 -> v155.
 # v147 is NOT applied here (use apply-v147-scratch.ps1, which only ever targets the scratch database).
 # The existing h2o_inventory_test database is only used as the connection point to issue CREATE DATABASE; it is not modified.
 # Refuses to run if the scratch database already exists (nothing is dropped or reset here).
@@ -19,7 +19,7 @@ $env:ISO_DB = $Target
 if ($script:PgDb -ne "h2o_inventory_$Target") { throw 'target selection failed' }
 & "$PSScriptRoot\apply-baseline.ps1" -Bootstrap -ContinueOnError
 if ($LASTEXITCODE -ne 0) { throw 'baseline failed on the scratch database' }
-foreach ($m in 'v145_inventory_foundation.sql','v146_inventory_stock_engine.sql','v148_inventory_warehouse_management.sql','v149_inventory_documents.sql','v150_inventory_pir_reconciliation.sql','v151_inventory_generic_warehouses.sql','v152_inventory_booking_stock_reversal.sql','v153_inventory_master_approval.sql') {
+foreach ($m in 'v145_inventory_foundation.sql','v146_inventory_stock_engine.sql','v148_inventory_warehouse_management.sql','v149_inventory_documents.sql','v150_inventory_pir_reconciliation.sql','v151_inventory_generic_warehouses.sql','v152_inventory_booking_stock_reversal.sql','v153_inventory_master_approval.sql','v155_inventory_pir_units.sql') {
   Invoke-IsoSql -Files (Join-Path $script:Repo "migrations\$m") -AsRole 'postgres' -SingleTransaction | Out-Null
   Write-Host "applied $m"
 }

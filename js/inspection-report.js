@@ -165,6 +165,27 @@ SADA.InspectionReport = (function () {
     if (error) { console.error('[IR] loadReportForBooking', error); return null; }
     return data?.[0] ?? null;
   }
+  // The serialized units this booking covers (same rule as the pending warranties) with each model's product id. Never throws into the form.
+  async function loadUnitDefs(ctx) {
+    if (!ctx.bookingId) return [];
+    const { data: items } = await window.db.from('booking_items').select('product_model, qty, is_serialized').eq('booking_id', ctx.bookingId);
+    const defs = [];
+    if (items && items.length) {
+      items.filter(it => it.is_serialized).forEach(it => { for (let i = 0; i < Math.max(1, it.qty || 1); i++) defs.push({ model: it.product_model }); });
+    } else {
+      const m = ctx.booking?.product_model || '';
+      if (m && !m.toLowerCase().includes('dispenser')) for (let i = 0; i < Math.max(1, ctx.booking?.product_qty || 1); i++) defs.push({ model: m });
+    }
+    if (!defs.length) return defs;
+    let pm = null;
+    const first = await window.db.from('product_models').select('id, model_name, is_catalogue');
+    if (!first.error) pm = first.data; else { const second = await window.db.from('product_models').select('id, model_name'); pm = second.data; }
+    const byName = new Map();
+    (pm || []).forEach(m => { const k = String(m.model_name || '').trim().toLowerCase(); if (!byName.has(k) || (m.is_catalogue && !byName.get(k).is_catalogue)) byName.set(k, m); });
+    defs.forEach(d => { const m = byName.get(String(d.model || '').trim().toLowerCase()); d.product_model_id = m ? m.id : null; });
+    return defs;
+  }
+
   async function saveReport(payload) {
     const row = { ...payload };
     delete row.created_at; delete row.updated_at;
@@ -172,16 +193,22 @@ SADA.InspectionReport = (function () {
     // booking_id is the real identity here (DB enforces one report per booking via
     // inspection_reports_booking_key) — upsert on it instead of trusting row.id, which
     // can go stale if the row was ever deleted/recreated out from under an open form.
-    let q;
-    if (row.booking_id) {
-      delete row.id;
-      q = window.db.from(TABLE).upsert(row, { onConflict: 'booking_id' }).select().single();
-    } else {
-      q = row.id
-        ? window.db.from(TABLE).update(row).eq('id', row.id).select().single()
-        : window.db.from(TABLE).insert(row).select().single();
+    const run = (r0) => {
+      const r = { ...r0 };
+      if (r.booking_id) {
+        delete r.id;
+        return window.db.from(TABLE).upsert(r, { onConflict: 'booking_id' }).select().single();
+      }
+      return r.id
+        ? window.db.from(TABLE).update(r).eq('id', r.id).select().single()
+        : window.db.from(TABLE).insert(r).select().single();
+    };
+    let { data, error } = await run(row);
+    // The per-unit list (units) needs the inventory database update. If the column is not there yet, save the report without it: a report is never lost.
+    if (error && row.units !== undefined && /units/i.test(String(error.message || '') + String(error.details || ''))) {
+      const r2 = { ...row }; delete r2.units;
+      ({ data, error } = await run(r2));
     }
-    const { data, error } = await q;
     if (error) throw error;
     return data;
   }
@@ -408,6 +435,7 @@ SADA.InspectionReport = (function () {
           <input name="model_serial" value="${esc([r.ro_model, r.serial_no || ctx.scannedSerial].filter(Boolean).join(' / '))}">
         </div>
       </div>
+      <div id="ir-units" style="display:none;margin-top:10px;"></div>
       <div class="sada-ir__grid" style="margin-top:8px;">
         <div class="sada-ir__field">
           <label>Technician Name <span dir="rtl">اسم الفني</span></label>
@@ -638,7 +666,7 @@ SADA.InspectionReport = (function () {
       </div>
       <div class="sada-ir__grid" style="margin-top:8px;">
         <div class="sada-ir__field sada-ir__col-span-2"><label>Address <span dir="rtl">العنوان</span></label><input readonly value="${esc(r.address || b.location_address || '')}"></div>
-        <div class="sada-ir__field"><label>Model / Serial <span dir="rtl">الموديل / الرقم</span></label><input readonly value="${esc([r.ro_model, r.serial_no].filter(Boolean).join(' / '))}"></div>
+        <div class="sada-ir__field"><label>Model / Serial <span dir="rtl">الموديل / الرقم</span></label><input readonly value="${esc(Array.isArray(r.units) && r.units.length ? r.units.map(u => [u.model, u.serial_no].filter(Boolean).join(' / ')).join('  ·  ') : [r.ro_model, r.serial_no].filter(Boolean).join(' / '))}"></div>
       </div>
       <div class="sada-ir__grid" style="margin-top:8px;">
         <div class="sada-ir__field"><label>Technician <span dir="rtl">الفني</span></label><input readonly value="${esc(r.tech_name || '')}"></div>
@@ -767,6 +795,13 @@ SADA.InspectionReport = (function () {
       if (remark) remarks[key] = remark;
     });
     const modelSerial = (val('model_serial') || '').split('/').map(s => s.trim());
+    // Installation visit with the per-unit rows showing: one entry per installed unit (model + the serial the installer typed, empty if unreadable).
+    let units = null;
+    const ubox = $('#ir-units', root);
+    if (ubox && ubox.style.display !== 'none') {
+      const inputs = $$('[data-unit-idx]', ubox);
+      if (inputs.length) units = inputs.map(i => ({ product_model_id: i.dataset.pmid || null, model: i.dataset.model || null, serial_no: i.value.trim() || null }));
+    }
     const feed_tds = val('feed_tds'); const product_tds = val('product_tds');
 
     return {
@@ -780,8 +815,9 @@ SADA.InspectionReport = (function () {
       visit_type: val('visit_type') || 'installation',
       visit_date: val('visit_date') || isoToday(),
       next_service_due: val('next_service_due') || null,
-      ro_model: modelSerial[0] || null,
-      serial_no: modelSerial[1] || null,
+      ro_model: units ? (units[0].model || null) : (modelSerial[0] || null),
+      serial_no: units ? (units[0].serial_no || null) : (modelSerial[1] || null),
+      ...(units ? { units } : {}),
       tech_name: val('tech_name') || val('sig_tech_name') || null,
       tech_contact: val('tech_contact') || null,
       feed_tds: feed_tds ? parseInt(feed_tds, 10) : null,
@@ -1167,6 +1203,35 @@ SADA.InspectionReport = (function () {
       }
     })();
 
+    // ---- Installed units: one row per unit of the booking (model + serial number) ----
+    (async () => {
+      const box = $('#ir-units', root);
+      if (!box) return;
+      const legacy = $('[name="model_serial"]', root)?.closest('.sada-ir__field');
+      const vt = () => $('[name="visit_type"]', root)?.value || (ctx.booking?.booking_type || 'installation');
+      let defs = [];
+      try { defs = await loadUnitDefs(ctx); } catch (e) { console.warn('[IR] unit list failed', e); }
+      ctx.unitDefs = defs;
+      if (!defs.length) return;                      // dispenser-only or no serialized unit: the single field stays
+      const saved = Array.isArray(ctx.existing?.units) ? ctx.existing.units.slice() : [];
+      const take = (d) => {
+        const k = saved.findIndex(u => (u.product_model_id && u.product_model_id === d.product_model_id) || (!u.product_model_id && String(u.model || '') === String(d.model || '')));
+        return k >= 0 ? String(saved.splice(k, 1)[0].serial_no || '') : '';
+      };
+      const rows = defs.map(d => ({ ...d, serial: take(d) }));
+      if (!Array.isArray(ctx.existing?.units)) {     // an older draft or a scanned QR: first row
+        const old = ctx.existing?.serial_no || ctx.scannedSerial || '';
+        if (old && rows[0] && !rows[0].serial) rows[0].serial = old;
+      }
+      box.innerHTML = `<div style="font-size:12.5px;color:#3730A3;background:#E0E7FF;border-radius:8px;padding:8px 12px;margin-bottom:8px;">
+          <strong>Installed units · الوحدات المركّبة</strong><br>Enter the serial number printed on every unit you installed. If one cannot be read, leave it empty: the report still submits and the office completes it.
+        </div><div class="sada-ir__grid">${rows.map((u, i) => `<div class="sada-ir__field"><label>Unit ${i + 1} of ${rows.length} · ${esc(u.model)} <span dir="rtl">الوحدة ${i + 1}</span></label>
+          <input data-unit-idx="${i}" data-model="${esc(u.model)}" data-pmid="${esc(u.product_model_id || '')}" maxlength="80" autocomplete="off" placeholder="Serial number · الرقم التسلسلي" value="${esc(u.serial)}"></div>`).join('')}</div>`;
+      const toggle = () => { const on = vt() === 'installation'; box.style.display = on ? '' : 'none'; if (legacy) legacy.style.display = on ? 'none' : ''; };
+      toggle();
+      $('[name="visit_type"]', root)?.addEventListener('change', toggle);
+    })();
+
     // ---- GPS capture ----
     // Robust: tries high accuracy first, then falls back to a coarser/cached fix
     // so a slow or indoor GPS doesn't leave the installer stuck on-site.
@@ -1243,6 +1308,13 @@ SADA.InspectionReport = (function () {
           if (!ctx.pads?.cust || ctx.pads.cust.isEmpty()) { alert('Customer signature is required.'); return; }
           const missing = CHECKLIST.filter(i => !$(`input[name="cond_${i.key}"]:checked`, root)).length;
           if (missing && !confirm(`${missing} checklist item(s) not marked. Submit anyway?`)) return;
+          const uInputs = $$('#ir-units [data-unit-idx]', root).filter(() => $('#ir-units', root).style.display !== 'none');
+          if (uInputs.length) {
+            const sers = uInputs.map(i => i.value.trim().toUpperCase()).filter(Boolean);
+            if (new Set(sers).size !== sers.length && !confirm('Two units have the same serial number. Submit anyway?\nيوجد رقمان تسلسليان متطابقان. هل تريد الإرسال؟')) return;
+            const blanks = uInputs.filter(i => !i.value.trim()).length;
+            if (blanks && !confirm(blanks + ' unit serial number(s) are empty. The report will be submitted, but stock for those units will wait for an admin.\nSubmit anyway?\nرقم/أرقام تسلسلية فارغة. سيُرسل التقرير وسيُعالج المخزون لاحقاً من المدير. هل تريد الإرسال؟')) return;
+          }
           if (!photoFile) { alert('Please upload the ' + (isInstall ? 'installation' : 'completed work') + ' photo.'); return; }
           if (isInstall && !qrFile) { alert('Please upload a photo of the QR sticker on the unit.'); return; }
           if (isAdminBooking && !$('#ir-loc-override-check', root)?.checked) {

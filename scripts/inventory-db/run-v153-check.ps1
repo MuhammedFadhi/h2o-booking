@@ -33,7 +33,7 @@ SELECT 'inventory tables=' || count(*) FROM pg_class c JOIN pg_namespace n ON n.
 }
 $pre  = Get-ChildItem $Bundles -File -Filter '*.sql' | Where-Object { $_.Name -match '^(10|20|30|40|50|60|70|80)_' } | Sort-Object Name
 $v153 = Join-Path $Bundles '75_v153_inventory_master_approval.sql'
-$undo = Join-Path $Bundles 'rollback\00_undo_v153_master_approval.sql'
+$undo = Join-Path $Bundles 'rollback\01_undo_v153_master_approval.sql'
 if (-not (Test-Path $v153) -or -not (Test-Path $undo)) { throw 'run make-dev-bundles.ps1 first' }
 "== migration role: " + ((Sql "SELECT 'postgres rolsuper=' || rolsuper || ' createrole=' || rolcreaterole FROM pg_roles WHERE rolname = 'postgres'") -join '')
 "== SHA-256 of the exact files"

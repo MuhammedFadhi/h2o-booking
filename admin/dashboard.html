@@ -30,7 +30,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.2.0/dist/signature_pad.umd.min.js"></script>
   <link rel="stylesheet" href="../css/inspection-report.css">
-  <script defer src="../js/inspection-report.js?v=8"></script>
+  <script defer src="../js/inspection-report.js?v=9"></script>
   <script defer src="../js/warranty.js"></script>
   <script defer src="../js/warranty-certificate.js"></script>
   <script defer src="../js/invoice-generator.js?v=20261128"></script>
@@ -6924,6 +6924,10 @@ async function assignInstaller(bookingId, installerId) {
   const { error } = await dbAdmin.from('bookings').update({ installer_id: installerId || null }).eq('id', bookingId);
   if (!error) {
     showToast('Installer assigned successfully', 'success');
+    // Warehouse: offer the stock check / source warehouse once, only when there is something to decide. Never blocks the assignment.
+    if (installerId && window.INV_ACCESS && window.INV_ACCESS.visible && window.INV_ACCESS.module_state !== 'off' && window.Inventory && window.Inventory.openBookingStock) {
+      setTimeout(() => { try { window.Inventory.openBookingStock(bookingId, { auto: true }); } catch (_) {} }, 400);
+    }
     if (installerId && await isSMSEnabled('installer_assigned')) {
       const { data: b } = await dbAdmin.from('bookings').select('customer_phone,customer_name,slot_date,slot_hour,booking_reference').eq('id', bookingId).maybeSingle();
       const { data: inst } = await dbAdmin.from('installers').select('name').eq('id', installerId).maybeSingle();
