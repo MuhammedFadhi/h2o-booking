@@ -12,7 +12,9 @@ $guard$;
 
 DROP FUNCTION IF EXISTS public.create_product_with_stock(boolean, text, text, text, integer, boolean, boolean, integer, integer, integer,
   numeric, boolean, boolean, text, text, text, text, boolean);
+SET LOCAL ROLE inventory_owner;   -- the internal function is owned by inventory_owner, so only its owner may drop it
 DROP FUNCTION IF EXISTS inventory.api_create_item_with_product(uuid, text, uuid, text, text, text, text, text, boolean);
+RESET ROLE;
 
 DROP POLICY IF EXISTS product_models_admin_write ON public.product_models;
 CREATE POLICY product_models_admin_write ON public.product_models

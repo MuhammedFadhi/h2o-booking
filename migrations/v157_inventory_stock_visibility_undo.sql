@@ -109,8 +109,8 @@ ALTER TABLE inventory.permission_rule ADD CONSTRAINT permission_rule_role_check 
 
 RESET ROLE;
 
-DROP POLICY IF EXISTS inv_owner_read ON public.installers;
-REVOKE SELECT (email, is_active) ON public.installers FROM inventory_owner;
+-- only what v157 added: the e-mail column (the policy and the id/name/is_active grant belong to v150 and stay)
+REVOKE SELECT (email) ON public.installers FROM inventory_owner;
 
 CREATE OR REPLACE FUNCTION public.inv_list_candidates() RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$

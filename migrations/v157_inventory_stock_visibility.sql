@@ -1,4 +1,4 @@
--- v157: read-only stock visibility for everyone who works with stock, and an Installer role for the warehouse screens.
+﻿-- v157: read-only stock visibility for everyone who works with stock, and an Installer role for the warehouse screens.
 -- Requires v145-v155 (v156 is independent). Undo: v157_inventory_stock_visibility_undo.sql.
 --
 --   * New permission action stock.view = "see the stock of EVERY warehouse, read-only". Master Admin: always. Warehouse Manager: on by default (the Master Admin can switch it off); Installer: fixed on,
@@ -23,10 +23,15 @@ BEGIN
 END
 $pre$;
 
--- The inventory functions run as inventory_owner: it may read only the two installer columns it needs (same pattern as admin_emails).
-GRANT SELECT (email, is_active) ON public.installers TO inventory_owner;
-DROP POLICY IF EXISTS inv_owner_read ON public.installers;
-CREATE POLICY inv_owner_read ON public.installers FOR SELECT TO inventory_owner USING (true);
+-- The inventory functions run as inventory_owner: it may read only the installer columns it needs (same pattern as admin_emails).
+-- v150 already lets inventory_owner read installers (id, name, is_active) through the policy inv_owner_read; v157 only adds the e-mail column
+-- (the installer role is found by e-mail). The policy is created only if it is somehow missing.
+GRANT SELECT (email) ON public.installers TO inventory_owner;
+DO $p$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'installers' AND policyname = 'inv_owner_read') THEN
+    CREATE POLICY inv_owner_read ON public.installers FOR SELECT TO inventory_owner USING (true);
+  END IF;
+END $p$;
 
 SET LOCAL ROLE inventory_owner;
 
