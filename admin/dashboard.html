@@ -3523,10 +3523,11 @@
     </style>
     <div class="panel" id="panel-installers">
       <div class="um-tabs" role="tablist" aria-label="User Management sections" id="um-tabs">
+        <button type="button" role="tab" id="um-tab-owners" data-um-tab="owners" aria-selected="false" hidden>Master Admins</button>
+        <button type="button" role="tab" id="um-tab-admins" data-um-tab="admins" aria-selected="false">Administrators</button>
+        <button type="button" role="tab" id="um-tab-wm" data-um-tab="wm" aria-selected="false" hidden>Warehouse Managers</button>
         <button type="button" role="tab" id="um-tab-installers" class="active" data-um-tab="installers" aria-selected="true">Installers</button>
         <button type="button" role="tab" id="um-tab-sales" data-um-tab="sales" aria-selected="false">Sales Team</button>
-        <button type="button" role="tab" id="um-tab-admins" data-um-tab="admins" aria-selected="false">Administrators</button>
-        <button type="button" role="tab" id="um-tab-owners" data-um-tab="owners" aria-selected="false" hidden>Master Admins</button>
         <button type="button" role="tab" id="um-tab-staff" data-um-tab="staff" aria-selected="false">Staff</button>
       </div>
       <div id="um-staff" hidden>
@@ -3560,6 +3561,16 @@
         </div>
       </div>
       </div><!-- /um-admins -->
+
+      <div id="um-wm" hidden>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Warehouse Managers</span>
+            <button class="btn btn-primary" type="button" onclick="showPanel('inv-managers')">Manage roles</button>
+          </div>
+          <div id="wm-table"><div class="loading"><div class="spinner"></div></div></div>
+        </div>
+      </div><!-- /um-wm -->
 
       <div id="um-owners" hidden>
       <div class="card" id="owners-card">
@@ -5683,7 +5694,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('profile-role-label').textContent = window.ACCESS.owner ? 'Master Admin' : 'Admin';
   document.getElementById('pm-header-role').textContent = window.ACCESS.owner ? 'Master Admin' : 'Admin';
   applyProfileMenuRoleGate(window.ACCESS.owner);
-  if (window.ACCESS.owner) document.getElementById('um-tab-owners').hidden = false;
+  if (window.ACCESS.owner) { document.getElementById('um-tab-owners').hidden = false; document.getElementById('um-tab-wm').hidden = false; }   // the roles, in order: Master Admins, Administrators, Warehouse Managers
   // Inventory role (never throws; the Inventory menu stays hidden without one or when the migrations are absent)
   if (window.Inventory) await window.Inventory.loadAccess();
   applyPermissionUI();

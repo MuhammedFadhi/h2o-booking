@@ -77,7 +77,7 @@ async function openNav(page, label, panel) { await page.locator(`.nav-item[aria-
 const dlg = page => page.locator('.inv-ov[data-inv]');
 async function submit(page, reason = 'ui test') {
   await page.evaluate(() => { const t = document.getElementById('toast'); if (t) t.className = 'toast'; });
-  const d = dlg(page); const r = d.locator('#inv-m-reason'); if (await r.count()) await r.fill(reason);
+  const d = dlg(page); const r = d.locator('#inv-m-reason:visible'); if (await r.count()) await r.fill(reason);
   await d.locator('[data-ok]').click();
 }
 async function settle(page) { await page.waitForFunction(() => !document.querySelector('.inv-ov[data-inv]')); await page.waitForTimeout(500); }
@@ -215,7 +215,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     check('UI.B7a the Transfer connections card is shown', await page.locator('#inv-routes-card').isVisible());
     await page.locator('#inv-rt-new').click();
     await dlg(page).locator('#inv-r-from').selectOption({ label: 'UI Sub Depot' }); await dlg(page).locator('#inv-r-to').selectOption({ label: 'Faheem Van' });
-    { const rr = dlg(page).locator('#inv-m-reason'); if (await rr.count()) await rr.fill('ui connection'); } await dlg(page).locator('[data-ok]').click();
+    { const rr = dlg(page).locator('#inv-m-reason:visible'); if (await rr.count()) await rr.fill('ui connection'); } await dlg(page).locator('[data-ok]').click();
     await waitToast(page, /connection created|switched/i); await settle(page);
     const rtRow = page.locator('#inv-routes-card tbody tr:has-text("UI Sub Depot"):has-text("Faheem Van")');
     check('UI.B7b a one-way connection can be created between two warehouses', (await rtRow.count()) >= 1 && /On/.test(await rtRow.first().innerText()));
@@ -311,7 +311,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     check('UI.C2 ... but not Managers, Access or Settings', !vis['Warehouse Managers'] && !vis['User Warehouse Access'] && !vis['Inventory Settings'], JSON.stringify(vis));
     await openNav(page, 'Inventory Warehouses', 'inv-warehouses');
     const names = await page.locator('#panel-inv-warehouses .card').first().locator('tbody tr td:first-child').allInnerTexts();
-    check('UI.C3 only the assigned warehouse is listed', names.length === 1 && /Faheem Van/.test(names[0]), JSON.stringify(names));
+    check('UI.C3 (v157) the manager sees every warehouse, read-only, including their own', names.length >= 8 && names.some(n => /Faheem Van/.test(n)), JSON.stringify(names));
     check('UI.C4 no create / edit / deactivate buttons', (await page.locator('#inv-wh-new, #panel-inv-warehouses [data-act=edit], #panel-inv-warehouses [data-act=active], #panel-inv-warehouses [data-act=stock]').count()) === 0);
     await shot(page, 'manager-warehouses');
     await goPanel(page, 'inv-settings'); await page.waitForTimeout(800);
@@ -580,9 +580,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
     await mas.page.locator('#inv-bs-wh').selectOption({ label: 'Faheem Van' });
     await O(mas.page).locator('[data-ok]').click(); await mas.page.waitForTimeout(500);
     const t = await toastText(mas.page);
-    check('UI.F4 saving a source warehouse needs a reason (nothing is saved without one)', /reason/i.test(t), t);
-    { const rr = mas.page.locator('#inv-m-reason'); if (await rr.count()) await rr.fill('van has the units'); } await O(mas.page).locator('[data-ok]').click();
-    await waitToast(mas.page, /Source warehouse saved/i);
+    check('UI.F4 (v157) choosing a source warehouse is routine: it needs no reason and is saved straight away', /Source warehouse saved/i.test(t), t);
     await mas.page.evaluate(id => window.Inventory.openBookingStock(id), F); await mas.page.waitForSelector('.inv-ov[data-inv]');
     check('UI.F5 the chosen source warehouse is remembered', (await mas.page.locator('#inv-bs-wh').inputValue()) !== '' && /\(selected\)/.test(await O(mas.page).innerText()));
     await O(mas.page).locator('[data-x]').click();

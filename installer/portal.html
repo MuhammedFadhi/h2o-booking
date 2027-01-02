@@ -273,8 +273,10 @@
     <button class="tab" onclick="filterTab('in_progress',this)">In Progress</button>
     <button class="tab" onclick="filterTab('completed',this)">Completed</button>
     <button class="tab" id="tab-wallet" onclick="filterTab('wallet',this)">Wallet</button>
+    <button class="tab" id="tab-warehouse" style="display:none;" onclick="filterTab('warehouse',this)">Warehouse</button>
   </div>
   <div id="wallet-pane" style="display:none;"></div>
+  <div id="warehouse-pane" style="display:none;"></div>
   <div id="loc-filter" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 14px;">
     <div id="region-chips" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
     <select id="city-filter" onchange="renderAppointments()" style="margin-left:auto;padding:7px 10px;border:1.5px solid var(--border,#d5dde3);border-radius:9px;font-size:13px;background:#fff;color:inherit;max-width:180px;">
@@ -326,6 +328,7 @@
 </div>
 
 <script src="../shared/wallet.js"></script>
+<script src="../shared/installer-warehouse.js"></script>
 <script src="../shared/test-switch.js"></script>
 <script src="../shared/profile-menu.js"></script>
 <script>
@@ -463,6 +466,8 @@ window.addEventListener('DOMContentLoaded', async () => {
   await loadAll();
   buildLocationFilter();
   Wallet.load().then(showWalletDue).catch(() => {});
+  // Warehouse section (v157): shown only to an active installer while the inventory module is on; every call is checked again on the server
+  InstallerWarehouse.probe().then(ok => { if (ok) document.getElementById('tab-warehouse').style.display = ''; }).catch(() => {});
   notifyUpcomingToday();
 });
 
@@ -652,12 +657,14 @@ function notifyUpcomingToday() {
 }
 
 function filterTab(tab, el) {
-  const wallet = tab === 'wallet';
+  const wallet = tab === 'wallet', whTab = tab === 'warehouse', other = wallet || whTab;
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   el.classList.add('active');
   document.getElementById('wallet-pane').style.display = wallet ? '' : 'none';
-  document.getElementById('loc-filter').style.display = wallet ? 'none' : 'flex';
-  document.getElementById('appointments-list').style.display = wallet ? 'none' : '';
+  document.getElementById('warehouse-pane').style.display = whTab ? '' : 'none';
+  document.getElementById('loc-filter').style.display = other ? 'none' : 'flex';
+  document.getElementById('appointments-list').style.display = other ? 'none' : '';
+  if (whTab) { InstallerWarehouse.render(document.getElementById('warehouse-pane')); return; }
   if (wallet) { Wallet.render(document.getElementById('wallet-pane')).then(showWalletDue); return; }
   activeTab = tab;
   renderAppointments();

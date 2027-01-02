@@ -11,7 +11,7 @@
 // ============================================================
 (function () {
   if (!window.Inventory || !window.Inventory.kit) return;
-  const { esc, rpc, dialog, field, opts, badge, empty, head, tableWrap, banner, top, fmtDate, num, val, toastErr, isMaster, moduleState, panelEl, kindLabel } = window.Inventory.kit;
+  const { myWarehouseIds, esc, rpc, dialog, field, opts, badge, empty, head, tableWrap, banner, top, fmtDate, num, val, toastErr, isMaster, moduleState, panelEl, kindLabel } = window.Inventory.kit;
   const UI = window.InvUI;
 
   const TYPE = {
@@ -112,18 +112,21 @@
       if (!serialsCache[k]) serialsCache[k] = (await rpc('inv_available_serials', { p_item_id: itemId, p_warehouse_id: parseInt(whId, 10) })) || [];
       return serialsCache[k];
     };
-    const whOpts = (sel) => opts(whs.map(w => ({ v: w.id, t: whLabel(w) })), sel);
+    const mine = myWarehouseIds();
+    const ownWhs = mine ? whs.filter(w => mine.has(String(w.id))) : whs;
+    if (!ownWhs.length) { showToast('You are not assigned to a stock warehouse, so you cannot create documents. You can still view all stock.', 'error'); return; }
+    const whOpts = (sel, own) => opts((own ? ownWhs : whs).map(w => ({ v: w.id, t: whLabel(w) })), sel);
     const trackedUnits = (type === 'GRN' || type === 'GIN');   // one line per unit, with its serial number
 
     let header = '';
-    if (type === 'GRN') header = field('Receiving warehouse', `<select class="sel" id="inv-d-to">${whOpts(doc ? doc.to_id : whs[0].id)}</select>`)
+    if (type === 'GRN') header = field('Receiving warehouse', `<select class="sel" id="inv-d-to">${whOpts(doc ? doc.to_id : ownWhs[0].id, true)}</select>`)
       + field('Supplier (optional)', `<input class="inp" id="inv-d-supplier" maxlength="120" value="${esc(doc ? doc.supplier_name || '' : '')}">`)
       + field('Supplier reference, e.g. delivery or invoice number (optional)', `<input class="inp" id="inv-d-sref" maxlength="80" value="${esc(doc ? doc.supplier_ref || '' : '')}">`);
-    else if (type === 'GIN') header = field('Issuing warehouse', `<select class="sel" id="inv-d-from">${whOpts(doc ? doc.from_id : whs[0].id)}</select>`)
+    else if (type === 'GIN') header = field('Issuing warehouse', `<select class="sel" id="inv-d-from">${whOpts(doc ? doc.from_id : ownWhs[0].id, true)}</select>`)
       + field('Recipient name (required, printed on the delivery note)', `<input class="inp" id="inv-d-rname" maxlength="120" value="${esc(doc ? doc.recipient_name || '' : '')}">`)
       + field('Recipient reference, e.g. booking or phone (optional)', `<input class="inp" id="inv-d-rref" maxlength="80" value="${esc(doc ? doc.recipient_ref || '' : '')}">`);
-    else header = field(type === 'SR' ? 'Supplying warehouse (will send the stock)' : 'Sending warehouse', `<select class="sel" id="inv-d-from">${whOpts(doc ? doc.from_id : whs[0].id)}</select>`)
-      + field(type === 'SR' ? 'Requesting warehouse (needs the stock)' : 'Receiving warehouse', `<select class="sel" id="inv-d-to">${whOpts(doc ? doc.to_id : (whs[1] || whs[0]).id)}</select>`);
+    else header = field(type === 'SR' ? 'Supplying warehouse (will send the stock)' : 'Sending warehouse', `<select class="sel" id="inv-d-from">${whOpts(doc ? doc.from_id : (type === 'SR' ? whs[0].id : ownWhs[0].id), type !== 'SR')}</select>`)
+      + field(type === 'SR' ? 'Requesting warehouse (needs the stock)' : 'Receiving warehouse', `<select class="sel" id="inv-d-to">${whOpts(doc ? doc.to_id : (type === 'SR' ? ownWhs[0].id : (whs[1] || whs[0]).id), type === 'SR')}</select>`);
     header += field('Reason / notes (optional)', `<textarea class="inp" id="inv-d-reason" rows="2" maxlength="500" style="resize:vertical;">${esc(doc ? (doc.reason || '').split('\nCancelled:')[0] : '')}</textarea>`);
 
     const dlg = dialog({

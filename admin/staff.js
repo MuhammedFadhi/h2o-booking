@@ -266,7 +266,24 @@
   // Master Admins / Staff. Master Admins' own tab button starts `hidden` in
   // the markup and is unhidden for owners by dashboard.html's auth-check —
   // this list only needs to know the section-container ids.
-  const UM_SECTIONS = ['installers', 'sales', 'admins', 'owners', 'staff'];
+  const UM_SECTIONS = ['owners', 'admins', 'wm', 'installers', 'sales', 'staff'];
+  // Warehouse Managers (read-only list; the role itself is given and ended under Inventory > Warehouse Managers). Master Admin only.
+  async function loadWarehouseManagers() {
+    const box = document.getElementById('wm-table'); if (!box) return;
+    box.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+    try {
+      const { data, error } = await dbAdmin.rpc('inv_list_assignments');
+      if (error) throw new Error(error.message);
+      const roles = ((data && data.roles) || []).filter((r) => !r.ended_at && r.role === 'warehouse_manager');
+      const whs = ((data && data.warehouses) || []).filter((a) => !a.ended_at);
+      box.innerHTML = roles.length
+        ? '<table><thead><tr><th>Name</th><th>Email</th><th>Warehouses</th></tr></thead><tbody>' + roles.map((r) => {
+          const mine = whs.filter((a) => String(a.user_id) === String(r.user_id)).map((a) => escB(a.warehouse_name));
+          return '<tr><td>' + escB((r.user && (r.user.name || r.user.email)) || r.user_id) + '</td><td dir="ltr">' + escB((r.user && r.user.email) || '') + '</td><td>' + (mine.length ? mine.join(', ') : '<span class="muted">None assigned</span>') + '</td></tr>';
+        }).join('') + '</tbody></table>'
+        : '<div style="padding:20px;color:var(--muted);">No Warehouse Managers yet. Give the role under Manage roles.</div>';
+    } catch (e) { box.innerHTML = '<div style="padding:20px;color:var(--muted);">' + escB(e.message || 'Could not load') + '</div>'; }
+  }
   function showTab(name) {
     UM_SECTIONS.forEach((n) => { const el = document.getElementById('um-' + n); if (el) el.hidden = n !== name; });
     document.querySelectorAll('[data-um-tab]').forEach((b) => {
@@ -275,6 +292,7 @@
       b.setAttribute('aria-selected', String(on));
     });
     if (name === 'staff') load();
+    if (name === 'wm') loadWarehouseManagers();
   }
 
   document.addEventListener('click', (e) => {

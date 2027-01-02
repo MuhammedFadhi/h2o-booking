@@ -22,7 +22,7 @@
   const ACTION_EN = {
     'warehouse.view': 'View warehouses', 'warehouse.manage': 'Create / edit warehouses', 'route.manage': 'Configure transfer connections', 'warehouse.assign': 'Assign users to warehouses',
     'role.assign': 'Assign the Warehouse Manager role', 'item.manage': 'Configure inventory items', 'settings.manage': 'Inventory settings',
-    'permission.manage': 'Change these permissions', 'audit.view': 'View the audit log', 'inventory.view': 'View stock balances',
+    'permission.manage': 'Change these permissions', 'audit.view': 'View the audit log', 'inventory.view': 'View stock balances', 'stock.view': 'View the stock of every warehouse (read-only)',
     'grn.create': 'GRN: create', 'grn.submit': 'GRN: submit', 'grn.approve': 'GRN: approve', 'grn.post': 'GRN: post',
     'gin.create': 'GIN: create', 'gin.submit': 'GIN: submit', 'gin.approve': 'GIN: approve', 'gin.post': 'GIN: post',
     'request.create': 'Stock request: create', 'request.approve': 'Stock request: approve',
@@ -34,7 +34,7 @@
   const ACTION_AR = {
     'warehouse.view': 'عرض المستودعات', 'warehouse.manage': 'إنشاء المستودعات وتعديلها', 'route.manage': 'ضبط مسارات التحويل', 'warehouse.assign': 'تخصيص المستخدمين للمستودعات',
     'role.assign': 'منح دور مدير المستودع', 'item.manage': 'إعداد أصناف المخزون', 'settings.manage': 'إعدادات المخزون',
-    'permission.manage': 'تغيير هذه الصلاحيات', 'audit.view': 'عرض سجل التدقيق', 'inventory.view': 'عرض أرصدة المخزون',
+    'permission.manage': 'تغيير هذه الصلاحيات', 'audit.view': 'عرض سجل التدقيق', 'inventory.view': 'عرض أرصدة المخزون', 'stock.view': 'عرض مخزون كل المستودعات (للقراءة فقط)',
     'grn.create': 'استلام البضائع: إنشاء', 'grn.submit': 'استلام البضائع: إرسال', 'grn.approve': 'استلام البضائع: اعتماد', 'grn.post': 'استلام البضائع: ترحيل',
     'gin.create': 'صرف البضائع: إنشاء', 'gin.submit': 'صرف البضائع: إرسال', 'gin.approve': 'صرف البضائع: اعتماد', 'gin.post': 'صرف البضائع: ترحيل',
     'request.create': 'طلب المخزون: إنشاء', 'request.approve': 'طلب المخزون: موافقة',
@@ -220,7 +220,9 @@
     let body;
     if (W.tab === 'people') {
       const who = a => a.user ? `<b class="b">${esc(a.user.name || a.user.email)}</b><br><span class="small muted" dir="ltr">${esc(a.user.email || '')}</span>` : esc(a.user_id);
-      body = `<div class="ch"><h2>People assigned to this warehouse</h2></div>` + ((d.assignments || []).length ? tableWrap(`<table><thead><tr><th>User</th><th>Since</th><th>Status</th><th>Reason</th></tr></thead><tbody>${d.assignments.map(a => `<tr><td>${who(a)}</td><td class="small">${esc(fmtDate(a.assigned_at))}</td><td>${a.ended_at ? UI.chip('', T('Ended ' + fmtDate(a.ended_at), 'انتهى ' + fmtDate(a.ended_at))) : UI.chip('green', 'Current')}</td><td class="small">${esc(a.reason || '')}</td></tr>`).join('')}</tbody></table>`) : empty(T('Nobody is assigned to this warehouse.', 'لم يُخصص أحد لهذا المستودع.')));
+      const liveIds = (d.assignments || []).filter(a => !a.ended_at).map(a => String(a.user_id));
+      body = `<div class="ch"><h2>People assigned to this warehouse</h2>${master ? `<button class="btn p sm" id="inv-wh-people">${UI.ic('plus', 's')}${T('Add or remove people', 'إضافة أشخاص أو إزالتهم')}</button>` : ''}</div>` + ((d.assignments || []).length ? tableWrap(`<table><thead><tr><th>User</th><th>Since</th><th>Status</th><th>Reason</th>${master ? '<th></th>' : ''}</tr></thead><tbody>${d.assignments.map(a => `<tr><td>${who(a)}</td><td class="small">${esc(fmtDate(a.assigned_at))}</td><td>${a.ended_at ? UI.chip('', T('Ended ' + fmtDate(a.ended_at), 'انتهى ' + fmtDate(a.ended_at))) : UI.chip('green', 'Current')}</td><td class="small">${esc(a.reason || '')}</td>${master ? `<td style="text-align:end;">${a.ended_at ? '' : `<button class="btn d sm" data-rm-person="${esc(a.user_id)}">${T('Remove', 'إزالة')}</button>`}</td>` : ''}</tr>`).join('')}</tbody></table>`) : empty(T('Nobody is assigned to this warehouse.', 'لم يُخصص أحد لهذا المستودع.')));
+      W.liveIds = liveIds;
     } else if (W.tab === 'details') {
       body = `<div class="ch"><h2>Details</h2></div><div class="cb"><dl class="dl"><dt>Code</dt><dd>${esc(w.code || '—')}</dd><dt>Status</dt><dd>${w.is_active ? 'Active' : 'Inactive'}</dd><dt>Stock handling</dt><dd>${w.stock_enabled ? 'Enabled' : 'Off'}</dd><dt>Created</dt><dd>${esc(fmtDate(w.created_at))}</dd><dt>Stock history</dt><dd>${w.has_history ? 'Has stock history (cannot be deleted)' : 'None'}</dd></dl></div>`;
     } else {
@@ -228,6 +230,10 @@
     }
     box.innerHTML = `<section class="card"><div class="ch" style="align-items:flex-start;"><div><h2 style="font-size:19px;">${esc(w.name)} ${w.is_active ? '' : UI.chip('', 'Inactive')}</h2><p>${esc(w.code || '')}${w.code ? T(', ', '، ') : ''}${T(w.stock_enabled ? 'stock handling on' : 'stock handling off', w.stock_enabled ? 'التعامل مع المخزون مفعّل' : 'التعامل مع المخزون متوقف')}</p></div><div class="x">${master ? `<button class="btn sm" data-act="edit" data-id="${esc(w.id)}">${UI.ic('pencil', 's')}Edit</button><button class="btn sm" data-act="stock" data-id="${esc(w.id)}">${w.stock_enabled ? 'Stock off' : 'Stock on'}</button><button class="btn sm ${w.is_active ? 'd' : ''}" data-act="active" data-id="${esc(w.id)}">${w.is_active ? 'Deactivate' : 'Activate'}</button>` : ''}</div></div><dl class="strip">${fig('People assigned', esc(people))}${fig('Available', esc(num(st.available)))}${fig('In transit', esc(num(st.in_transit)))}${fig('Stock lines', esc(st.lines || 0))}</dl><div class="cb" style="padding-top:10px;"><div class="seg sm" role="group">${tabs.map(x => `<button type="button" data-tab="${x[0]}" aria-pressed="${W.tab === x[0]}">${x[1]}</button>`).join('')}</div></div></section><section class="card">${body}</section>`;
     wireActs(box);
+    const pb = box.querySelector('#inv-wh-people'); if (pb) pb.onclick = () => editPeople(w.id, w.name, W.liveIds || []);
+    box.querySelectorAll('[data-rm-person]').forEach(b => b.onclick = async () => {
+      try { await rpc('inv_end_warehouse_assignment', { p_user: b.dataset.rmPerson, p_warehouse_id: w.id, p_reason: 'Removed from ' + w.name + ' from Warehouses' }); showToast(T('Removed from this warehouse', 'أُزيل من هذا المستودع'), 'success'); await loadWhDetail(); } catch (e) { toastErr(e); }
+    });
     box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { W.tab = b.dataset.tab; renderWhDetail(); });
   }
   function routeForm() {
@@ -238,17 +244,78 @@
         + field('To (receives the stock)', `<select class="sel" id="inv-r-to">${opts(act, act[1] ? act[1].v : '')}</select>`, 'One direction only. Create the opposite connection separately if stock may also move back.'),
       onOk: async (root) => { await rpc('inv_set_route', { p_from: parseInt(val(root, 'inv-r-from'), 10), p_to: parseInt(val(root, 'inv-r-to'), 10), p_enabled: true, p_reason: 'Connection created from Warehouses' }); showToast('Connection created', 'success'); await showWarehouses(); } });
   }
-  function warehouseForm(w) {
+  // ---- people on a warehouse (v157): many people per warehouse, many warehouses per person --------------------------
+  // Candidates are admins, staff and active installers (inv_list_candidates). Installers work in their assigned warehouses with no extra role.
+  // Admins and staff need the Warehouse Manager role to MANAGE a warehouse; without it they can still see all stock (read-only).
+  const typeLabel = c => c.type === 'admin' ? T('Admin', 'مشرف') : c.type === 'installer' ? T('Installer', 'فني') : T('Staff', 'موظف');
+  async function loadPeople() {
+    const [cands, asg] = await Promise.all([rpc('inv_list_candidates'), rpc('inv_list_assignments')]);
+    const roles = new Set(((asg && asg.roles) || []).filter(r => !r.ended_at && r.role === 'warehouse_manager').map(r => String(r.user_id)));
+    return { cands: cands || [], roles, asg: asg || { roles: [], warehouses: [] } };
+  }
+  function peopleField(P, before) {
+    const rows = P.cands.map(c => {
+      const has = c.type === 'installer' || P.roles.has(String(c.id));
+      return `<label style="display:flex;gap:8px;align-items:center;padding:6px 0;text-transform:none;font-weight:500;border-bottom:1px solid var(--line,#EEF0F3);">
+        <input type="checkbox" data-p="${esc(c.id)}" ${before.has(String(c.id)) ? 'checked' : ''}>
+        <span style="flex:1;min-width:0;"><b class="b">${esc(c.name || c.email)}</b> <span class="small muted" dir="ltr">${esc(c.email || '')}</span></span>
+        <span class="small muted">${esc(typeLabel(c))}${has ? '' : ' · ' + T('no Warehouse Manager role', 'بلا دور مدير مستودع')}</span></label>`;
+    }).join('');
+    const needRole = P.cands.some(c => c.type !== 'installer' && !P.roles.has(String(c.id)));
+    return field(T('People', 'الأشخاص'), P.cands.length ? `<div id="inv-ppl" style="max-height:230px;overflow:auto;border:1px solid var(--line,#E5E7EB);border-radius:10px;padding:0 12px;">${rows}</div>` : `<div class="muted small">${T('No eligible admin, staff or installer accounts found.', 'لا توجد حسابات مؤهلة.')}</div>`,
+      T('Pick any number of people. They can work in this warehouse; everyone with access can still see the stock of all warehouses.', 'اختر أي عدد من الأشخاص. يمكنهم العمل في هذا المستودع، ويستطيع كل من لديه وصول رؤية مخزون كل المستودعات.'))
+      + (needRole ? `<div class="f"><label style="text-transform:none;font-weight:500;"><input type="checkbox" id="inv-ppl-role" onchange="document.getElementById('inv-ppl-reason-box').style.display=this.checked?'':'none'"> ${T('Also give the selected admins and staff the Warehouse Manager role (needed to manage a warehouse)', 'منح المشرفين والموظفين المحددين دور مدير المستودع أيضاً (لازم لإدارة المستودع)')}</label>
+        <div id="inv-ppl-reason-box" style="display:none;margin-top:8px;">${reasonField()}</div></div>` : '');
+  }
+  // Applies the picked set against what was there before: adds the new ones, ends the unticked ones. Returns a short summary.
+  async function applyPeople(root, whId, P, before, whName) {
+    const grant = !!(root.querySelector('#inv-ppl-role') && root.querySelector('#inv-ppl-role').checked);
+    const roleReason = grant ? needReason(root) : '';
+    let added = 0, removed = 0, noRole = 0;
+    for (const cb of root.querySelectorAll('#inv-ppl [data-p]')) {
+      const id = cb.dataset.p, was = before.has(id), c = P.cands.find(x => String(x.id) === id);
+      if (cb.checked && !was) {
+        if (grant && c && c.type !== 'installer' && !P.roles.has(id)) { await rpc('inv_assign_role', { p_user: id, p_role: 'warehouse_manager', p_reason: roleReason }); P.roles.add(id); }
+        await rpc('inv_assign_warehouse', { p_user: id, p_warehouse_id: whId, p_reason: 'Assigned to ' + (whName || 'the warehouse') + ' from Warehouses' });
+        added++; if (c && c.type !== 'installer' && !P.roles.has(id)) noRole++;
+      } else if (!cb.checked && was) {
+        await rpc('inv_end_warehouse_assignment', { p_user: id, p_warehouse_id: whId, p_reason: 'Removed from ' + (whName || 'the warehouse') + ' from Warehouses' });
+        removed++;
+      }
+    }
+    return { added, removed, noRole };
+  }
+  function peopleToast(r) {
+    const parts = [];
+    if (r.added) parts.push(T(r.added + ' added', 'أُضيف ' + r.added));
+    if (r.removed) parts.push(T(r.removed + ' removed', 'أُزيل ' + r.removed));
+    if (r.noRole) parts.push(T(r.noRole + ' without the Warehouse Manager role can view but not manage it', r.noRole + ' بلا دور مدير مستودع: يمكنهم العرض لا الإدارة'));
+    showToast(parts.length ? parts.join(' · ') : T('No changes', 'لا تغييرات'), 'success');
+  }
+  async function editPeople(whId, whName, currentIds) {
+    let P; try { P = await loadPeople(); } catch (e) { toastErr(e); return; }
+    const before = new Set(currentIds.map(String));
+    dialog({ title: T('People — ' + whName, 'الأشخاص — ' + whName), okLabel: T('Save', 'حفظ'), body: peopleField(P, before),
+      onOk: async (root) => { const r = await applyPeople(root, whId, P, before, whName); peopleToast(r); await loadWhDetail(); await showWarehouses(); } });
+  }
+  async function warehouseForm(w) {
     const editing = !!w;
+    let P = null;
+    if (!editing && isMaster()) { try { P = await loadPeople(); } catch (e) { P = null; } }
     dialog({
       title: editing ? T(`Edit warehouse — ${w.name}`, `تعديل المستودع — ${w.name}`) : 'New warehouse', okLabel: editing ? 'Save changes' : 'Create warehouse',
       body: field('Name', `<input class="inp" id="inv-f-name" maxlength="60" value="${esc(w ? w.name : '')}">`, 'The name is also what the invoice warehouse list shows. Old invoices keep the name they were saved with.')
         + field('Code (optional)', `<input class="inp" id="inv-f-code" maxlength="20" value="${esc(w ? (w.code || '') : '')}">`)
-        + (editing ? '' : field('Stock handling', `<label style="text-transform:none;font-weight:500;"><input type="checkbox" id="inv-f-stock"> ${T('Enable stock handling', 'تفعيل التعامل مع المخزون')}</label>`)),
+        + (editing ? '' : field('Stock handling', `<label style="text-transform:none;font-weight:500;"><input type="checkbox" id="inv-f-stock"> ${T('Enable stock handling', 'تفعيل التعامل مع المخزون')}</label>`))
+        + (P ? peopleField(P, new Set()) : ''),
       onOk: async (root) => {
         const reason = editing ? 'Warehouse details changed from Warehouses' : 'Warehouse created from Warehouses';
         if (editing) await rpc('inv_edit_warehouse', { p_id: w.id, p_name: val(root, 'inv-f-name'), p_kind: null, p_parent_id: null, p_code: val(root, 'inv-f-code'), p_reason: reason });
-        else await rpc('inv_create_warehouse', { p_name: val(root, 'inv-f-name'), p_kind: null, p_parent_id: null, p_code: val(root, 'inv-f-code'), p_stock_enabled: !!root.querySelector('#inv-f-stock').checked, p_reason: reason });
+        else {
+          if (P && root.querySelector('#inv-ppl-role') && root.querySelector('#inv-ppl-role').checked) needReason(root); // ask for the reason BEFORE anything is created
+          const newId = await rpc('inv_create_warehouse', { p_name: val(root, 'inv-f-name'), p_kind: null, p_parent_id: null, p_code: val(root, 'inv-f-code'), p_stock_enabled: !!root.querySelector('#inv-f-stock').checked, p_reason: reason });
+          if (P && root.querySelector('#inv-ppl [data-p]:checked')) { const r = await applyPeople(root, newId, P, new Set(), val(root, 'inv-f-name')); showToast(T('Warehouse created', 'أُنشئ المستودع') + ' · ' + T(r.added + ' people assigned', 'عُيّن ' + r.added + ' أشخاص') + (r.noRole ? ' · ' + T(r.noRole + ' without the Warehouse Manager role can view but not manage it', r.noRole + ' بلا دور مدير مستودع: يمكنهم العرض لا الإدارة') : ''), 'success'); await showWarehouses(); return; }
+        }
         showToast(editing ? 'Warehouse updated' : 'Warehouse created', 'success');
         await showWarehouses();
       }
@@ -363,7 +430,7 @@
     el.innerHTML = '<div class="card"><div style="padding:24px;color:var(--muted);">Loading…</div></div>';
     let cands, asg;
     try { [cands, asg] = await Promise.all([rpc('inv_list_candidates'), rpc('inv_list_assignments')]); } catch (e) { el.innerHTML = `<div class="card"><div style="padding:24px;">${esc(e.message)}</div></div>`; return; }
-    cands = cands || []; asg = asg || { roles: [], warehouses: [] };
+    cands = (cands || []).filter(c => c.type !== 'installer'); asg = asg || { roles: [], warehouses: [] }; // installers work through the installer role, never the Warehouse Manager role
     const activeRole = new Set((asg.roles || []).filter(r => !r.ended_at && r.role === 'warehouse_manager').map(r => r.user_id));
     const whCount = {}; (asg.warehouses || []).filter(a => !a.ended_at).forEach(a => { whCount[a.user_id] = (whCount[a.user_id] || 0) + 1; });
     const roles = asg.roles || [];
@@ -464,7 +531,7 @@
     let whs;
     try { whs = (await rpc('inv_list_warehouses')) || []; } catch (e) { el.innerHTML = `<div class="card"><div style="padding:24px;">${esc(e.message)}</div></div>`; return; }
     whs = whs.filter(w => w.stock_enabled);
-    if (!ST.wh || !whs.some(w => String(w.id) === String(ST.wh))) ST.wh = whs[0] ? whs[0].id : null;
+    if (!ST.wh || !whs.some(w => String(w.id) === String(ST.wh))) { const own = myWarehouseIds(); ST.wh = ((own && whs.find(w => own.has(String(w.id)))) || whs[0] || {}).id || null; }   // open on the person's own warehouse when they have one
     el.innerHTML = top('inv-stock', [{ l: T('Stock-enabled warehouses', 'مستودعات تتعامل مع المخزون'), v: whs.length, s: T('you can view', 'يمكنك عرضها'), i: 'warehouse' }]) + `<div class="card">${head('Warehouse stock')}
       <div style="padding:16px 24px 0;"><div class="filter-bar" style="margin-bottom:8px;"><select id="inv-st-wh" ${whs.length ? '' : 'disabled'}>${whs.length ? opts(whs.map(w => ({ v: w.id, t: w.name })), ST.wh) : '<option>No stock-enabled warehouse</option>'}</select></div></div>
       <div id="inv-st-body"></div></div>
@@ -473,6 +540,7 @@
     const ledBody = el.querySelector('#inv-led-body');
     const loadLedger = async () => {
       if (!ST.wh) { ledBody.innerHTML = empty('No warehouse selected.'); return; }
+      { const own = myWarehouseIds(); if (own && !own.has(String(ST.wh))) { ledBody.innerHTML = empty(T('You can view the stock of every warehouse. The movement history is shown for the warehouses assigned to you.', 'يمكنك عرض مخزون كل المستودعات. يظهر سجل الحركة للمستودعات المخصصة لك فقط.')); return; } }
       ledBody.innerHTML = '<div style="padding:24px;color:var(--muted);">Loading…</div>';
       try {
         const r = await rpc('inv_ledger', { p_warehouse_id: parseInt(ST.wh, 10), p_item_id: null, p_limit: 100 }) || { data: [], users: {} };
@@ -565,7 +633,8 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchTables); else watchTables();
 
   // Shared helpers for admin/inventory-docs.js (documents, delivery notes, reconciliation). That file registers its own screens here.
-  const kit = { esc, rpc, dialog, field, opts, badge, empty, head, tableWrap, banner, top, fmtDate, num, val, toastErr, isMaster, moduleState, panelEl, kindLabel, reasonField, needReason, ACTION_LABEL };
+  const myWarehouseIds = () => isMaster() ? null : new Set(((S.acc && S.acc.warehouses) || []).map(w => String(w.id)));   // null = every warehouse (Master Admin); otherwise the assigned ones
+  const kit = { myWarehouseIds, esc, rpc, dialog, field, opts, badge, empty, head, tableWrap, banner, top, fmtDate, num, val, toastErr, isMaster, moduleState, panelEl, kindLabel, reasonField, needReason, ACTION_LABEL };
   function register(screens) { Object.assign(SCREENS, screens); }
   // Reconciliation count badge in the sidebar (the server returns 0 unless the caller may resolve reconciliations).
   async function refreshBadge() {
