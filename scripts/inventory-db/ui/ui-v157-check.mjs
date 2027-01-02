@@ -112,6 +112,8 @@ async function waitToast(page, re) {
   await page.waitForTimeout(900);
   const order = await page.evaluate(() => [...document.querySelectorAll('#um-tabs [data-um-tab]')].filter(b => !b.hidden).map(b => b.textContent.trim()));
   check('V157UI.20 User Management lists the roles in order: Master Admins, Administrators, Warehouse Managers, then the rest', order.slice(0, 3).join('|') === 'Master Admins|Administrators|Warehouse Managers', order.join('|'));
+  const mShown = await page.evaluate(() => [...document.querySelectorAll('#um-tabs [data-um-tab]')].filter(b => getComputedStyle(b).display !== 'none' && b.offsetParent !== null).map(b => b.id.replace('um-tab-', '')));
+  check('V157UI.23 the Master Admin SEES all six User Management tabs (really displayed, not just not-hidden)', mShown.join('|') === 'owners|admins|wm|installers|sales|staff', mShown.join('|'));
   await page.locator('#um-tab-wm').click(); await page.waitForTimeout(900);
   const wmText = await page.locator('#wm-table').innerText();
   check('V157UI.21 the Warehouse Managers tab lists the role holders and their warehouses', /Staff One|s1@test\.local/.test(wmText) && /Staff Two|s2@test\.local/.test(wmText), wmText.replace(/\s+/g, ' ').slice(0, 160));
@@ -137,6 +139,13 @@ async function waitToast(page, re) {
   const grnOpts = await gp.locator('.inv-ov[data-inv] #inv-d-to option').allInnerTexts().catch(() => []);
   check('V157UI.34 the GRN form lists only the assigned warehouse as the receiving warehouse', grnOpts.length === 1, JSON.stringify(grnOpts));
   const gErr = G.errors.filter(e => /Cannot read|is not defined|is not a function|SyntaxError/i.test(e));
+  // a non-Master administrator who may open User Management (the 'team' permission, like Fadhil on DEV)
+  const T = await dashPage(browser, { ...MGR, perms: ['team'] });
+  await T.page.waitForFunction(() => typeof showPanel === 'function' && !!window.ACCESS, null, { timeout: 20000 });
+  await T.page.evaluate(() => showPanel('installers')); await T.page.waitForTimeout(1200);
+  const gShown = await T.page.evaluate(() => [...document.querySelectorAll('#um-tabs [data-um-tab]')].filter(b => getComputedStyle(b).display !== 'none' && b.offsetParent !== null).map(b => b.id.replace('um-tab-', '')));
+  check('V157UI.36 a non-Master administrator does NOT see the Master Admins or Warehouse Managers tabs (really not displayed) but keeps the others', !gShown.includes('owners') && !gShown.includes('wm') && gShown.join('|') === 'admins|installers|sales|staff', gShown.join('|'));
+  await T.ctx.close();
   check('V157UI.35 no script errors (manager)', gErr.length === 0, G.errors.slice(0, 3).join(' | '));
   await G.ctx.close();
 
