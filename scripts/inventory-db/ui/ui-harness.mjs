@@ -253,12 +253,12 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + '.p
 
     // --- items
     await openNav(page, 'Inventory Items', 'inv-products');
-    await page.locator('#inv-it-map').click();
-    await dlg(page).locator('#inv-i-sku').fill('UI-RO-1'); await submit(page, 'map');
-    await waitToast(page, /mapped/i); await page.waitForFunction(() => /Product added/.test(document.body.innerText), null, { timeout: 10000 }); await page.waitForTimeout(300);
-    check('UI.B14a the Add product dialog is followed by a Product added dialog that says quantity is 0 and offers GRN only when the module is on', /quantity 0/i.test(await page.locator('.inv-ov[data-inv]').last().innerText()));
-    await page.locator('.inv-ov[data-inv]').last().locator('[data-x]').last().click(); await settle(page);
-    check('UI.B14 an existing H2O product is mapped as an inventory item (no price shown)', (await row(page, 'inv-products', 'UI-RO-1').count()) === 1 && !/SAR|price/i.test(await page.locator('#panel-inv-products table').innerText()));
+    check('UI.B14a the Items page has NO Add product button any more: products are created under Units & Sales (v156)', (await page.locator('#inv-it-map').count()) === 0 && /Units\s*&\s*Sales/.test(await page.locator('#panel-inv-products').innerText()));
+    // The item is created the way the central Products screen does it (server side), then managed on this page.
+    await page.evaluate(async () => { const k = window.Inventory.kit; const l = await k.rpc('inv_unmapped_products');
+      await k.rpc('inv_save_item', { p_product_model_id: l[0].id, p_kind: 'product', p_sku: 'UI-RO-1', p_name: l[0].name, p_unit: 'pcs', p_tracking: l[0].is_serialized ? 'serial' : 'none', p_auto_install_deduct: l[0].is_serialized ? true : null, p_reason: 'test setup' }); });
+    await openNav(page, 'Warehouse Stock', 'inv-stock'); await openNav(page, 'Inventory Items', 'inv-products'); await settle(page);
+    check('UI.B14 an existing H2O product is a stock item on the Items page (no price shown)', (await row(page, 'inv-products', 'UI-RO-1').count()) === 1 && !/SAR|price/i.test(await page.locator('#panel-inv-products table').innerText()));
     await row(page, 'inv-products', 'UI-RO-1').locator('[data-edit]').click();
     await dlg(page).locator('#inv-i-unit').fill('unit'); await submit(page, 'unit'); await waitToast(page, /updated/i); await settle(page);
     check('UI.B15 an item can be edited before it has history', /unit/.test(await row(page, 'inv-products', 'UI-RO-1').innerText()));

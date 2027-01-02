@@ -11,7 +11,7 @@
 const { requireAdmin, requirePerm, requireAdminOrStaff, SUPABASE_URL, SERVICE_KEY } = require('./_auth');
 const { handleStaff, STAFF_ACTIONS } = require('./_staff');
 
-const ALL_PERMS = ['analytics', 'reports', 'team', 'settings', 'finance', 'integrations'];
+const ALL_PERMS = ['analytics', 'reports', 'team', 'settings', 'finance', 'integrations', 'create_product'];
 // Default permissions handed to a brand-new admin when the caller doesn't
 // explicitly pass a `permissions` array — clipped to what the caller
 // themselves holds, so an admin can never grant a permission they lack.

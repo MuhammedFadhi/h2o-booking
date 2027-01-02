@@ -137,19 +137,9 @@ const I1 = '00000000-0000-0000-0000-0000000000b1';
   check('V154UI.24 Arabic: the reason is shown in Arabic', /غير معرّف كصنف في المخزون/.test(rt), rt.slice(0, 200));
   await page.evaluate(() => window.InvUI.setLang('en')); await page.waitForTimeout(1200);
 
-  // ---- Add product: automatic deduction defaults to ON for serial H2O products ----
+  // ---- Add product moved to Units & Sales > Products in v156 (covered by ui-v156-check.mjs, including the automatic-deduction default) ----
   await go('inv-products');
-  await page.locator('#inv-it-map').click(); await page.waitForTimeout(1500);
-  const opt = await dlg().locator('#inv-i-prod option').evaluateAll(os => os.map(o => ({ v: o.value, t: o.textContent })));
-  const pmC = opt.find(o => /V154 Model C/.test(o.t));
-  await dlg().locator('#inv-i-prod').selectOption(pmC.v); await page.waitForTimeout(500);
-  check('V154UI.30 Add product: for a serial-tracked H2O product the box is shown and ticked by default', await dlg().locator('#inv-i-auto').isVisible() && await dlg().locator('#inv-i-auto').isChecked());
-  await dlg().locator('[data-ap-mode="own"]').click(); await page.waitForTimeout(300);
-  check('V154UI.31 ... and hidden for an inventory-only item', !(await dlg().locator('#inv-i-auto').isVisible()));
-  await dlg().locator('[data-ap-mode="h2o"]').click(); await page.waitForTimeout(300);
-  await dlg().locator('#inv-i-prod').selectOption(pmC.v); await dlg().locator('#inv-i-sku').fill('V-C'); await reasonOk('Add product');
-  const vC = ((await R('inv_list_items', {})).data || []).find(i => i.sku === 'V-C');
-  check('V154UI.32 the new item is mapped to that H2O product with automatic deduction ON', vC && vC.auto_install_deduct === true && vC.tracking === 'serial', JSON.stringify(vC && [vC.auto_install_deduct, vC.tracking]));
+  check('V154UI.30 the Warehouse Items page no longer has an Add product button', (await page.locator('#inv-it-map').count()) === 0);
 
   // ---- Stock Ledger default ----
   await clearDlg();

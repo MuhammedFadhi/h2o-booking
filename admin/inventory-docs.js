@@ -128,7 +128,7 @@
 
     const dlg = dialog({
       title: doc ? `Edit ${doc.doc_no}` : `New ${t.name}`, wide: true, okLabel: doc ? 'Save draft' : 'Save as draft',
-      body: `${note(esc(t.help))}<div id="inv-d-head">${header}</div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0;"><span style="font-weight:600;">Lines</span>${type === 'GRN' && isMaster() ? `<button type="button" class="btn q sm" id="inv-d-additem">${UI.ic('plus', 's')}${UI.t('Add missing item', 'إضافة صنف ناقص')}</button>` : ''}</div><div id="inv-d-lines" style="overflow-x:auto;"></div>
+      body: `${note(esc(t.help))}<div id="inv-d-head">${header}</div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0;"><span style="font-weight:600;">Lines</span>${type === 'GRN' ? `<span class="small muted">${UI.t('Item missing? Create it under Units &amp; Sales → Products.', 'صنف ناقص؟ أنشئه من الوحدات والمبيعات ← المنتجات.')}</span>` : ''}</div><div id="inv-d-lines" style="overflow-x:auto;"></div>
         <div style="margin:8px 0;"><button type="button" class="btn q sm" id="inv-d-addline">+ Add line</button></div>
         <div id="inv-d-bulk"></div>`,
       onOk: async (root) => {
@@ -183,17 +183,6 @@
       linesEl.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { L.splice(parseInt(b.dataset.rm, 10), 1); if (!L.length) L.push({ item_id: '', qty: '', serial_no: '', note: '' }); renderLines(); });
     }
     root.querySelector('#inv-d-addline').onclick = () => { L.push({ item_id: '', qty: '', serial_no: '', note: '' }); renderLines(); };
-    // Master Admin: add an item that is missing from the picker WITHOUT leaving or resetting this form (the Add product dialog opens on top of it).
-    const addMissing = root.querySelector('#inv-d-additem');
-    if (addMissing) addMissing.onclick = () => window.Inventory.kit.addProduct({ onDone: item => {
-      const it = { id: item.id, sku: item.sku, name: item.name, unit: item.unit, tracking: item.tracking, kind: item.kind };
-      if (!items.some(x => x.id === it.id)) items.push(it);
-      items.sort((a, b) => String(a.name).localeCompare(String(b.name)));
-      let tgt = L.find(l => !l.item_id); if (!tgt) { tgt = { item_id: '', qty: '', serial_no: '', note: '' }; L.push(tgt); }
-      tgt.item_id = it.id; tgt.serial_no = ''; tgt.qty = it.tracking === 'serial' ? 1 : '';
-      renderLines(); renderBulk();
-      showToast(UI.t(`${it.name} added and selected on the line`, `أُضيف ${it.name} واختير في السطر`), 'success');
-    } });
     const fromSel = root.querySelector('#inv-d-from');
     if (fromSel && type === 'GIN') fromSel.onchange = () => { L.forEach(l => { l.serial_no = ''; }); renderLines(); };
 

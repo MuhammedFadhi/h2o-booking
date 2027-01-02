@@ -50,7 +50,7 @@ async function requireAdmin(req) {
   // Master Admins implicitly hold every permission; a plain admin's own
   // permissions array (from admin_emails.permissions, added in v131) is the
   // source of truth otherwise — never trust a client-supplied permission list.
-  const ALL_PERMS = ['analytics', 'reports', 'team', 'settings', 'finance', 'integrations'];
+  const ALL_PERMS = ['analytics', 'reports', 'team', 'settings', 'finance', 'integrations', 'create_product'];
   const permissions = isOwner ? ALL_PERMS.slice() : (adminRows?.[0]?.permissions || []);
 
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });

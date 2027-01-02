@@ -5023,16 +5023,23 @@
 </div>
 
 <!-- ADD/EDIT PRODUCT MODAL -->
+<style>#product-modal .pm-hide-a, #product-modal .pm-hide-b { display: none !important; }</style>
 <div class="modal-overlay" id="product-modal">
   <div class="modal">
     <h2 class="modal-title" id="product-modal-title">Add Product</h2>
     <input type="hidden" id="product-id">
+    <div class="form-group" id="product-mode-group">
+      <label style="display:flex;gap:18px;flex-wrap:wrap;font-weight:400;">
+        <span style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="radio" name="product-mode" id="product-mode-h2o" value="h2o" checked onchange="toggleProductMode()" style="width:auto;"> Customer product</span>
+        <span style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="radio" name="product-mode" id="product-mode-inv" value="inv" onchange="toggleProductMode()" style="width:auto;"> Inventory-only item (spare part, filter, consumable)</span>
+      </label>
+    </div>
     <div class="form-group">
-      <label>Product Name</label>
+      <label id="product-name-label">Product Name</label>
       <input class="form-input" id="product-name" placeholder="e.g. 5-Stage RO System">
     </div>
-    <div style="display:flex;gap:10px;">
-      <div class="form-group" style="flex:1;">
+    <div style="display:flex;gap:10px;" class="pm-h2o-only">
+      <div class="form-group pm-owner-only" style="flex:1;">
         <label>Price (SAR)</label>
         <input class="form-input" id="product-price" type="number" min="0" step="0.01" placeholder="1200">
       </div>
@@ -5041,11 +5048,11 @@
         <input class="form-input" id="product-sort" type="number" step="1" placeholder="999">
       </div>
     </div>
-    <div class="form-group">
+    <div class="form-group pm-h2o-only">
       <label>Description <span style="color:var(--muted);font-weight:400;">(optional)</span></label>
       <textarea class="form-input" id="product-description" rows="2" placeholder="Shown to customers on the booking page"></textarea>
     </div>
-    <div class="form-group">
+    <div class="form-group pm-h2o-only">
       <label>Image <span style="color:var(--muted);font-weight:400;">(optional)</span></label>
       <div style="display:flex;gap:8px;">
         <input type="text" id="product-image" class="form-input" placeholder="https://... or upload from device" style="flex:1;" autocomplete="off" oninput="updateProductImagePreview()">
@@ -5054,11 +5061,11 @@
       </div>
       <div id="product-image-preview" style="display:none;margin-top:8px;"><img style="max-width:120px;max-height:120px;border-radius:8px;border:1px solid var(--border);object-fit:cover;"></div>
     </div>
-    <div class="form-group" style="display:flex;flex-direction:column;gap:8px;">
+    <div class="form-group pm-h2o-only" style="display:flex;flex-direction:column;gap:8px;">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
         <input type="checkbox" id="product-in-stock" checked style="width:auto;"> In stock
       </label>
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+      <label class="pm-owner-only" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
         <input type="checkbox" id="product-catalogue" checked style="width:auto;"> Show in customer booking catalogue
       </label>
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
@@ -5074,6 +5081,25 @@
           <div style="font-size:11px;color:var(--muted);margin-top:4px;text-align:center;">Annual Service</div></div>
         <div style="flex:1;"><input class="form-input" id="product-warranty-days" type="number" min="1" step="1" placeholder="730">
           <div style="font-size:11px;color:var(--muted);margin-top:4px;text-align:center;">Warranty</div></div>
+      </div>
+    </div>
+    <div class="form-group" id="product-inv-group" style="border:1px solid var(--border);border-radius:10px;padding:12px;">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;" id="product-manage-label">
+        <input type="checkbox" id="product-manage-stock" checked style="width:auto;" onchange="toggleProductMode()"> Manage this product's stock in Warehouse
+      </label>
+      <div id="product-inv-fields" style="margin-top:10px;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <div style="flex:2;min-width:160px;"><label>SKU</label><input class="form-input" id="product-sku" placeholder="e.g. RO-A100" maxlength="60" autocomplete="off"></div>
+          <div style="flex:1;min-width:90px;"><label>Unit</label><input class="form-input" id="product-unit" value="pcs" maxlength="20" autocomplete="off"></div>
+          <div style="flex:1;min-width:150px;display:none;" id="product-kind-wrap"><label>Type</label>
+            <select class="form-input" id="product-kind"><option value="spare_part">Spare part</option><option value="filter">Filter</option><option value="consumable">Consumable</option></select></div>
+          <div style="flex:1;min-width:150px;display:none;" id="product-track-wrap"><label>Tracking</label>
+            <select class="form-input" id="product-track"><option value="none">By quantity</option><option value="serial">By serial number</option></select></div>
+        </div>
+        <label id="product-auto-wrap" style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin-top:10px;font-size:13px;">
+          <input type="checkbox" id="product-auto" checked style="width:auto;margin-top:3px;"> <span>Deduct stock automatically when the installer submits the installation report (serial products only)</span>
+        </label>
+        <div style="font-size:12px;color:var(--muted);margin-top:8px;" id="product-inv-note">Tracking follows "Serialized unit". Opening stock is always zero: quantities change only through posted stock documents (GRN).</div>
       </div>
     </div>
     <div id="product-error" style="display:none;background:#FEF2F2;border:1px solid #FECACA;color:#B71C1C;padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:12px;"></div>
@@ -5458,6 +5484,8 @@ function can(key) {
   // Inventory panels (admin/inventory.js): decided by the server-side inventory role, not by admin_emails.permissions.
   if (key === '__inv__') return !!(window.INV_ACCESS && window.INV_ACCESS.visible);
   if (key === '__inv_master__') return !!(window.INV_ACCESS && window.INV_ACCESS.visible && window.INV_ACCESS.master);
+  // Units & Sales > Products: the Master Admin, or an admin the Master Admin granted "Create Product" (database-enforced too, v156).
+  if (key === '__products__') return window.ACCESS.owner || window.ACCESS.perms.includes('create_product');
   return window.ACCESS.owner || window.ACCESS.perms.includes(key);
 }
 
@@ -5503,7 +5531,7 @@ const PANEL_PERM = {
   // non-owner admin/staff account, overriding their finance/settings/reports
   // permission entirely, without touching can()'s own owner-bypass logic.
   increport: '__owner_only__', // reads incentive_earnings (money)
-  products: '__owner_only__', // price_sar
+  products: '__products__', // Master Admin, or Create Product holders (price, catalogue, edit and delete stay Master Admin only)
   slots: 'settings',
   // Legacy invoice warehouse list (panel-warehouses). It never had an entry, so can() has always treated it as
   // open to every signed-in admin. Made explicit here with NO change in behaviour; whether it should be restricted
@@ -9941,6 +9969,11 @@ async function loadProducts() {
   const { data, error } = await dbAdmin.from('product_models').select('*').order('sort_order', { ascending: true });
   if (error) { host.innerHTML = `<div style="color:#B71C1C;padding:12px;">${escB(error.message)}</div>`; return; }
   allProducts = data || [];
+  // Master Admin: which products already have a stock item (shown in the list; decides whether the edit dialog offers stock set-up).
+  window.__invItemByProduct = new Map();
+  if (can('__owner_only__')) {
+    try { const { data: its } = await dbAdmin.rpc('inv_list_items'); (its || []).forEach(i => { if (i.product_model_id) window.__invItemByProduct.set(i.product_model_id, i); }); } catch (e) { /* module not available: no stock column data */ }
+  }
   window.__catalogue = null; // invalidate getCatalogue()'s cache so edits show up immediately in pickers/promo lists
   renderProductsTable();
 }
@@ -9951,24 +9984,28 @@ function renderProductsTable() {
     host.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);">No products yet. Add one to get started.</div>';
     return;
   }
+  const owner = can('__owner_only__');
   const rows = allProducts.map(p => `<tr>
     <td>${p.image_url ? `<img src="${escB(p.image_url)}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;" onerror="this.style.display='none'">` : ''}</td>
     <td><strong>${escB(p.model_name)}</strong>${p.description ? `<div style="font-size:11px;color:var(--muted);max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escB(p.description)}</div>` : ''}</td>
-    <td>${p.price_sar != null ? `SAR ${Number(p.price_sar).toLocaleString('en-US')}` : '—'}</td>
+    ${owner ? `<td>${p.price_sar != null ? `SAR ${Number(p.price_sar).toLocaleString('en-US')}` : '—'}</td>` : ''}
     <td><span class="status-badge" style="background:${p.in_stock ? '#DCFCE7' : '#FEE2E2'};color:${p.in_stock ? '#166534' : '#B91C1C'};">${p.in_stock ? 'In stock' : 'Out of stock'}</span></td>
+    ${owner ? `<td>${(window.__invItemByProduct && window.__invItemByProduct.get(p.id)) ? `<span style="font-size:12px;">${escB(window.__invItemByProduct.get(p.id).sku)}</span>` : '<span style="color:var(--muted);font-size:12px;">Not set up</span>'}</td>
     <td>${p.is_catalogue ? 'Visible' : '<span style="color:var(--muted);">Hidden</span>'}</td>
     <td style="text-align:right;white-space:nowrap;">
       <button class="btn btn-sm btn-ghost" onclick="openProductModal('${p.id}')" title="Edit">${ICON_PENCIL}</button>
       <button class="btn btn-sm btn-danger" onclick="deleteProduct('${p.id}')" title="Delete">${ICON_TRASH_SM}</button>
-    </td>
+    </td>` : ''}
   </tr>`).join('');
   host.innerHTML = `<div style="overflow-x:auto;"><table class="data-table" style="width:100%;">
-    <thead><tr><th></th><th>Product</th><th>Price</th><th>Stock</th><th>Catalogue</th><th></th></tr></thead>
+    <thead><tr><th></th><th>Product</th>${owner ? '<th>Price</th>' : ''}<th>Stock</th>${owner ? '<th>Warehouse item</th><th>Catalogue</th><th></th>' : ''}</tr></thead>
     <tbody>${rows}</tbody></table></div>`;
 }
 
 function openProductModal(id) {
   const p = id ? allProducts.find(x => x.id === id) : null;
+  // Editing and pricing stay with the Master Admin (the database refuses it for a Create Product holder too).
+  if (id && !can('__owner_only__')) { showToast('Only the Master Admin can edit products.', 'error'); return; }
   document.getElementById('product-modal-title').textContent = p ? 'Edit Product' : 'Add Product';
   document.getElementById('product-id').value = p ? p.id : '';
   document.getElementById('product-name').value = p ? p.model_name : '';
@@ -9983,8 +10020,23 @@ function openProductModal(id) {
   document.getElementById('product-catalogue').checked = p ? !!p.is_catalogue : true;
   document.getElementById('product-serialized').checked = p ? !!p.is_serialized : false;
   document.getElementById('product-error').style.display = 'none';
+  // Inventory configuration (new products only; existing items are managed under Warehouse > Items).
+  const owner = can('__owner_only__');
+  document.querySelectorAll('#product-modal .pm-owner-only').forEach(el => el.classList.toggle('pm-hide-a', !owner));
+  document.getElementById('product-mode-group').classList.toggle('pm-hide-b', !!p);
+  const hasItem = !!(p && window.__invItemByProduct && window.__invItemByProduct.get(p.id));
+  document.getElementById('product-inv-group').classList.toggle('pm-hide-b', !!p && (!owner || hasItem));
+  document.getElementById('product-mode-h2o').checked = true;
+  document.getElementById('product-manage-stock').checked = !p; // an existing product is only set up when the Master Admin ticks it
+  document.getElementById('product-sku').value = '';
+  document.getElementById('product-unit').value = 'pcs';
+  document.getElementById('product-kind').value = 'spare_part';
+  document.getElementById('product-track').value = 'none';
+  document.getElementById('product-auto').checked = true;
+  document.getElementById('product-auto').disabled = !owner; // only the Master Admin can turn it off at creation
+  if (!p && !owner) document.getElementById('product-catalogue').checked = false;
   updateProductImagePreview();
-  toggleProductIntervalsVisibility();
+  toggleProductMode();
   openModal('product-modal');
 }
 
@@ -9992,9 +10044,28 @@ function openProductModal(id) {
 // warranty tracked) product — a dispenser never gets a warranty row at all,
 // so these fields would just be dead config for one. Hide them, live, as
 // the checkbox is toggled.
+function productInvOnlyMode() {
+  return document.getElementById('product-mode-inv').checked && !document.getElementById('product-id').value;
+}
 function toggleProductIntervalsVisibility() {
-  document.getElementById('product-intervals-group').style.display =
-    document.getElementById('product-serialized').checked ? 'block' : 'none';
+  const serial = document.getElementById('product-serialized').checked;
+  document.getElementById('product-intervals-group').style.display = (serial && !productInvOnlyMode()) ? 'block' : 'none';
+  const wrap = document.getElementById('product-auto-wrap');
+  if (wrap) wrap.style.display = (serial && !productInvOnlyMode()) ? 'flex' : 'none';
+}
+// Customer product vs inventory-only item (spare part / filter / consumable); manage-stock switch.
+function toggleProductMode() {
+  const inv = productInvOnlyMode();
+  document.querySelectorAll('#product-modal .pm-h2o-only').forEach(el => el.classList.toggle('pm-hide-b', inv));
+  document.getElementById('product-name-label').textContent = inv ? 'Item Name' : 'Product Name';
+  document.getElementById('product-manage-label').style.display = inv ? 'none' : 'flex';
+  document.getElementById('product-inv-fields').style.display = (inv || document.getElementById('product-manage-stock').checked) ? 'block' : 'none';
+  document.getElementById('product-kind-wrap').style.display = inv ? 'block' : 'none';
+  document.getElementById('product-track-wrap').style.display = inv ? 'block' : 'none';
+  document.getElementById('product-inv-note').textContent = inv
+    ? 'Not sold to customers and has no warranty. Opening stock is always zero: quantities change only through posted stock documents (GRN).'
+    : 'Tracking follows "Serialized unit". Opening stock is always zero: quantities change only through posted stock documents (GRN).';
+  toggleProductIntervalsVisibility();
 }
 
 function updateProductImagePreview() {
@@ -10062,6 +10133,38 @@ async function saveProduct() {
   if (!model_name) return fail('Enter a product name.');
   if (priceRaw !== '' && (isNaN(price_sar) || price_sar < 0)) return fail('Enter a valid price.');
 
+  // NEW product or inventory-only item: one server call creates the product and (optionally) its stock item together.
+  if (!id) {
+    const invOnly = productInvOnlyMode();
+    const manage = invOnly || document.getElementById('product-manage-stock').checked;
+    const sku = (document.getElementById('product-sku').value || '').trim();
+    const owner = can('__owner_only__');
+    if (manage && !sku) return fail('Enter a SKU for stock management.');
+    const cbtn = document.getElementById('product-save');
+    cbtn.disabled = true; cbtn.textContent = 'Saving…';
+    const { data: made, error: cErr } = await dbAdmin.rpc('create_product_with_stock', {
+      p_h2o_product: !invOnly, p_model_name: model_name, p_description: invOnly ? null : description, p_image_url: invOnly ? null : image_url,
+      p_sort_order: invOnly ? null : sort_order, p_in_stock: invOnly ? true : in_stock, p_is_serialized: invOnly ? false : is_serialized,
+      p_filter_days: filter_interval_days, p_service_days: service_interval_days, p_warranty_days: warranty_interval_days,
+      p_price_sar: (owner && !invOnly) ? price_sar : null, p_is_catalogue: (owner && !invOnly) ? is_catalogue : false,
+      p_manage_stock: manage, p_item_kind: invOnly ? document.getElementById('product-kind').value : null, p_sku: sku || null,
+      p_unit: (document.getElementById('product-unit').value || 'pcs').trim(), p_tracking: invOnly ? document.getElementById('product-track').value : null,
+      p_auto_deduct: document.getElementById('product-auto').checked
+    });
+    cbtn.disabled = false; cbtn.textContent = 'Save Product';
+    if (cErr) return fail(cErr.message);
+    logActivity('product.create', `Created ${invOnly ? 'inventory item' : 'product'} ${model_name}${manage ? ' (stock managed)' : ''}`, 'product', (made && (made.product_id || made.item_id)) || model_name);
+    showToast(invOnly ? 'Inventory item created' : 'Product created' + (manage ? ' with its stock item' : ''), 'success');
+    closeModal('product-modal');
+    loadProducts();
+    return;
+  }
+
+  // Editing a product that has no stock item yet: the Master Admin may set it up (validated before anything is saved).
+  const setupStock = !!id && !document.getElementById('product-inv-group').classList.contains('pm-hide-b') && document.getElementById('product-manage-stock').checked;
+  const setupSku = (document.getElementById('product-sku').value || '').trim();
+  if (setupStock && !setupSku) return fail('Enter a SKU for stock management.');
+
   // Editing an existing product's intervals? Existing customers with this
   // product get their due dates shifted by the same amount, not reset — see
   // v95. Confirm first since it's a bulk change to real customer data.
@@ -10090,6 +10193,12 @@ async function saveProduct() {
     return fail(/duplicate|unique/i.test(error.message) ? 'A product with that name already exists.' : error.message);
   }
 
+  if (setupStock) {
+    const { error: sErr } = await dbAdmin.rpc('inv_save_item', { p_product_model_id: id, p_kind: 'product', p_sku: setupSku, p_name: model_name,
+      p_unit: (document.getElementById('product-unit').value || 'pcs').trim(), p_tracking: is_serialized ? 'serial' : 'none',
+      p_auto_install_deduct: is_serialized && document.getElementById('product-auto').checked, p_reason: 'Stock set up from Units & Sales > Products' });
+    if (sErr) showToast('Product saved, but the stock item was not created: ' + sErr.message, 'error');
+  }
   if (oldProduct && (deltaFilter || deltaService || deltaWarranty)) {
     const { error: shiftErr } = await dbAdmin.rpc('shift_warranty_dates_for_product', {
       p_product_type: oldProduct.model_name, p_filter_delta: deltaFilter, p_service_delta: deltaService, p_warranty_delta: deltaWarranty
@@ -12826,7 +12935,9 @@ const ADMIN_PERM_KEYS = [
   // becoming no-ops the owner wouldn't notice while granting them.
   { key: 'settings',      label: 'Settings — Availability Slots, SMS Settings (Products/Promo Codes are Master Admin only)' },
   { key: 'finance',       label: 'Finance — currently grants nothing: Invoices, Incentives, Incentive Report and ZATCA are Master Admin only' },
-  { key: 'integrations',  label: 'Integrations — ZATCA onboarding/seller details, WhatsApp automation & templates' }
+  { key: 'integrations',  label: 'Integrations — ZATCA onboarding/seller details, WhatsApp automation & templates' },
+  // Create only: no price, no catalogue visibility, no editing or deleting existing products (the database refuses those for this permission).
+  { key: 'create_product', label: 'Create Product — add new products and their stock items (no editing, deleting or pricing)' }
 ];
 let adminPermModalEmail = null;
 
